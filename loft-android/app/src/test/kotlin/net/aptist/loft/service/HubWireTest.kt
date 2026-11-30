@@ -42,7 +42,7 @@ class HubWireTest {
             mailAccess = false, mailAvailable = false, expiresInSeconds = 0u,
         ), notesDiscoveryRequired = true)
         val encoded = HubWire.encode(HubResult(identityOnly))
-        assertEquals(5, encoded.first().toInt())
+        assertEquals(6, encoded.first().toInt())
         val projected = HubWire.decode(encoded).snapshot
         assertTrue(projected.notesDiscoveryRequired)
         val restored = checkNotNull(projected.session)

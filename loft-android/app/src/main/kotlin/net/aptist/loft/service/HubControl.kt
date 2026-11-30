@@ -157,6 +157,7 @@ internal class HubControl(
         is HubException.TooLarge -> "too_large"
         is HubException.StateUnavailable -> "unavailable"
         is HubException.WpMfa -> "wp_mfa"
+        is HubException.WpMfaInvalid -> "wp_mfa_invalid"
     }
 
     companion object {

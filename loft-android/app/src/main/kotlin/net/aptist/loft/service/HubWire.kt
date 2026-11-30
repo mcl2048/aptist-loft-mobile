@@ -29,7 +29,7 @@ internal object HubWire {
     internal fun encode(result: HubResult): ByteArray {
         val bytes = ByteArrayOutputStream()
         DataOutputStream(bytes).use { out ->
-            out.writeByte(5)
+            out.writeByte(6)
             with(result.snapshot) {
                 out.writeLong(generation.toLong())
                 out.optional(origin); out.optional(issuer)
@@ -47,7 +47,7 @@ internal object HubWire {
                 out.writeBoolean(wpAccount != null)
                 wpAccount?.let {
                     out.text(it.baseUrl)
-                    out.optional(it.certificatePin)
+                    out.writeBoolean(it.trustUnverifiedCertificate)
                     out.optional(it.username)
                     out.writeLong(it.generation.toLong())
                     out.writeInt(it.expiresInSeconds.toInt())
@@ -76,7 +76,7 @@ internal object HubWire {
     internal fun decode(bytes: ByteArray): HubResult {
         if (bytes.size !in 1..MAX_BYTES) throw IOException()
         val input = DataInputStream(ByteArrayInputStream(bytes))
-        if (input.readUnsignedByte() != 5) throw IOException()
+        if (input.readUnsignedByte() != 6) throw IOException()
         val generation = input.readLong().toULong()
         val origin = input.optional(); val issuer = input.optional()
         val mailSupported = input.flag(); val transactionPending = input.flag()
@@ -89,7 +89,7 @@ internal object HubWire {
         } else null
         val notesDiscoveryRequired = input.flag()
         val wpAccount = if (input.flag()) {
-            WpAccount(input.text(), input.optional(), input.optional(), input.readLong().toULong(), input.readInt().toUInt())
+            WpAccount(input.text(), input.flag(), input.optional(), input.readLong().toULong(), input.readInt().toUInt())
         } else null
         val snapshot = HubSnapshot(
             generation = generation,

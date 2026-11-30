@@ -14,7 +14,7 @@ const MAX_SESSION_SECONDS: u64 = 30 * 24 * 60 * 60;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WpAccount {
     pub base_url: String,
-    pub certificate_pin: Option<String>,
+    pub trust_unverified_certificate: bool,
     pub username: Option<String>,
     pub generation: u64,
     pub expires_in_seconds: u32,
@@ -24,7 +24,8 @@ pub struct WpAccount {
 #[serde(deny_unknown_fields)]
 struct LoginInput {
     base_url: String,
-    certificate_pin: Option<String>,
+    #[serde(default)]
+    trust_unverified_certificate: bool,
     token: String,
     username: String,
     password: String,
@@ -43,7 +44,10 @@ impl Drop for LoginInput {
 #[serde(deny_unknown_fields)]
 struct Profile {
     base_url: String,
+    // Keep the narrower certificate exception for accounts enrolled in 0.1.9.
     certificate_pin: Option<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    trust_unverified_certificate: bool,
     session: Option<Session>,
 }
 
@@ -148,6 +152,7 @@ impl State {
         if base_url(&profile.base_url).ok().as_ref() != Some(&profile.base_url)
             || pin(profile.certificate_pin.as_deref()).ok().as_ref()
                 != Some(&profile.certificate_pin)
+            || (profile.trust_unverified_certificate && profile.certificate_pin.is_some())
             || profile.session.as_ref().is_some_and(|session| {
                 !username_valid(&session.username)
                     || !token_valid(&session.bearer, 1024)
@@ -169,7 +174,7 @@ impl State {
         let session = profile.session.as_ref();
         Some(WpAccount {
             base_url: profile.base_url.clone(),
-            certificate_pin: profile.certificate_pin.clone(),
+            trust_unverified_certificate: profile.trust_unverified_certificate,
             username: session.map(|session| session.username.clone()),
             generation: self.generation,
             expires_in_seconds: session.map_or(0, |session| {
@@ -262,6 +267,7 @@ impl CoreState {
             if_none_match: None,
             requested_capabilities: None,
             certificate_pin: None,
+            trust_unverified_certificate: false,
         };
 
         let operation = if action == HubAction::WpSignIn {
@@ -274,21 +280,21 @@ impl CoreState {
                 || !username_valid(&login.username)
                 || login.password.is_empty()
                 || login.password.len() > 1024
-                || login
-                    .mfa_code
-                    .as_ref()
-                    .is_some_and(|value| !token_valid(value, 128))
+                || login.mfa_code.as_ref().is_some_and(|value| {
+                    value.is_empty() || value.len() > 256 || value.chars().any(char::is_control)
+                })
             {
                 return Err(HubError::InvalidInput);
             }
             let profile = Profile {
                 base_url: base_url(&login.base_url)?,
-                certificate_pin: pin(login.certificate_pin.as_deref())?,
+                certificate_pin: None,
+                trust_unverified_certificate: login.trust_unverified_certificate,
                 session: None,
             };
             request.url = format!("{}/?loft_api_route=idp", profile.base_url);
             request.bearer = Some(login.token.clone());
-            request.certificate_pin = profile.certificate_pin.clone();
+            request.trust_unverified_certificate = profile.trust_unverified_certificate;
             #[derive(Serialize)]
             struct Credentials<'a> {
                 mode: &'static str,
@@ -315,6 +321,7 @@ impl CoreState {
                 .ok_or(HubError::NotSignedIn)?;
             let session = profile.session.as_ref().ok_or(HubError::NotSignedIn)?;
             request.certificate_pin = profile.certificate_pin.clone();
+            request.trust_unverified_certificate = profile.trust_unverified_certificate;
             request.bearer = Some(session.bearer.clone());
             if action == HubAction::WpLogout {
                 request.url = format!(
@@ -381,7 +388,11 @@ impl CoreState {
         }
         let is_json = media_type
             .and_then(|value| value.split(';').next())
-            .is_some_and(|value| value.trim().eq_ignore_ascii_case("application/json"));
+            .is_some_and(|value| {
+                let value = value.trim();
+                value.eq_ignore_ascii_case("application/json")
+                    || value.eq_ignore_ascii_case("application/problem+json")
+            });
         let mut page = None;
         let mut message = None;
         match operation {
@@ -393,9 +404,16 @@ impl CoreState {
                 return Err(
                     match (
                         status,
-                        error.as_ref().and_then(|value| value["error"].as_str()),
+                        error.as_ref().and_then(|value| {
+                            value["error"].as_str().or_else(|| value["code"].as_str())
+                        }),
                     ) {
-                        (_, Some("mfa_required" | "invalid_mfa")) => HubError::WpMfa,
+                        (400 | 401 | 403 | 422, Some("mfa_required" | "pvs_required")) => {
+                            HubError::WpMfa
+                        }
+                        (400 | 401 | 403 | 422, Some("invalid_mfa" | "pvs_invalid")) => {
+                            HubError::WpMfaInvalid
+                        }
                         (401 | 403, _) => HubError::AccessDenied,
                         (429, _) => HubError::RateLimited,
                         (404, _) => HubError::IncompatibleServer,

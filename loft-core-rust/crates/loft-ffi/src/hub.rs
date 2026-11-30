@@ -59,6 +59,7 @@ pub enum HubError {
     TooLarge,
     StateUnavailable,
     WpMfa,
+    WpMfaInvalid,
 }
 
 impl From<loft_core::HubError> for HubError {
@@ -82,6 +83,7 @@ impl From<loft_core::HubError> for HubError {
             loft_core::HubError::TooLarge => Self::TooLarge,
             loft_core::HubError::StateUnavailable => Self::StateUnavailable,
             loft_core::HubError::WpMfa => Self::WpMfa,
+            loft_core::HubError::WpMfaInvalid => Self::WpMfaInvalid,
         }
     }
 }
@@ -105,6 +107,7 @@ pub struct HubRequest {
     pub if_none_match: Option<String>,
     pub requested_capabilities: Option<String>,
     pub certificate_pin: Option<String>,
+    pub trust_unverified_certificate: bool,
 }
 
 impl From<loft_core::HubRequest> for HubRequest {
@@ -120,6 +123,7 @@ impl From<loft_core::HubRequest> for HubRequest {
             if_none_match: value.if_none_match,
             requested_capabilities: value.requested_capabilities,
             certificate_pin: value.certificate_pin,
+            trust_unverified_certificate: value.trust_unverified_certificate,
         }
     }
 }
@@ -154,7 +158,7 @@ impl From<loft_core::HubSnapshot> for HubSnapshot {
 #[derive(uniffi::Record)]
 pub struct WpAccount {
     pub base_url: String,
-    pub certificate_pin: Option<String>,
+    pub trust_unverified_certificate: bool,
     pub username: Option<String>,
     pub generation: u64,
     pub expires_in_seconds: u32,
@@ -163,7 +167,7 @@ impl From<loft_core::WpAccount> for WpAccount {
     fn from(value: loft_core::WpAccount) -> Self {
         Self {
             base_url: value.base_url,
-            certificate_pin: value.certificate_pin,
+            trust_unverified_certificate: value.trust_unverified_certificate,
             username: value.username,
             generation: value.generation,
             expires_in_seconds: value.expires_in_seconds,

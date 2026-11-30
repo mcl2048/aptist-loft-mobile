@@ -69,6 +69,8 @@ data class LoftUiState(
     val hub: HubSnapshot? = null,
     val hubBusy: Boolean = false,
     val hubStatus: String? = null,
+    val wpLoginStatus: String? = null,
+    val wpPvsRequired: Boolean = false,
     val hubBrowserReady: Boolean = false,
     val hubMail: HubMailPage? = null,
     val hubMessage: HubMailMessage? = null,
@@ -268,6 +270,7 @@ class LoftViewModel(application: Application) : AndroidViewModel(application) {
             if (old.presentation.navigation.page == Page.WELCOME) cancelVpnTraffic()
             if (old.presentation.navigation.page in setOf(Page.NODES, Page.NODE_DETAILS) && navigation.page !in setOf(Page.NODES, Page.NODE_DETAILS)) cancelNodePage()
             if (old.presentation.navigation.page == Page.MAIL && !hubExportInProgress()) clearMail()
+            if (old.presentation.navigation.page == Page.SETTINGS) cancelWordPressLogin()
             val current = mutable.value
             mutable.value = current.copy(importConfirmation = false, deleteConfirmation = false,
                 presentation = current.presentation.copy(navigation = navigation,
@@ -301,16 +304,22 @@ class LoftViewModel(application: Application) : AndroidViewModel(application) {
     fun stageServer() { submit(CoreCommand.StageServer(mutable.value.serverText)) }
     fun resetServer() { submit(CoreCommand.ResetServer) }
 
-    internal fun signInWordPress(baseUrl: String, pin: String, token: String, username: String, password: String, mfa: String) {
+    internal fun signInWordPress(baseUrl: String, trustUnverified: Boolean, token: String, username: String,
+        password: String, mfa: String? = null) {
         val input = org.json.JSONObject().apply {
             put("base_url", baseUrl)
-            put("certificate_pin", pin.takeIf { it.isNotBlank() })
+            put("trust_unverified_certificate", trustUnverified)
             put("token", token)
             put("username", username)
             put("password", password)
-            put("mfa_code", mfa.takeIf { it.isNotBlank() })
+            put("mfa_code", mfa)
         }
         submitHub(HubAction.WP_SIGN_IN, input.toString())
+    }
+
+    internal fun cancelWordPressLogin() {
+        if (hubAction == HubAction.WP_SIGN_IN) cancelHubUiWork()
+        mutable.value = mutable.value.copy(wpLoginStatus = null, wpPvsRequired = false)
     }
 
     internal fun logoutWordPress() {
@@ -390,13 +399,21 @@ class LoftViewModel(application: Application) : AndroidViewModel(application) {
         nextRequest = request
         hubRequest = request
         hubAction = action
-        if (action != null) mutable.value = current.copy(hubBusy = true, hubStatus = null)
+        if (action == HubAction.WP_SIGN_IN) {
+            mutable.value = current.copy(hubBusy = true, wpLoginStatus = null)
+        } else if (action != null) {
+            mutable.value = current.copy(hubBusy = true, hubStatus = null)
+        }
         if (!client.executeHub(request, action, input, mailAccess, destination) { code, result ->
                 if (hubRequest == request) receiveHub(action, code, result)
             }) {
             hubRequest = null
             hubAction = null
-            mutable.value = mutable.value.copy(hubBusy = false, hubStatus = "unavailable")
+            mutable.value = if (action == HubAction.WP_SIGN_IN) {
+                mutable.value.copy(hubBusy = false, wpLoginStatus = "unavailable")
+            } else {
+                mutable.value.copy(hubBusy = false, hubStatus = "unavailable")
+            }
         }
     }
     private fun receiveHub(action: HubAction?, code: String, result: HubResult?) {
@@ -415,13 +432,20 @@ class LoftViewModel(application: Application) : AndroidViewModel(application) {
         val canShowMail = (newWp?.username != null || latest?.session?.mailAvailable == true) &&
             state.presentation.navigation.page == Page.MAIL && visible
         val status = when {
+            action == HubAction.WP_SIGN_IN -> state.hubStatus
             action == null && code == "ok" -> state.hubStatus
             code != "ok" -> code
             action == HubAction.COMPLETE && latest?.transactionPending == true -> "login_pending"
             action == HubAction.MAIL_ATTACHMENT || action == HubAction.MAIL_CONTENT -> "export_saved"
             else -> null
         }
-        mutable.value = state.copy(hub = latest, hubBusy = false, hubStatus = status, hubBrowserReady = browserUrl != null,
+        val wpLogin = action == HubAction.WP_SIGN_IN
+        val wpLoginStatus = if (wpLogin) code.takeUnless { it == "ok" } else state.wpLoginStatus
+        val wpPvsRequired = if (wpLogin) {
+            code != "ok" && (state.wpPvsRequired || code == "wp_mfa" || code == "wp_mfa_invalid")
+        } else state.wpPvsRequired
+        mutable.value = state.copy(hub = latest, hubBusy = false, hubStatus = status, wpLoginStatus = wpLoginStatus,
+            wpPvsRequired = wpPvsRequired, hubBrowserReady = browserUrl != null,
             hubMail = result?.page?.takeIf { canShowMail } ?: state.hubMail.takeIf { canShowMail && !mailScopeChanged },
             hubMessage = result?.message?.takeIf { canShowMail } ?: state.hubMessage.takeIf { canShowMail && !mailScopeChanged && result?.page == null })
         if (result != null) {
@@ -518,7 +542,8 @@ class LoftViewModel(application: Application) : AndroidViewModel(application) {
         wordpressExpiry = null
         browserUrl = null
         pendingExport = null
-        mutable.value = mutable.value.copy(hub = null, hubStatus = null, hubBrowserReady = false, hubMail = null, hubMessage = null)
+        mutable.value = mutable.value.copy(hub = null, hubStatus = null, wpLoginStatus = null, wpPvsRequired = false,
+            hubBrowserReady = false, hubMail = null, hubMessage = null)
         if (mutable.value.presentation.navigation.page == Page.NOTES) protection.select(null)
     }
     fun selectNode(id: String, showDetails: Boolean) {

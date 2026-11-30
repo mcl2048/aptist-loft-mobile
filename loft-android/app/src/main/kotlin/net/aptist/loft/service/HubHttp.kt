@@ -1,5 +1,6 @@
 package net.aptist.loft.service
 
+import android.annotation.SuppressLint
 import android.net.Network
 import net.aptist.loft.core.generated.HubRequest
 import java.io.IOException
@@ -10,6 +11,7 @@ import java.security.cert.CertificateException
 import java.security.cert.X509Certificate
 import java.util.concurrent.TimeUnit
 import javax.net.ssl.HttpsURLConnection
+import javax.net.ssl.HostnameVerifier
 import javax.net.ssl.SSLContext
 import javax.net.ssl.X509TrustManager
 
@@ -26,15 +28,9 @@ internal fun exchangeHub(request: HubRequest, network: Network? = null, stillAct
     val url = uri.toURL()
     val connection = (network?.openConnection(url, Proxy.NO_PROXY) ?: url.openConnection(Proxy.NO_PROXY)) as HttpsURLConnection
     try {
-        request.certificatePin?.let { pin ->
-            val tls = SSLContext.getInstance("TLS")
-            tls.init(null, arrayOf(PinnedLoftCertificate(pin)), null)
-            // Exact certificate authentication is limited to this one request and host.
-            connection.sslSocketFactory = tls.socketFactory
-            connection.hostnameVerifier = javax.net.ssl.HostnameVerifier { host, _ ->
-                host.equals(uri.host.removeSurrounding("[", "]"), ignoreCase = true)
-            }
-        }
+        val wordpress = (request.requestId shr 63) == 1uL
+        configureWordPressTls(connection, uri, wordpress,
+            request.trustUnverifiedCertificate, request.certificatePin)
         connection.instanceFollowRedirects = false
         connection.useCaches = false
         connection.connectTimeout = 8_000
@@ -49,7 +45,8 @@ internal fun exchangeHub(request: HubRequest, network: Network? = null, stillAct
         if (request.body.isNotEmpty()) {
             connection.doOutput = true
             connection.setRequestProperty("Content-Type", "application/json")
-            connection.setFixedLengthStreamingMode(request.body.size)
+            // The bounded WordPress login body can be buffered so 401 responses retain their PVS error JSON.
+            if (!wordpress) connection.setFixedLengthStreamingMode(request.body.size)
             checkActive()
             connection.outputStream.use { output ->
                 for (offset in request.body.indices step (16 * 1024)) {
@@ -72,6 +69,33 @@ internal fun exchangeHub(request: HubRequest, network: Network? = null, stillAct
         request.body.fill(0)
         connection.disconnect()
     }
+}
+
+internal fun configureWordPressTls(connection: HttpsURLConnection, uri: URI, wordpress: Boolean,
+    trustUnverified: Boolean, certificatePin: String?) {
+    if (!trustUnverified && certificatePin == null) return
+    if (!wordpress || (trustUnverified && certificatePin != null)) throw IOException()
+
+    val trust = if (trustUnverified) UnverifiedWordPressCertificate
+        else PinnedLoftCertificate(checkNotNull(certificatePin))
+    val tls = SSLContext.getInstance("TLS")
+    tls.init(null, arrayOf(trust), null)
+    connection.sslSocketFactory = tls.socketFactory
+    // This instance will only connect to the configured HTTPS host and never follow redirects.
+    val expectedHost = uri.host.removeSurrounding("[", "]")
+    connection.hostnameVerifier = HostnameVerifier { host, _ ->
+        host.removeSurrounding("[", "]").equals(expectedHost, ignoreCase = true)
+    }
+}
+
+// User-selected policy, installed only on the selected WordPress connection.
+@SuppressLint("TrustAllX509TrustManager")
+private object UnverifiedWordPressCertificate : X509TrustManager {
+    override fun checkServerTrusted(chain: Array<X509Certificate>, authType: String) = Unit
+    override fun checkClientTrusted(chain: Array<X509Certificate>, authType: String) {
+        throw CertificateException()
+    }
+    override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
 }
 
 internal class PinnedLoftCertificate(pin: String) : X509TrustManager {

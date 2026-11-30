@@ -1,10 +1,14 @@
-# LOFT mobile · 0.1.9-LYNX
+# LOFT mobile · 0.1.10-LYNX
 
 LOFT is a native Android application framework with Rust-owned business state and source-pinned Go VPN adapters. Task `loftmobile-1125-01` builds the foundation against local `guide/guide.md` v3.6 and `guide/ui-design.md`. The complete P0–P5 product roadmap has separate implementation and device gates.
 
+WordPress login now opens a PVS dialog when the IDP requests verification and keeps it open after a rejected code so the user can retry. The optional **Trust unverified certificates** switch applies to the selected WordPress site. [Release report](report/loftmobile-0.1.10.md)
+
+The signed ARM64 Release is `bin/loft.apk`, versionCode 11, SHA-256 `4c5826148669b550bc6a0bdfde2d2e249c9f86fab7f94c5fcc4fc2a87924cd7a`. [APK verification](docs/validation/apk-0.1.10-release.json)
+
 Task `loftphp-1130-08` pairs LOFT mobile with WordPress LOFTOS 5.0.12. Settings provides WordPress IDP login and Workspace palettes for system, light and dark appearance. The Mail module reads the signed-in owner's Inbox, Trash and HTML or plain text. The same session renews during successful mail reads and is restored from encrypted storage. VPN recovery reauthenticates the same node after a temporary failure. [Release report](report/loftmobile-1130-08.md)
 
-The signed ARM64 Release is `bin/loft.apk`, versionCode 10, SHA-256 `62a904cf5a58a2b70f764f992893f6c34cac313f98e2b30b8c9ffffcf72971b1`. [APK verification](docs/validation/apk-0.1.9-release.json)
+The 0.1.9-LYNX ARM64 Release used versionCode 10 and SHA-256 `62a904cf5a58a2b70f764f992893f6c34cac313f98e2b30b8c9ffffcf72971b1`. [APK verification](docs/validation/apk-0.1.9-release.json)
 
 Task `loftmobile-1128-03` adds Secure Notes pairing-key reset with an explicit keep or wipe choice and sensitive clipboard copy. Notes and TOTP sync use the durable Hub identity from ordinary sign-in. Mail consent is independent. Concurrent updates to separate entries can merge, and conflicting edits to the same entry preserve each device's version. TOTP sync re-reads once if another device commits during upload. [Secure Notes contract](docs/contracts/secure-notes.md) · [Vault contract](docs/contracts/vault.md) · [Task report](report/loftmobile-1128-03-progress.md)
 

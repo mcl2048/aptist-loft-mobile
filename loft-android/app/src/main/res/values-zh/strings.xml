@@ -383,8 +383,10 @@
     <string name="wp_username">WordPress 用户名</string>
     <string name="wp_password">WordPress 密码</string>
     <string name="wp_mfa">验证码</string>
-    <string name="wp_mfa_required">此站点要求输入有效的验证码。</string>
-    <string name="wp_certificate_pin">证书 SHA-256（可选）</string>
-    <string name="wp_certificate_help">如使用自签名或不受信任的证书，请填写管理员提供的服务器证书 SHA-256 指纹。</string>
+    <string name="wp_pvs_title">PVS 验证</string>
+    <string name="wp_mfa_required">请输入 WordPress 账号的 PVS 验证码。</string>
+    <string name="wp_mfa_invalid">PVS 验证码不正确。</string>
+    <string name="wp_trust_certificate">信任不安全证书</string>
+    <string name="wp_certificate_help">跳过此 WordPress 站点的 HTTPS 证书验证。</string>
     <string name="wp_route_unavailable">VPN 路由当前不可用。如果 VPN 仅代理指定应用，请将 LOFT 加入列表。</string>
 </resources>

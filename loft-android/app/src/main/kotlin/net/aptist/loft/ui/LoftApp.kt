@@ -615,7 +615,6 @@ private fun mailDate(value: String, locale: String): String = runCatching {
         "destination_failed" -> R.string.hub_destination_failed
         "export_saved" -> R.string.hub_export_saved
         "revocation_unconfirmed" -> R.string.hub_revocation_unconfirmed
-        "wp_mfa" -> R.string.wp_mfa_required
         "wp_route_unavailable" -> R.string.wp_route_unavailable
         else -> R.string.hub_unavailable
     }

@@ -383,8 +383,10 @@
     <string name="wp_username">WordPress ユーザー名</string>
     <string name="wp_password">WordPress パスワード</string>
     <string name="wp_mfa">確認コード</string>
-    <string name="wp_mfa_required">このサイトでは有効な確認コードが必要です。</string>
-    <string name="wp_certificate_pin">証明書の SHA-256（任意）</string>
-    <string name="wp_certificate_help">自己署名または信頼されていない証明書を使う場合は、管理者から提供されたサーバー証明書の SHA-256 フィンガープリントを入力してください。</string>
+    <string name="wp_pvs_title">PVS 認証</string>
+    <string name="wp_mfa_required">WordPress アカウントの PVS コードを入力してください。</string>
+    <string name="wp_mfa_invalid">PVS コードが正しくありません。</string>
+    <string name="wp_trust_certificate">未検証の証明書を信頼する</string>
+    <string name="wp_certificate_help">この WordPress サイトの HTTPS 証明書検証を省略します。</string>
     <string name="wp_route_unavailable">VPN 経路を利用できません。選択したアプリのみに VPN を適用する場合は、LOFT を一覧に追加してください。</string>
 </resources>

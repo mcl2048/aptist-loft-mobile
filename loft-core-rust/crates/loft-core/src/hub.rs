@@ -49,6 +49,7 @@ pub enum HubError {
     TooLarge,
     StateUnavailable,
     WpMfa,
+    WpMfaInvalid,
 }
 
 pub struct HubRequest {
@@ -62,6 +63,7 @@ pub struct HubRequest {
     pub if_none_match: Option<String>,
     pub requested_capabilities: Option<String>,
     pub certificate_pin: Option<String>,
+    pub trust_unverified_certificate: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -519,6 +521,7 @@ impl HubState {
             if_none_match: None,
             requested_capabilities: None,
             certificate_pin: None,
+            trust_unverified_certificate: false,
         };
         let operation = match action {
             HubAction::WpSignIn | HubAction::WpLogout => return Err(HubError::InvalidInput),
@@ -684,6 +687,7 @@ impl HubState {
                         if_none_match: None,
                         requested_capabilities: Some("notes-sync/1".into()),
                         certificate_pin: None,
+                        trust_unverified_certificate: false,
                     });
                     self.active = Some(InFlight {
                         id,

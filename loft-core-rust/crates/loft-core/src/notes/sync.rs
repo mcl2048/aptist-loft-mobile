@@ -810,6 +810,7 @@ impl Active {
             if_none_match,
             requested_capabilities: None,
             certificate_pin: None,
+            trust_unverified_certificate: false,
         }
     }
 }

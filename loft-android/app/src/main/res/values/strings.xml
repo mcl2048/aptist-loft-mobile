@@ -383,8 +383,10 @@
     <string name="wp_username">WordPress username</string>
     <string name="wp_password">WordPress password</string>
     <string name="wp_mfa">Verification code</string>
-    <string name="wp_mfa_required">The site requires a valid verification code.</string>
-    <string name="wp_certificate_pin">Certificate SHA-256 (optional)</string>
-    <string name="wp_certificate_help">For a self-signed or untrusted certificate, enter the server certificate SHA-256 fingerprint supplied by your administrator.</string>
+    <string name="wp_pvs_title">PVS verification</string>
+    <string name="wp_mfa_required">Enter the PVS code for your WordPress account.</string>
+    <string name="wp_mfa_invalid">The PVS code is incorrect.</string>
+    <string name="wp_trust_certificate">Trust unverified certificates</string>
+    <string name="wp_certificate_help">Skip HTTPS certificate verification for this WordPress site.</string>
     <string name="wp_route_unavailable">The VPN route is unavailable. If VPN is limited to selected apps, include LOFT in that list.</string>
 </resources>

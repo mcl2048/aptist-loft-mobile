@@ -296,20 +296,31 @@ fn wordpress_bearer_restores_renews_and_revokes_independently() {
     let path = path.to_str().unwrap();
     let key = vec![63; 32];
     let core = AppCore::open_persistent(path.into(), key.clone(), true).unwrap();
-    let begin = || {
+    let begin = |factor: Option<&str>| {
         Some(
             json!({
                 "base_url":"https://Example.org/site",
                 "token":"fixture-app-token",
                 "username":"reader",
-                "password":"fixture-password"
+                "password":"fixture-password",
+                "trust_unverified_certificate":factor.is_some(),
+                "mfa_code":factor
             })
             .to_string(),
         )
     };
-    let request = core.hub_begin(HubAction::WpSignIn, begin(), false).unwrap();
+    let request = core
+        .hub_begin(HubAction::WpSignIn, begin(None), false)
+        .unwrap();
     assert_eq!(request.url, "https://example.org/site/?loft_api_route=idp");
     assert_eq!(request.bearer.as_deref(), Some("fixture-app-token"));
+    assert!(!request.trust_unverified_certificate);
+    assert!(
+        serde_json::from_slice::<serde_json::Value>(&request.body)
+            .unwrap()
+            .get("mfa_code")
+            .is_none()
+    );
     assert!(matches!(
         core.hub_finish(
             request.request_id,
@@ -320,7 +331,21 @@ fn wordpress_bearer_restores_renews_and_revokes_independently() {
         Err(HubError::WpMfa)
     ));
     assert!(core.hub_snapshot().unwrap().wp_account.is_none());
-    let abandoned = core.hub_begin(HubAction::WpSignIn, begin(), false).unwrap();
+    let invalid = core
+        .hub_begin(HubAction::WpSignIn, begin(Some("incorrect")), false)
+        .unwrap();
+    assert!(matches!(
+        core.hub_finish(
+            invalid.request_id,
+            401,
+            Some("application/problem+json".into()),
+            br#"{"code":"pvs_invalid"}"#.to_vec()
+        ),
+        Err(HubError::WpMfaInvalid)
+    ));
+    let abandoned = core
+        .hub_begin(HubAction::WpSignIn, begin(None), false)
+        .unwrap();
     core.hub_abandon(abandoned.request_id).unwrap();
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -340,7 +365,13 @@ fn wordpress_bearer_restores_renews_and_revokes_independently() {
         ),
         Err(HubError::StaleRequest)
     ));
-    let request = core.hub_begin(HubAction::WpSignIn, begin(), false).unwrap();
+    let request = core
+        .hub_begin(HubAction::WpSignIn, begin(Some("甲乙丙丁戊己")), false)
+        .unwrap();
+    let body: serde_json::Value = serde_json::from_slice(&request.body).unwrap();
+    assert_eq!(body["mfa_code"], "甲乙丙丁戊己");
+    assert!(body.get("trust_unverified_certificate").is_none());
+    assert!(request.trust_unverified_certificate);
     let receipt = core
         .hub_finish(
             request.request_id,
@@ -357,6 +388,7 @@ fn wordpress_bearer_restores_renews_and_revokes_independently() {
     drop(core);
     let core = AppCore::open_persistent(path.into(), key.clone(), false).unwrap();
     let request = core.hub_begin(HubAction::MailInbox, None, false).unwrap();
+    assert!(request.trust_unverified_certificate);
     assert!(
         request
             .url

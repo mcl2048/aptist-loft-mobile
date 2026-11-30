@@ -383,8 +383,10 @@
     <string name="wp_username">WordPress-Benutzername</string>
     <string name="wp_password">WordPress-Passwort</string>
     <string name="wp_mfa">Bestätigungscode</string>
-    <string name="wp_mfa_required">Die Website erfordert einen gültigen Bestätigungscode.</string>
-    <string name="wp_certificate_pin">Zertifikat-SHA-256 (optional)</string>
-    <string name="wp_certificate_help">Bei einem selbstsignierten oder nicht vertrauenswürdigen Zertifikat den SHA-256-Fingerabdruck des Serverzertifikats eingeben, den die Administration bereitstellt.</string>
+    <string name="wp_pvs_title">PVS-Bestätigung</string>
+    <string name="wp_mfa_required">PVS-Code für das WordPress-Konto eingeben.</string>
+    <string name="wp_mfa_invalid">Der PVS-Code ist falsch.</string>
+    <string name="wp_trust_certificate">Nicht verifizierten Zertifikaten vertrauen</string>
+    <string name="wp_certificate_help">Die HTTPS-Zertifikatsprüfung für diese WordPress-Website überspringen.</string>
     <string name="wp_route_unavailable">Die VPN-Route ist nicht verfügbar. Wenn das VPN nur für ausgewählte Apps aktiv ist, LOFT zur Liste hinzufügen.</string>
 </resources>
