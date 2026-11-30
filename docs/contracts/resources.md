@@ -45,7 +45,7 @@ The 8-command normal queue is stricter than the design's 32-command ceiling. Its
 
 Go limits apply where resources are created. A protocol option such as `connections=1` does not itself cap pending sockets or packet pools. The source adapter's physical/socket and added-buffer admission must be verified with real construction, loss, overload, Drain/Abort/Stop and close-error tests; consult its source lock and final test receipts. `GOMAXPROCS=2` limits runtime scheduling, not memory. Any `GOMEMLIMIT` value is a GC soft target and must be evaluated with CPU/power rather than reported as total RSS/PSS.
 
-The framework adds no persistent WakeLock/WifiLock, automatic speed test, mail sync, scanner or forced-GC loop. Existing X/Pro keepalive and timeout behavior still has a power cost. Paired notes are eligible for constrained Android system work after explicit setup. Automatic reconnect/candidate replacement and ordinary 60-second notification counters remain separate tasks.
+The framework adds no persistent WakeLock/WifiLock, automatic speed test, mail sync, scanner or forced-GC loop. Existing X/Pro keepalive and timeout behavior still has a power cost. Paired notes are eligible for constrained Android system work after explicit setup. After temporary node or physical network loss, the original TUN retains its blocked routing scope. The app joins the stopped Go transport and reauthenticates the same node with a fresh Rust ticket. Retries are jittered at approximately 1, 2, 4, 8 and 16 seconds, then at bounded 60–300 second intervals. The app waits for a network event when no physical route exists and cancels retries on Stop or platform revocation.
 
 ## Device measurements still required
 

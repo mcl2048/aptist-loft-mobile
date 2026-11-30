@@ -7,6 +7,7 @@ use std::sync::{
     Arc, Mutex,
     atomic::{AtomicBool, Ordering},
 };
+use std::time::{Duration, Instant};
 use zeroize::Zeroizing;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -48,6 +49,83 @@ pub struct VpnReadyReceipt {
 #[cfg(test)]
 mod lifecycle_counter_tests {
     use super::*;
+
+    #[test]
+    fn reconnect_uses_a_fresh_ticket_with_the_same_frozen_route() {
+        let mut core = CoreState::new();
+        let node = core.import_node("socks5://proxy.example".into()).unwrap();
+        let effective_packages = vec!["com.example.reader".to_owned()];
+        core.set_app_routing(true, effective_packages.clone())
+            .unwrap();
+        let first = core
+            .begin_vpn(node.id.clone(), core.snapshot().generation)
+            .unwrap();
+        crate::test_support::freeze(&first, effective_packages.clone());
+        let raw = first.take_raw_node().unwrap();
+        let old_scope = first.network_scope_id().unwrap();
+        let attempt = first.attempt_id();
+        assert!(core.begin_vpn_reconnect(attempt, true).is_err());
+        core.set_app_routing(false, vec![]).unwrap();
+        core.mark_vpn_failed(attempt, VpnFailure::EngineUnavailable)
+            .unwrap();
+        core.mark_vpn_blocked(VpnBlockedReceipt {
+            attempt_id: attempt,
+            tun_held: true,
+            forwarding_disabled: true,
+            effective_package_names: effective_packages.clone(),
+            ipv6_policy: Ipv6Policy::BlockedInVpn,
+            policy_epoch: first.network_policy_epoch(),
+            scope_id: old_scope.clone(),
+            ipv4_capture_confirmed: true,
+            no_bypass_confirmed: true,
+            ipv6_blocked_confirmed: true,
+        })
+        .unwrap();
+        assert_eq!(core.vpn_reconnect_delay(attempt, 1000), Ok(1_000));
+        assert!(core.begin_vpn_reconnect(attempt, false).is_err());
+        let next = core.begin_vpn_reconnect(attempt, true).unwrap();
+        assert!(next.attempt_id() > attempt);
+        assert_eq!(next.node_id(), node.id);
+        assert!(next.routing_enabled());
+        assert_eq!(next.effective_packages().unwrap(), effective_packages);
+        assert_ne!(next.network_scope_id().unwrap(), old_scope);
+        assert_eq!(next.network_policy_epoch(), first.network_policy_epoch());
+        assert!(next.take_raw_node().is_err());
+        next.canonical_network_policy().unwrap();
+        assert_eq!(next.take_raw_node().unwrap(), raw);
+        assert!(
+            core.mark_vpn_failed(attempt, VpnFailure::EngineUnavailable)
+                .is_err()
+        );
+        core.begin_vpn_stop().unwrap();
+        assert!(core.begin_vpn_reconnect(next.attempt_id(), true).is_err());
+    }
+
+    #[test]
+    fn reconnect_delay_has_five_fast_attempts_then_a_bounded_slow_cadence() {
+        let mut vpn = VpnLifecycle::default();
+        let delays: Vec<_> = (0..15)
+            .map(|attempt| {
+                vpn.reconnect_attempts = attempt;
+                (vpn.reconnect_delay(800), vpn.reconnect_delay(1200))
+            })
+            .collect();
+        assert_eq!(
+            &delays[..5],
+            &[
+                (800, 1200),
+                (1600, 2400),
+                (3200, 4800),
+                (6400, 9600),
+                (12800, 19200)
+            ]
+        );
+        assert!(
+            delays[5..]
+                .iter()
+                .all(|(min, max)| *min >= 60_000 && *max <= 300_000)
+        );
+    }
 
     #[test]
     fn actual_stop_receipts_are_processed_at_global_counter_exhaustion() {
@@ -353,6 +431,8 @@ pub(crate) struct VpnLifecycle {
     pub(crate) applied: Option<AppliedRouting>,
     pub(crate) failure: Option<VpnFailure>,
     pub(crate) applied_network_privacy: Option<AppliedNetworkPrivacy>,
+    reconnect_attempts: u32,
+    connected_at: Option<Instant>,
 }
 
 impl Default for VpnLifecycle {
@@ -366,6 +446,20 @@ impl Default for VpnLifecycle {
             applied: None,
             failure: None,
             applied_network_privacy: None,
+            reconnect_attempts: 0,
+            connected_at: None,
+        }
+    }
+}
+
+impl VpnLifecycle {
+    fn reconnect_delay(&self, jitter_per_mille: u32) -> u32 {
+        let jitter = jitter_per_mille.clamp(800, 1200);
+        let attempts = self.reconnect_attempts;
+        if attempts < 5 {
+            (1 << attempts) * jitter
+        } else {
+            ((75 << (attempts - 5).min(2)) * jitter).clamp(60_000, 300_000)
         }
     }
 }
@@ -431,6 +525,97 @@ impl CoreState {
         self.vpn.applied_network_privacy = None;
         self.vpn.failure = None;
         self.vpn.state = ConnectionState::Connecting;
+        self.vpn.reconnect_attempts = 0;
+        self.vpn.connected_at = None;
+        self.generation = generation;
+        Ok(ticket)
+    }
+
+    pub fn vpn_reconnect_delay(
+        &self,
+        attempt_id: u64,
+        jitter_per_mille: u32,
+    ) -> Result<u32, CoreError> {
+        self.check_attempt(attempt_id)?;
+        if self.vpn.state != ConnectionState::Blocked
+            || self.vpn.failure != Some(VpnFailure::EngineUnavailable)
+            || self.stop_signal.load(Ordering::Acquire)
+        {
+            return Err(CoreError::ConnectionBusy);
+        }
+        Ok(self.vpn.reconnect_delay(jitter_per_mille))
+    }
+
+    pub fn begin_vpn_reconnect(
+        &mut self,
+        attempt_id: u64,
+        previous_transport_released: bool,
+    ) -> Result<Arc<VpnStartTicket>, CoreError> {
+        self.vpn_reconnect_delay(attempt_id, 1000)?;
+        self.require_local_config()?;
+        if !previous_transport_released {
+            return Err(CoreError::EngineStopIncomplete);
+        }
+        let previous = self.vpn.ticket.as_ref().ok_or(CoreError::TicketExpired)?;
+        let node = self
+            .nodes
+            .iter()
+            .find(|node| node.summary.id == previous.node_id)
+            .ok_or(CoreError::NodeNotFound)?;
+        node.config.validate_certificate_times()?;
+        let uri = node.config.canonical_uri()?;
+        let generation = self.next_generation()?;
+        let next_id = self
+            .vpn
+            .next_attempt_id
+            .checked_add(1)
+            .ok_or(CoreError::GenerationExhausted)?;
+        let (packages, scope) = {
+            let content = previous
+                .content
+                .lock()
+                .map_err(|_| CoreError::StateUnavailable)?;
+            (
+                content
+                    .effective_packages
+                    .clone()
+                    .ok_or(CoreError::InvalidRoutingReceipt)?,
+                content
+                    .network_scope
+                    .clone()
+                    .ok_or(CoreError::InvalidNetworkPrivacyReceipt)?,
+            )
+        };
+        let ticket = Arc::new(VpnStartTicket {
+            attempt_id: self.vpn.next_attempt_id,
+            node_id: previous.node_id.clone(),
+            routing_enabled: previous.routing_enabled,
+            requested_packages: previous.requested_packages.clone(),
+            protocol: previous.protocol,
+            network_privacy_policy: previous.network_privacy_policy.clone(),
+            network_policy_epoch: previous.network_policy_epoch,
+            valid: AtomicBool::new(true),
+            stop_signal: self.stop_signal.clone(),
+            content: Mutex::new(TicketContent {
+                uri: Some(uri),
+                effective_packages: Some(packages),
+                delivered: false,
+                network_scope: None,
+                scope_id: None,
+                policy_delivered: false,
+            }),
+        });
+        // The original platform TUN still applies precisely this scope. The
+        // digest includes the new attempt ID, fencing old transport receipts.
+        ticket.freeze_network_scope(scope)?;
+        previous.invalidate();
+        self.vpn.ticket = Some(ticket.clone());
+        self.vpn.current_attempt_id = ticket.attempt_id;
+        self.vpn.next_attempt_id = next_id;
+        self.vpn.failure = None;
+        self.vpn.applied_network_privacy = None;
+        self.vpn.state = ConnectionState::Connecting;
+        self.vpn.reconnect_attempts = self.vpn.reconnect_attempts.saturating_add(1);
         self.generation = generation;
         Ok(ticket)
     }
@@ -489,6 +674,7 @@ impl CoreState {
         self.vpn.applied = Some(applied);
         self.vpn.applied_network_privacy = Some(privacy);
         self.vpn.state = ConnectionState::Connected;
+        self.vpn.connected_at = Some(Instant::now());
         self.advance_lifecycle_generation();
         Ok(())
     }
@@ -508,6 +694,14 @@ impl CoreState {
                 && (self.vpn.state != ConnectionState::Stopping || !priority_reason))
         {
             return Err(CoreError::StaleGeneration);
+        }
+        if self
+            .vpn
+            .connected_at
+            .take()
+            .is_some_and(|start| start.elapsed() >= Duration::from_secs(60))
+        {
+            self.vpn.reconnect_attempts = 0;
         }
         if let Some(ticket) = &self.vpn.ticket {
             ticket.invalidate();

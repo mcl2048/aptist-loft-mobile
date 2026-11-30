@@ -23,6 +23,9 @@ mod privacy;
 mod protection;
 mod vault;
 mod vpn;
+mod wp_account;
+pub use wp_account::WpAccount;
+pub(crate) mod wp_mail;
 pub use hub::{
     HubAction, HubError, HubMailAttachment, HubMailMessage, HubMailPage, HubMailSummary,
     HubReceipt, HubRequest, HubSession, HubSnapshot,
@@ -183,6 +186,7 @@ pub struct CoreState {
     generation: u64,
     vpn: vpn::VpnLifecycle,
     hub: hub::HubState,
+    wp_account: wp_account::State,
     protection: protection::Protection,
     notes: notes::NotesState,
     notes_sync: notes::NotesSync,
@@ -221,6 +225,7 @@ impl CoreState {
             generation: 0,
             vpn: vpn::VpnLifecycle::default(),
             hub: hub::HubState::default(),
+            wp_account: wp_account::State::default(),
             protection: protection::Protection::default(),
             notes: notes::NotesState::default(),
             notes_sync: notes::NotesSync::default(),

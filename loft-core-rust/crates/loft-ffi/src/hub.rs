@@ -15,6 +15,8 @@ pub enum HubAction {
     MailMessage,
     MailContent,
     MailAttachment,
+    WpSignIn,
+    WpLogout,
 }
 
 impl From<HubAction> for loft_core::HubAction {
@@ -31,6 +33,8 @@ impl From<HubAction> for loft_core::HubAction {
             HubAction::MailMessage => Self::MailMessage,
             HubAction::MailContent => Self::MailContent,
             HubAction::MailAttachment => Self::MailAttachment,
+            HubAction::WpSignIn => Self::WpSignIn,
+            HubAction::WpLogout => Self::WpLogout,
         }
     }
 }
@@ -54,6 +58,7 @@ pub enum HubError {
     NotFound,
     TooLarge,
     StateUnavailable,
+    WpMfa,
 }
 
 impl From<loft_core::HubError> for HubError {
@@ -76,6 +81,7 @@ impl From<loft_core::HubError> for HubError {
             loft_core::HubError::NotFound => Self::NotFound,
             loft_core::HubError::TooLarge => Self::TooLarge,
             loft_core::HubError::StateUnavailable => Self::StateUnavailable,
+            loft_core::HubError::WpMfa => Self::WpMfa,
         }
     }
 }
@@ -98,6 +104,7 @@ pub struct HubRequest {
     pub max_response_bytes: u32,
     pub if_none_match: Option<String>,
     pub requested_capabilities: Option<String>,
+    pub certificate_pin: Option<String>,
 }
 
 impl From<loft_core::HubRequest> for HubRequest {
@@ -112,6 +119,7 @@ impl From<loft_core::HubRequest> for HubRequest {
             max_response_bytes: value.max_response_bytes,
             if_none_match: value.if_none_match,
             requested_capabilities: value.requested_capabilities,
+            certificate_pin: value.certificate_pin,
         }
     }
 }
@@ -125,6 +133,7 @@ pub struct HubSnapshot {
     pub notes_discovery_required: bool,
     pub transaction_pending: bool,
     pub session: Option<HubSession>,
+    pub wp_account: Option<WpAccount>,
 }
 
 impl From<loft_core::HubSnapshot> for HubSnapshot {
@@ -137,6 +146,27 @@ impl From<loft_core::HubSnapshot> for HubSnapshot {
             notes_discovery_required: value.notes_discovery_required,
             transaction_pending: value.transaction_pending,
             session: value.session.map(Into::into),
+            wp_account: value.wp_account.map(Into::into),
+        }
+    }
+}
+
+#[derive(uniffi::Record)]
+pub struct WpAccount {
+    pub base_url: String,
+    pub certificate_pin: Option<String>,
+    pub username: Option<String>,
+    pub generation: u64,
+    pub expires_in_seconds: u32,
+}
+impl From<loft_core::WpAccount> for WpAccount {
+    fn from(value: loft_core::WpAccount) -> Self {
+        Self {
+            base_url: value.base_url,
+            certificate_pin: value.certificate_pin,
+            username: value.username,
+            generation: value.generation,
+            expires_in_seconds: value.expires_in_seconds,
         }
     }
 }
@@ -237,6 +267,7 @@ impl From<loft_core::HubMailSummary> for HubMailSummary {
 pub struct HubMailMessage {
     pub summary: HubMailSummary,
     pub text: String,
+    pub html: Option<String>,
     pub truncated: bool,
     pub attachments: Vec<HubMailAttachment>,
 }
@@ -246,6 +277,7 @@ impl From<loft_core::HubMailMessage> for HubMailMessage {
         Self {
             summary: value.summary.into(),
             text: value.text,
+            html: value.html,
             truncated: value.truncated,
             attachments: value.attachments.into_iter().map(Into::into).collect(),
         }

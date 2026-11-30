@@ -160,6 +160,25 @@ class NativeResourcesTest {
         }
     }
 
+    @Test fun reconnectReplacesOnlyTheJoinedGoOwner() {
+        val input = coreFile()
+        val goInput = goFile()
+        NativeResources({ open(input) }, { open(goInput) }).use { owner ->
+            val core = owner.retainVpn()
+            val previous = owner.explicitGo()
+            previous.close()
+            assertTrue(owner.forgetReleasedGo(previous))
+            assertSame(core, owner.currentCore())
+            val replacement = owner.explicitGo()
+            assertNotSame(previous, replacement)
+            assertFalse(owner.forgetReleasedGo(previous))
+            assertSame(replacement, owner.explicitGo())
+            assertTrue(owner.releaseVpn(confirmedReleased = true))
+            expectClosed(replacement)
+            expectClosed(core)
+        }
+    }
+
     private fun expectClosed(stream: FileInputStream) {
         try { stream.read(); fail("Native file descriptor remained open") } catch (_: IOException) { }
     }

@@ -385,6 +385,76 @@ func TestRealPeerLossBeforeStartInstallationCannotPublishRunning(t *testing.T) {
 	}
 }
 
+func TestServerRestartReauthenticatesAfterClosedTransportAndRefusedRetry(t *testing.T) {
+	identity := testsupport.Certificates(t)
+	cfg, raw, shutdown := routedNodeMaterialAt(t, "127.0.0.1:0", identity, nil)
+	start := func(r *Runtime) error {
+		t.Helper()
+		device := &memoryTUN{endpoint: channel.New(64, 1280, ""), done: make(chan struct{})}
+		return r.start(raw, "198.18.0.1/30", 1280, func(ctx context.Context, cfg *nodeconfig.Config, address netip.Prefix,
+			mtu int, networkPolicy networkprivacy.Policy, lost func(string)) (*session, error) {
+			options := tun.Options{Name: "restart-link", Inet4Address: []netip.Prefix{address}, MTU: uint32(mtu),
+				DNSMode: tun.DNSModeDisabled, EXP_DisableDNSHijack: true}
+			return startWithTun(ctx, device, options, cfg, r.policy, networkPolicy, lost)
+		})
+	}
+	before := configuredTestRuntime(t, &inertPolicy{}, "1.1.1.1:53")
+	t.Cleanup(func() { _ = before.Close() })
+	loss := make(chan struct{}, 1)
+	before.SetListener(func(_ string) {
+		if before.Snapshot().ErrorCode == "loft.vpn.protocol_connection_lost" {
+			select {
+			case loss <- struct{}{}:
+			default:
+			}
+		}
+	})
+	if err := start(before); err != nil || !before.Snapshot().Authenticated {
+		t.Fatalf("initial protected start failed: %v", err)
+	}
+	shutdown()
+	select {
+	case <-loss:
+	case <-time.After(3 * time.Second):
+		t.Fatal("server shutdown did not trigger a native loss receipt")
+	}
+	if err := before.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if facts := before.Snapshot(); !facts.ResourcesReleased || !facts.ForwardingDisabled || facts.TunOwned || facts.TransportReady {
+		t.Fatal("transport before restart was not joined")
+	}
+	refused := configuredTestRuntime(t, &inertPolicy{}, "1.1.1.1:53")
+	defer func() { _ = refused.Close() }()
+	if err := start(refused); errorCode(err) != "loft.vpn.node_temporarily_unreachable" ||
+		refused.Snapshot().Authenticated {
+		t.Fatalf("refused connection did not report eligible downtime: %v", err)
+	}
+	if err := refused.Close(); err != nil || !refused.Snapshot().ResourcesReleased {
+		t.Fatal("refused retry retained owned resources")
+	}
+	_, _, closeUntrusted := routedNodeMaterialAt(t, cfg.Address, testsupport.Certificates(t), nil)
+	untrusted := configuredTestRuntime(t, &inertPolicy{}, "1.1.1.1:53")
+	t.Cleanup(func() { _ = untrusted.Close() })
+	if err := start(untrusted); errorCode(err) != "loft.vpn.node_authentication_failed" ||
+		untrusted.Snapshot().Authenticated {
+		t.Fatalf("changed server identity was incorrectly accepted or treated as downtime: %v", err)
+	}
+	if err := untrusted.Close(); err != nil {
+		t.Fatal(err)
+	}
+	closeUntrusted()
+	_, _, restartShutdown := routedNodeMaterialAt(t, cfg.Address, identity, nil)
+	after := configuredTestRuntime(t, &inertPolicy{}, "1.1.1.1:53")
+	defer func() { _ = after.Close(); restartShutdown() }()
+	if err := start(after); err != nil {
+		t.Fatal(err)
+	}
+	if facts := after.Snapshot(); !facts.Authenticated || !facts.TransportReady || !facts.TunReady || !facts.Facts.IPv6DropActive {
+		t.Fatal("restarted endpoint did not supply a new protected transport receipt")
+	}
+}
+
 // Native close errors must be returned and retained as unconfirmed ownership;
 // a Close invocation or zero flow/socket counters are not release evidence.
 func TestNativeCloseFailureCannotFabricateReleasedStop(t *testing.T) {

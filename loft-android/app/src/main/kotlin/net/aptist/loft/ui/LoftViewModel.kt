@@ -112,7 +112,7 @@ class LoftViewModel(application: Application) : AndroidViewModel(application) {
     private val vpnPermission = VpnPermissionDraft()
     private var nextNodeQuery = 0L
     private var vpnTrafficRequest: Any? = null
-    private val hubSnapshotPages = setOf(Page.WELCOME, Page.ACCOUNT, Page.MAIL, Page.TOTP, Page.NOTES)
+    private val hubSnapshotPages = setOf(Page.WELCOME, Page.ACCOUNT, Page.MAIL, Page.TOTP, Page.NOTES, Page.SETTINGS)
     private var nodeQuery: Long? = null
     private var nodeQueryGeneration: ULong? = null
     private var nodeQueryOffset: UInt? = null
@@ -126,6 +126,7 @@ class LoftViewModel(application: Application) : AndroidViewModel(application) {
     private var notesDiscoveryAttempt: HubIdentity? = null
     private var browserUrl: String? = null
     private var hubExpiry: Job? = null
+    private var wordpressExpiry: Job? = null
     private var pendingExport: HubExport? = null
     private val client = CoreServiceClient(application, ::receivedFrame, ::receivedReceipt, ::serviceLost, ::receivedNodePage, ::receiveNotesSync)
     internal val vault = VaultPresentation(client, viewModelScope)
@@ -300,6 +301,23 @@ class LoftViewModel(application: Application) : AndroidViewModel(application) {
     fun stageServer() { submit(CoreCommand.StageServer(mutable.value.serverText)) }
     fun resetServer() { submit(CoreCommand.ResetServer) }
 
+    internal fun signInWordPress(baseUrl: String, pin: String, token: String, username: String, password: String, mfa: String) {
+        val input = org.json.JSONObject().apply {
+            put("base_url", baseUrl)
+            put("certificate_pin", pin.takeIf { it.isNotBlank() })
+            put("token", token)
+            put("username", username)
+            put("password", password)
+            put("mfa_code", mfa.takeIf { it.isNotBlank() })
+        }
+        submitHub(HubAction.WP_SIGN_IN, input.toString())
+    }
+
+    internal fun logoutWordPress() {
+        clearMail()
+        submitHub(HubAction.WP_LOGOUT)
+    }
+
     fun checkHub() = submitHub(HubAction.DISCOVER)
     fun signIn(mailAccess: Boolean) = submitHub(HubAction.SIGN_IN, mailAccess = mailAccess)
     fun completeHubLogin() = submitHub(HubAction.COMPLETE)
@@ -328,6 +346,7 @@ class LoftViewModel(application: Application) : AndroidViewModel(application) {
         val state = mutable.value
         val message = state.hubMessage ?: return
         val snapshot = state.hub ?: return
+        if (snapshot.wpAccount?.username != null) return
         if (pendingExport != null || state.hubBusy || snapshot.session?.mailAvailable != true) return
         val attachment = attachmentId?.let { id -> message.attachments.firstOrNull { it.id == id } ?: return }
         val input = if (attachment != null) "${message.summary.id}:${attachment.id}" else message.summary.id
@@ -386,10 +405,15 @@ class LoftViewModel(application: Application) : AndroidViewModel(application) {
         val state = mutable.value
         val latest = result?.snapshot ?: state.hub
         val scopeChanged = latest?.generation != state.hub?.generation
+        val oldWp = state.hub?.wpAccount
+        val newWp = latest?.wpAccount
+        val mailScopeChanged = scopeChanged || oldWp?.generation != newWp?.generation ||
+            oldWp?.username != newWp?.username
         if (scopeChanged || latest?.transactionPending != true) browserUrl = null
         if (result?.browserUrl != null && latest?.transactionPending == true) browserUrl = result.browserUrl
-        if (scopeChanged) pendingExport = null
-        val canShowMail = latest?.session?.mailAvailable == true && state.presentation.navigation.page == Page.MAIL && visible
+        if (mailScopeChanged) pendingExport = null
+        val canShowMail = (newWp?.username != null || latest?.session?.mailAvailable == true) &&
+            state.presentation.navigation.page == Page.MAIL && visible
         val status = when {
             action == null && code == "ok" -> state.hubStatus
             code != "ok" -> code
@@ -398,8 +422,8 @@ class LoftViewModel(application: Application) : AndroidViewModel(application) {
             else -> null
         }
         mutable.value = state.copy(hub = latest, hubBusy = false, hubStatus = status, hubBrowserReady = browserUrl != null,
-            hubMail = result?.page?.takeIf { canShowMail } ?: state.hubMail.takeIf { canShowMail && !scopeChanged },
-            hubMessage = result?.message?.takeIf { canShowMail } ?: state.hubMessage.takeIf { canShowMail && !scopeChanged && result?.page == null })
+            hubMail = result?.page?.takeIf { canShowMail } ?: state.hubMail.takeIf { canShowMail && !mailScopeChanged },
+            hubMessage = result?.message?.takeIf { canShowMail } ?: state.hubMessage.takeIf { canShowMail && !mailScopeChanged && result?.page == null })
         if (result != null) {
             updateNotesSchedule(result.notesSyncEligible)
             val oldHub = state.hub
@@ -439,6 +463,22 @@ class LoftViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun scheduleHubExpiry(snapshot: HubSnapshot?) {
         hubExpiry?.cancel()
+        wordpressExpiry?.cancel()
+        val wordpress = snapshot?.wpAccount?.takeIf { it.username != null }
+        if (wordpress != null) {
+            wordpressExpiry = viewModelScope.launch {
+                delay(wordpress.expiresInSeconds.toLong() * 1_000)
+                val state = mutable.value
+                if (state.hub?.wpAccount?.generation == wordpress.generation) {
+                    pendingExport = null
+                    clearMail()
+                    mutable.value = mutable.value.copy(
+                        hub = state.hub.copy(wpAccount = wordpress.copy(username = null, expiresInSeconds = 0u)),
+                        hubStatus = "session_expired",
+                    )
+                }
+            }
+        }
         val session = snapshot?.session?.takeIf { it.mailAvailable } ?: return
         val remaining = session.expiresInSeconds.toLong()
         hubExpiry = viewModelScope.launch {
@@ -446,9 +486,15 @@ class LoftViewModel(application: Application) : AndroidViewModel(application) {
             delay(remaining * 1_000)
             val state = mutable.value
             if (state.hub?.generation == snapshot.generation) {
-                pendingExport = null
-                clearMail()
-                mutable.value = mutable.value.copy(hub = snapshot.copy(session = session.copy(mailAvailable = false, expiresInSeconds = 0u)), hubStatus = "mail_expired")
+                val directMail = state.hub.wpAccount?.username != null
+                if (!directMail) {
+                    pendingExport = null
+                    clearMail()
+                }
+                mutable.value = mutable.value.copy(
+                    hub = state.hub.copy(session = session.copy(mailAvailable = false, expiresInSeconds = 0u)),
+                    hubStatus = if (directMail) state.hubStatus else "mail_expired",
+                )
             }
         }
     }
@@ -468,6 +514,8 @@ class LoftViewModel(application: Application) : AndroidViewModel(application) {
         cancelHubUiWork()
         hubExpiry?.cancel()
         hubExpiry = null
+        wordpressExpiry?.cancel()
+        wordpressExpiry = null
         browserUrl = null
         pendingExport = null
         mutable.value = mutable.value.copy(hub = null, hubStatus = null, hubBrowserReady = false, hubMail = null, hubMessage = null)

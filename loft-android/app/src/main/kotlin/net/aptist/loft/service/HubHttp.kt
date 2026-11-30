@@ -5,8 +5,13 @@ import net.aptist.loft.core.generated.HubRequest
 import java.io.IOException
 import java.net.Proxy
 import java.net.URI
+import java.security.MessageDigest
+import java.security.cert.CertificateException
+import java.security.cert.X509Certificate
 import java.util.concurrent.TimeUnit
 import javax.net.ssl.HttpsURLConnection
+import javax.net.ssl.SSLContext
+import javax.net.ssl.X509TrustManager
 
 internal class HubHttpResponse(val status: UInt, val mediaType: String?, val body: ByteArray)
 
@@ -21,6 +26,15 @@ internal fun exchangeHub(request: HubRequest, network: Network? = null, stillAct
     val url = uri.toURL()
     val connection = (network?.openConnection(url, Proxy.NO_PROXY) ?: url.openConnection(Proxy.NO_PROXY)) as HttpsURLConnection
     try {
+        request.certificatePin?.let { pin ->
+            val tls = SSLContext.getInstance("TLS")
+            tls.init(null, arrayOf(PinnedLoftCertificate(pin)), null)
+            // Exact certificate authentication is limited to this one request and host.
+            connection.sslSocketFactory = tls.socketFactory
+            connection.hostnameVerifier = javax.net.ssl.HostnameVerifier { host, _ ->
+                host.equals(uri.host.removeSurrounding("[", "]"), ignoreCase = true)
+            }
+        }
         connection.instanceFollowRedirects = false
         connection.useCaches = false
         connection.connectTimeout = 8_000
@@ -58,4 +72,22 @@ internal fun exchangeHub(request: HubRequest, network: Network? = null, stillAct
         request.body.fill(0)
         connection.disconnect()
     }
+}
+
+internal class PinnedLoftCertificate(pin: String) : X509TrustManager {
+    private val digest = pin.takeIf { it.matches(Regex("[0-9a-f]{64}")) }
+        ?.chunked(2)?.map { it.toInt(16).toByte() }?.toByteArray()
+        ?: throw IOException()
+
+    override fun checkServerTrusted(chain: Array<X509Certificate>, authType: String) {
+        val leaf = chain.firstOrNull() ?: throw CertificateException()
+        val fingerprint = MessageDigest.getInstance("SHA-256").digest(leaf.encoded)
+        if (!MessageDigest.isEqual(digest, fingerprint)) throw CertificateException()
+    }
+
+    override fun checkClientTrusted(chain: Array<X509Certificate>, authType: String) {
+        throw CertificateException()
+    }
+
+    override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
 }

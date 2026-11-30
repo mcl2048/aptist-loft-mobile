@@ -14,7 +14,10 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
-internal class HubControl(private val publishCoreAvailability: (AppCore) -> Unit) {
+internal class HubControl(
+    private val wordpressRoute: () -> NotesSyncRoute?,
+    private val publishCoreAvailability: (AppCore) -> Unit,
+) {
     private val worker = ThreadPoolExecutor(1, 1, 30, TimeUnit.SECONDS, ArrayBlockingQueue(1))
         .also { it.allowCoreThreadTimeOut(true) }
     private val active = AtomicReference<Work?>(null)
@@ -50,6 +53,8 @@ internal class HubControl(private val publishCoreAvailability: (AppCore) -> Unit
                     code = "too_large"
                 } catch (_: HubDestinationFailure) {
                     code = "destination_failed"
+                } catch (_: WordPressRouteUnavailable) {
+                    code = "wp_route_unavailable"
                 } catch (_: IOException) {
                     code = "network_unavailable"
                 } catch (_: Exception) {
@@ -61,8 +66,9 @@ internal class HubControl(private val publishCoreAvailability: (AppCore) -> Unit
                         // An explicit cancel/logout still clears local scope if remote revocation failed.
                         val local = runCatching { core.hubSnapshot() }.getOrNull()
                         if ((work.action == HubAction.CANCEL && local?.transactionPending == false) ||
-                            (work.action == HubAction.LOGOUT && local != null && local.session == null)) {
-                            if (code in setOf("network_unavailable", "invalid_response", "unavailable", "rate_limited", "too_large")) {
+                            (work.action == HubAction.LOGOUT && local != null && local.session == null) ||
+                            (work.action == HubAction.WP_LOGOUT && local?.wpAccount?.username == null)) {
+                            if (code in setOf("network_unavailable", "invalid_response", "unavailable", "rate_limited", "too_large", "wp_route_unavailable")) {
                                 code = "revocation_unconfirmed"
                             }
                         }
@@ -85,9 +91,13 @@ internal class HubControl(private val publishCoreAvailability: (AppCore) -> Unit
         var request = core.hubBegin(action, work.input, work.mailAccess)
         repeat(2) {
             val receipt = try {
-                val response = exchangeHub(request) { !work.cancelled.get() }
+                val route = if ((request.requestId shr 63) == 1uL) {
+                    wordpressRoute() ?: throw WordPressRouteUnavailable()
+                } else null
+                val valid = { !work.cancelled.get() && route?.stillCurrent?.invoke() != false }
+                val response = exchangeHub(request, route?.network, valid)
                 try {
-                    if (work.cancelled.get()) throw IOException()
+                    if (!valid()) throw IOException()
                     core.hubFinish(request.requestId, response.status, response.mediaType, response.body)
                 } finally { response.body.fill(0) }
             } finally {
@@ -126,6 +136,7 @@ internal class HubControl(private val publishCoreAvailability: (AppCore) -> Unit
     private fun notesEligible(core: AppCore): Boolean = runCatching { core.notesSyncEligible() }.getOrDefault(false)
 
     private class HubDestinationFailure : Exception()
+    private class WordPressRouteUnavailable : Exception()
 
     private fun problem(failure: HubException) = when (failure) {
         is HubException.NoServer -> "no_server"
@@ -145,6 +156,7 @@ internal class HubControl(private val publishCoreAvailability: (AppCore) -> Unit
         is HubException.NotFound -> "not_found"
         is HubException.TooLarge -> "too_large"
         is HubException.StateUnavailable -> "unavailable"
+        is HubException.WpMfa -> "wp_mfa"
     }
 
     companion object {

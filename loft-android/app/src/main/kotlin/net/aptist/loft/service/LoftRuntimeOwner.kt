@@ -29,6 +29,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import java.util.Locale
+import kotlin.random.Random
 
 /** Physical/IPC ownership only. AppCore owns every business connection state. */
 class LoftRuntimeOwner private constructor(context: Context) {
@@ -46,9 +47,9 @@ class LoftRuntimeOwner private constructor(context: Context) {
     private val publicationFailed = AtomicBoolean(false)
     private val availabilityGuard = CoreAvailabilityGuard { unavailableNotice(); fault(active.get()) }
     private val commands = executor(8)
-    private val hub = HubControl { core -> broadcast(capture(core)) }
+    private val hub = HubControl(::appNetworkRoute) { core -> broadcast(capture(core)) }
     private val protection = ProtectionControl()
-    private val notesSync = NotesSyncControl(::notesSyncRoute, ::notifyNotesSync)
+    private val notesSync = NotesSyncControl(::appNetworkRoute, ::notifyNotesSync)
     private val vault = VaultControl(
         unavailable = { core -> broadcast(capture(core)) },
         onIdentityChanged = { notifyNotesSync(0, "session_changed") },
@@ -85,17 +86,24 @@ class LoftRuntimeOwner private constructor(context: Context) {
     }
     private class Attempt(val core: AppCore, val ticket: VpnStartTicket, val id: ULong,
         val routingEnabled: Boolean, val packages: List<String>, val uidScope: PlatformUidScope,
-        val networkPolicy: CapturedNetworkPolicy) {
+        val networkPolicy: CapturedNetworkPolicy, val tunId: ULong = id) {
+        val reconnecting: Boolean get() = tunId != id
         val cancelled = AtomicBoolean(false)
         val faulted = AtomicBoolean(false)
         val failureDispatch = FailureDispatch()
         val blockedSubmitted = AtomicBoolean(false)
         val readySubmitted = AtomicBoolean(false)
         val privacyConfirmed = AtomicBoolean(false)
+        val recoverableLoss = AtomicBoolean(false)
         val start = StartOwnership()
         val go = AtomicReference<GoResource?>(null)
         val facts = GoSnapshotAdmission()
         val platform = AtomicReference<PlatformTunReceipt?>(null)
+        var reconnectTimer: Runnable? = null // guarded by admissionLock
+        var reconnectWork: StartOwnership? = null // guarded by admissionLock
+        @Volatile var waitingForNetwork = false
+        // Stop may overtake platform admission after Rust has minted the successor.
+        @Volatile var successorId: ULong? = null
         @Volatile var protector: AndroidSocketProtector? = null
         @Volatile var service: LoftVpnService? = null
         @Volatile var networkCallback: Pair<ConnectivityManager, ConnectivityManager.NetworkCallback>? = null
@@ -223,7 +231,7 @@ class LoftRuntimeOwner private constructor(context: Context) {
 
     fun cancelNotesSync(requestId: Long) = notesSync.cancel(requestId)
 
-    private fun notesSyncRoute(): NotesSyncRoute? {
+    private fun appNetworkRoute(): NotesSyncRoute? {
         val connectivity = app.getSystemService(ConnectivityManager::class.java) ?: return null
         val attempt = active.get()
         if (stopQueued || (attempt != null && !trafficReady(attempt))) return null
@@ -470,30 +478,30 @@ class LoftRuntimeOwner private constructor(context: Context) {
         if (!submit(starts) { startTransport(attempt, service) }) { settleNoStart(attempt); startFailed(attempt) }
         return true
     }
-    private fun startTransport(attempt: Attempt, service: LoftVpnService) {
+    private fun startTransport(attempt: Attempt, service: LoftVpnService, selectedNetwork: Network? = null) {
         try {
             if (attempt.cancelled.get() || active.get() !== attempt) return
             val manager = app.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-            val network = manager.activeNetwork ?: throw IllegalStateException("PHYSICAL_NETWORK_UNAVAILABLE")
-            val caps = manager.getNetworkCapabilities(network)
-            check(caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN) == true && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET))
+            val network = selectedNetwork ?: physicalNetwork(manager) ?: throw IllegalStateException("PHYSICAL_NETWORK_UNAVAILABLE")
             val protector = AndroidSocketProtector(service, network)
             attempt.protector = protector
-            val callback = object : ConnectivityManager.NetworkCallback() {
-                override fun onLost(lost: Network) { if (lost == network) fault(attempt) }
-                override fun onCapabilitiesChanged(changed: Network, capabilities: NetworkCapabilities) {
-                    if (changed == network && (!capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN) ||
-                        !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET))) fault(attempt)
-                }
-            }
-            manager.registerNetworkCallback(NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
-                .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).build(), callback, main)
-            attempt.networkCallback = manager to callback
+            observePhysicalNetwork(attempt, manager)
             if (attempt.cancelled.get() || attempt.faulted.get()) return
+            if (!isPhysicalNetwork(manager.getNetworkCapabilities(network))) {
+                fault(attempt, recoverable = true)
+                return
+            }
             if (!confirmCurrentScope(attempt)) return
-            val established = service.establishTun(network, attempt.routingEnabled, attempt.packages)
-            attempt.platform.set(established.receipt)
-            if (!tun.adopt(attempt.id, established.descriptor)) return
+            if (attempt.reconnecting) {
+                if (!service.setUnderlyingNetworks(arrayOf(network))) {
+                    fault(attempt, recoverable = !isPhysicalNetwork(manager.getNetworkCapabilities(network)))
+                    return
+                }
+            } else {
+                val established = service.establishTun(network, attempt.routingEnabled, attempt.packages)
+                attempt.platform.set(established.receipt)
+                if (!tun.adopt(attempt.tunId, established.descriptor)) return
+            }
             if (attempt.cancelled.get() || attempt.faulted.get()) return
             if (!confirmCurrentScope(attempt)) return
             val go = resources.explicitGo()
@@ -503,24 +511,61 @@ class LoftRuntimeOwner private constructor(context: Context) {
             go.runtime.setNetworkPolicy(canonical)
             go.runtime.setStateListener(object : VPNStateListener { override fun onStateChanged(raw: String) { receiveGo(attempt, raw) } })
             if (attempt.cancelled.get() || attempt.faulted.get()) return
-            val descriptor = tun.original(attempt.id) ?: return
+            val descriptor = tun.original(attempt.tunId) ?: return
             // Only the private service consumes raw material from the opaque ticket.
             val rawNode = attempt.ticket.takeRawNode()
             go.runtime.start(descriptor.fd, rawNode, VpnPolicy.IPV4_PREFIX, VpnPolicy.MTU)
             receiveGo(attempt, go.runtime.snapshot())
-        } catch (_: Exception) { startFailed(attempt) }
+        } catch (_: Exception) {
+            attempt.go.get()?.let { runCatching { receiveGo(attempt, it.runtime.snapshot()) } }
+            startFailed(attempt)
+        }
         catch (_: LinkageError) { startFailed(attempt) }
         finally {
-            tun.establishmentFailed(attempt.id)
+            tun.establishmentFailed(attempt.tunId)
             attempt.ticket.close()
             attempt.start.complete()
             queueEvent()
         }
     }
     private fun settleNoStart(attempt: Attempt) {
-        tun.establishmentFailed(attempt.id)
+        tun.establishmentFailed(attempt.tunId)
         attempt.ticket.close()
         attempt.start.complete()
+    }
+    private fun isPhysicalNetwork(caps: NetworkCapabilities?): Boolean =
+        caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN) == true &&
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+
+    @Suppress("DEPRECATION")
+    private fun physicalNetwork(manager: ConnectivityManager, preferred: Network? = null): Network? {
+        fun admitted(network: Network?) = network?.takeIf { isPhysicalNetwork(manager.getNetworkCapabilities(it)) }
+        return admitted(manager.activeNetwork) ?: admitted(preferred) ?: manager.allNetworks
+            .mapNotNull { network -> manager.getNetworkCapabilities(network)?.takeIf(::isPhysicalNetwork)?.let { network to it } }
+            .sortedWith(compareByDescending<Pair<Network, NetworkCapabilities>> {
+                it.second.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+            }.thenBy { it.first.networkHandle }).firstOrNull()?.first
+    }
+
+    private fun observePhysicalNetwork(attempt: Attempt, manager: ConnectivityManager) {
+        if (attempt.networkCallback != null) return
+        val tunId = attempt.tunId
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                if (active.get()?.takeIf { it.tunId == tunId }?.waitingForNetwork == true) queueEvent()
+            }
+            override fun onLost(network: Network) {
+                active.get()?.takeIf { it.tunId == tunId && it.protector?.network == network }
+                    ?.let { fault(it, recoverable = true) }
+            }
+            override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
+                if (!isPhysicalNetwork(capabilities)) onLost(network) else onAvailable(network)
+            }
+        }
+        val request = NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+            .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).build()
+        manager.registerNetworkCallback(request, callback, main)
+        attempt.networkCallback = manager to callback
     }
     private fun confirmCurrentScope(attempt: Attempt): Boolean {
         val matches = runCatching { AndroidPackageScope(app).matchesIdentity(attempt.uidScope, attempt.routingEnabled, attempt.packages) }.getOrDefault(false)
@@ -540,8 +585,14 @@ class LoftRuntimeOwner private constructor(context: Context) {
         if (GoSnapshotAdmission.requiresFault(facts, attempt.networkPolicy)) { fault(attempt); return }
         if (attempt.cancelled.get() && !facts.provesReleased) return
         if (attempt.faulted.get() && facts.provesReady) return
-        if (facts.state in setOf(GoVpnState.FAILED, GoVpnState.BLOCKED, GoVpnState.UNAVAILABLE)) attempt.faulted.set(true)
         if (!attempt.facts.observe(facts)) return
+        if (facts.state in setOf(GoVpnState.FAILED, GoVpnState.BLOCKED, GoVpnState.UNAVAILABLE)) {
+            if (facts.errorCode == "loft.vpn.protocol_connection_lost" ||
+                (attempt.reconnecting && facts.errorCode == "loft.vpn.node_temporarily_unreachable")) {
+                attempt.recoverableLoss.set(true)
+            }
+            attempt.faulted.set(true)
+        }
         queueEvent()
     }
     private fun queueEvent() {
@@ -566,11 +617,13 @@ class LoftRuntimeOwner private constructor(context: Context) {
         }
         publish(attempt.core)
     }
-    private fun fault(attempt: Attempt?) {
+    private fun fault(attempt: Attempt?, recoverable: Boolean = false) {
         if (attempt == null || active.get() !== attempt || attempt.cancelled.get()) return
-        if (!attempt.faulted.compareAndSet(false, true)) return
-        attempt.protector?.cancelPending()
-        queueEvent()
+        if (recoverable) attempt.recoverableLoss.set(true)
+        if (attempt.faulted.compareAndSet(false, true)) {
+            attempt.protector?.cancelPending()
+            queueEvent()
+        } else if (recoverable) queueEvent()
     }
     private fun reconcileFailure(attempt: Attempt) {
         if (active.get() !== attempt || attempt.cancelled.get()) return
@@ -591,15 +644,114 @@ class LoftRuntimeOwner private constructor(context: Context) {
             if (disabled && receipt == null) { requestStopScoped(attempt); return }
             val blocked = receipt != null && attempt.blockedSubmitted.compareAndSet(false, true)
             if (blocked) {
-                if (runCatching { attempt.core.markVpnBlocked(receipt!!) }.isFailure) { requestStopScoped(attempt); return }
+                if (runCatching { attempt.core.markVpnBlocked(receipt) }.isFailure) { requestStopScoped(attempt); return }
                 attempt.privacyConfirmed.set(true)
                 attempt.service?.showBlocked(attempt)
             }
             if (first || blocked) publish(attempt.core)
+            if (attempt.blockedSubmitted.get() && attempt.recoverableLoss.get()) scheduleReconnect(attempt)
         } else if (attempt.start.joined()) {
             if (!attempt.cancelled.compareAndSet(false, true)) return
             cleanup(attempt, attempt.core, explicit = false)
         } else if (first) publish(attempt.core)
+    }
+
+    private fun scheduleReconnect(attempt: Attempt) {
+        if (synchronized(admissionLock) { stopQueued || active.get() !== attempt ||
+                attempt.reconnectWork != null }) return
+        val manager = attempt.networkCallback?.first ?: return
+        if (physicalNetwork(manager, attempt.protector?.network) == null) {
+            synchronized(admissionLock) {
+                if (stopQueued || active.get() !== attempt || attempt.cancelled.get() || attempt.reconnectWork != null) return
+                attempt.reconnectTimer?.let(main::removeCallbacks)
+                attempt.reconnectTimer = null
+                attempt.waitingForNetwork = true
+            }
+            // Close the register/check race without leaving a timer on an offline device.
+            if (physicalNetwork(manager, attempt.protector?.network) != null) queueEvent()
+            return
+        }
+        val delay = runCatching {
+            attempt.core.vpnReconnectDelay(attempt.id, Random.nextInt(800, 1201).toUInt()).toLong()
+        }.getOrNull() ?: return
+        val wait = if (attempt.waitingForNetwork) 0L else delay
+        val task = object : Runnable { override fun run() = launchReconnect(attempt, manager, this) }
+        synchronized(admissionLock) {
+            if (stopQueued || active.get() !== attempt || attempt.cancelled.get() ||
+                attempt.reconnectTimer != null || attempt.reconnectWork != null) return
+            attempt.waitingForNetwork = false
+            attempt.reconnectTimer = task
+            if (!main.postDelayed(task, wait)) attempt.reconnectTimer = null
+        }
+    }
+
+    private fun launchReconnect(attempt: Attempt, manager: ConnectivityManager, timer: Runnable) {
+        val work = StartOwnership()
+        synchronized(admissionLock) {
+            if (stopQueued || active.get() !== attempt || attempt.cancelled.get() || attempt.reconnectTimer !== timer) return
+            attempt.reconnectTimer = null
+            check(work.schedule())
+            attempt.reconnectWork = work
+        }
+        val finish = {
+            synchronized(admissionLock) {
+                work.complete()
+                if (attempt.reconnectWork === work) attempt.reconnectWork = null
+            }
+            queueEvent()
+        }
+        if (!submit(starts) {
+            try { reconnectTransport(attempt, manager) } finally { finish() }
+        }) finish()
+    }
+
+    private fun reconnectTransport(previous: Attempt, manager: ConnectivityManager) {
+        if (previous.cancelled.get() || active.get() !== previous || !confirmCurrentScope(previous)) return
+        val network = physicalNetwork(manager, previous.protector?.network) ?: return
+        val service = previous.service ?: return
+        val open = previous.go.get()
+        if (open != null) {
+            if (!runCatching { open.close() }.isSuccess) return
+            val facts = runCatching { GoVpnSnapshot.decode(open.runtime.snapshot()) }.getOrNull() ?: return
+            if (!facts.provesReleased || GoSnapshotAdmission.requiresFault(facts, previous.networkPolicy) ||
+                !previous.facts.observe(facts)) return
+            if (!resources.forgetReleasedGo(open)) return
+        }
+        val protector = previous.protector
+        protector?.close()
+        if (protector?.released() == false || previous.cancelled.get() || !confirmCurrentScope(previous)) return
+        val ticket = try { previous.core.beginVpnReconnect(previous.id, true) }
+        catch (_: Exception) { previous.recoverableLoss.set(false); return }
+        catch (_: LinkageError) { previous.recoverableLoss.set(false); return }
+        val newId = ticket.attemptId()
+        previous.successorId = newId
+        val replacement = runCatching {
+            Attempt(previous.core, ticket, newId, previous.routingEnabled, previous.packages, previous.uidScope,
+                previous.networkPolicy.copy(scopeId = ticket.networkScopeId()), previous.tunId)
+        }.getOrElse {
+            ticket.close()
+            requestStopScoped(previous)
+            return
+        }
+        val admitted = synchronized(admissionLock) {
+            if (stopQueued || active.get() !== previous || previous.cancelled.get() ||
+                !runCatching { service.retainForeground(replacement) }.isSuccess) false
+            else {
+                replacement.platform.set(previous.platform.get())
+                replacement.service = service
+                replacement.networkCallback = previous.networkCallback
+                check(replacement.start.schedule())
+                active.set(replacement)
+                true
+            }
+        }
+        if (!admitted) {
+            ticket.close()
+            requestStopScoped(previous)
+            return
+        }
+        runCatching { publish(replacement.core) }
+        startTransport(replacement, service, network)
     }
     fun requestStop(observer: ILoftEvents?, requestId: Long, reason: VpnFailure? = null, foreground: LoftVpnService? = null) =
         requestStopOwned(observer, requestId, reason, foreground, null)
@@ -614,6 +766,8 @@ class LoftRuntimeOwner private constructor(context: Context) {
                 if (fresh) { stopQueued = true; stopEpoch = Any() }
                 val attempt = active.get()
                 attempt?.cancelled?.set(true)
+                attempt?.reconnectTimer?.let(main::removeCallbacks)
+                attempt?.reconnectTimer = null
                 val busy = observer != null && stopObservers.size >= 4 && requestId !in stopObservers
                 if (observer != null && !busy) stopObservers[requestId] = observer
                 StopAdmission(attempt, stopEpoch, fresh, busy)
@@ -662,6 +816,8 @@ class LoftRuntimeOwner private constructor(context: Context) {
         var complete = true
         if (attempt != null) {
             complete = attempt.start.await(5000)
+            val reconnectWork = synchronized(admissionLock) { attempt.reconnectWork }
+            if (reconnectWork != null) complete = reconnectWork.await(5000) && complete
             attempt.protector?.cancelPending()
             val go = attempt.go.get()
             if (go != null) {
@@ -698,7 +854,8 @@ class LoftRuntimeOwner private constructor(context: Context) {
                 }
             }
             if (complete) {
-                val confirmed = core != null && runCatching { core.confirmVpnStopped(VpnStoppedReceipt(attempt?.id ?: core.snapshot().connectionAttemptId, true, true)) }.isSuccess
+                val confirmed = core != null && runCatching { core.confirmVpnStopped(VpnStoppedReceipt(
+                    attempt?.successorId ?: attempt?.id ?: core.snapshot().connectionAttemptId, true, true)) }.isSuccess
                 code = if (confirmed && !publicationFailed.get()) ReceiptCode.CONTROL_STOPPED else ReceiptCode.TUN_CLOSED_CORE_UNAVAILABLE
                 if (attempt != null) attempt.service?.releaseForeground(attempt) else foreground?.releaseForeground(foreground)
             }

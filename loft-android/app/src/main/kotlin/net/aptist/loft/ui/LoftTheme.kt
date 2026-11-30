@@ -14,7 +14,10 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
-enum class ThemeChoice { SYSTEM, LIGHT, DARK }
+enum class ThemeChoice(val darkOverride: Boolean?, val workspace: Boolean = false) {
+    SYSTEM(null), LIGHT(false), DARK(true),
+    WORKSPACE(null, true), WORKSPACE_LIGHT(false, true), WORKSPACE_DARK(true, true),
+}
 data class LoftColors(val secondaryText: Color, val divider: Color, val rail: Color,
     val warning: Color, val warningContainer: Color, val link: Color)
 
@@ -39,6 +42,48 @@ private val DarkExtras = LoftColors(Color(0xFFA7ABB5), Color(0xFF303238), Color(
 private val LightExtras = LoftColors(Color(0xFF606572), Color(0xFFE1E4EC), Color(0xFFEFF1F6),
     Color(0xFF8A4B00), Color(0xFFFFF4DE), Color(0xFF2D4FD5))
 
+// Mirror the default light and dark Workspace tokens in LOFT PHP's assets/css/loft-admin.css.
+private val WorkspaceLightExtras = LoftColors(Color(0xFF595959), Color(0xFFE5E5E5), Color(0xFFFAFAFA),
+    Color(0xFF7D4A00), Color(0xFFFFF4DE), Color(0xFF005FCC))
+private val WorkspaceDarkExtras = LoftColors(Color(0xFFA1A1A1), Color(0xFF333333), Color(0xFF151515),
+    Color(0xFFF3BA65), Color(0xFF302719), Color(0xFF75BAFF))
+private val WorkspaceLightColors = lightColorScheme(
+    primary = Color(0xFF171717), onPrimary = Color.White,
+    primaryContainer = Color(0xFFE8E8E8), onPrimaryContainer = Color(0xFF171717),
+    secondary = Color(0xFF595959), onSecondary = Color.White,
+    secondaryContainer = Color(0xFFF2F2F2), onSecondaryContainer = Color(0xFF171717),
+    tertiary = Color(0xFF087443), onTertiary = Color.White,
+    tertiaryContainer = Color(0xFFE7F4EC), onTertiaryContainer = Color(0xFF087443),
+    background = Color.White, onBackground = Color(0xFF171717),
+    surface = Color.White, onSurface = Color(0xFF171717), surfaceTint = Color(0xFF171717),
+    surfaceVariant = WorkspaceLightExtras.rail, onSurfaceVariant = WorkspaceLightExtras.secondaryText,
+    surfaceContainerLowest = Color.White, surfaceContainerLow = WorkspaceLightExtras.rail,
+    surfaceContainer = Color(0xFFF2F2F2), surfaceContainerHigh = Color(0xFFECECEC),
+    surfaceContainerHighest = Color(0xFFE8E8E8),
+    outline = Color(0xFF8C8C8C), outlineVariant = WorkspaceLightExtras.divider,
+    inverseSurface = Color(0xFF292929), inverseOnSurface = Color(0xFFEDEDED), inversePrimary = Color(0xFFEDEDED),
+    error = Color(0xFFB31B28), onError = Color.White,
+    errorContainer = Color(0xFFFFE9EA), onErrorContainer = Color(0xFF83121C),
+)
+private val WorkspaceDarkColors = darkColorScheme(
+    primary = Color(0xFFEDEDED), onPrimary = Color(0xFF171717),
+    primaryContainer = Color(0xFF292929), onPrimaryContainer = Color(0xFFEDEDED),
+    secondary = Color(0xFFA1A1A1), onSecondary = Color(0xFF171717),
+    secondaryContainer = Color(0xFF1F1F1F), onSecondaryContainer = Color(0xFFEDEDED),
+    tertiary = Color(0xFF69D8A0), onTertiary = Color(0xFF102418),
+    tertiaryContainer = Color(0xFF172C21), onTertiaryContainer = Color(0xFF69D8A0),
+    background = Color(0xFF0A0A0A), onBackground = Color(0xFFEDEDED),
+    surface = Color(0xFF111111), onSurface = Color(0xFFEDEDED), surfaceTint = Color(0xFFEDEDED),
+    surfaceVariant = Color(0xFF1F1F1F), onSurfaceVariant = WorkspaceDarkExtras.secondaryText,
+    surfaceContainerLowest = Color(0xFF0A0A0A), surfaceContainerLow = WorkspaceDarkExtras.rail,
+    surfaceContainer = Color(0xFF1B1B1B), surfaceContainerHigh = Color(0xFF232323),
+    surfaceContainerHighest = Color(0xFF292929),
+    outline = Color(0xFF6E6E6E), outlineVariant = WorkspaceDarkExtras.divider,
+    inverseSurface = Color(0xFFEDEDED), inverseOnSurface = Color(0xFF171717), inversePrimary = Color(0xFF171717),
+    error = Color(0xFFFF8389), onError = Color(0xFF27080B),
+    errorContainer = Color(0xFF352024), onErrorContainer = Color(0xFFFFB3B6),
+)
+
 val LocalLoftColors = staticCompositionLocalOf { LightExtras }
 private val LoftTypography = Typography(
     displaySmall = TextStyle(fontFamily = FontFamily.Default, fontSize = 36.sp, lineHeight = 44.sp, fontWeight = FontWeight.SemiBold),
@@ -53,12 +98,13 @@ private val LoftTypography = Typography(
 
 @Composable
 fun LoftTheme(choice: ThemeChoice, content: @Composable () -> Unit) {
-    val dark = when (choice) {
-        ThemeChoice.SYSTEM -> isSystemInDarkTheme()
-        ThemeChoice.LIGHT -> false
-        ThemeChoice.DARK -> true
+    val dark = choice.darkOverride ?: isSystemInDarkTheme()
+    val (colors, extras) = when {
+        choice.workspace -> if (dark) WorkspaceDarkColors to WorkspaceDarkExtras else WorkspaceLightColors to WorkspaceLightExtras
+        dark -> DarkColors to DarkExtras
+        else -> LightColors to LightExtras
     }
-    CompositionLocalProvider(LocalLoftColors provides if (dark) DarkExtras else LightExtras) {
-        MaterialTheme(colorScheme = if (dark) DarkColors else LightColors, typography = LoftTypography, content = content)
+    CompositionLocalProvider(LocalLoftColors provides extras) {
+        MaterialTheme(colorScheme = colors, typography = LoftTypography, content = content)
     }
 }

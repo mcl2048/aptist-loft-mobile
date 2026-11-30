@@ -128,6 +128,9 @@ func startWithTun(parent context.Context, native tun.Tun, options tun.Options, c
 	err = client.Ready(opening)
 	stop()
 	if err != nil {
+		if transport.NodeTemporarilyUnreachable(err) {
+			return s.startupFailure("loft.vpn.node_temporarily_unreachable")
+		}
 		return s.startupFailure("loft.vpn.node_authentication_failed")
 	}
 	gTun, ok := native.(tun.GVisorTun)

@@ -47,6 +47,7 @@ pub enum LocalConfigEdit<'a> {
 pub enum PrivateRecord {
     Vault,
     Hub,
+    WordPress,
     Protection,
     Notes,
 }
@@ -125,6 +126,9 @@ impl CoreState {
             state
                 .hub
                 .restored(state.local.server_candidate.as_deref(), &data)?;
+        }
+        if let Some(data) = store.load_private(PrivateRecord::WordPress)? {
+            state.wp_account = crate::wp_account::State::restore(&data)?;
         }
         if let Some(data) = store.load_private(PrivateRecord::Protection)? {
             state.protection.pin = Some(crate::protection::PinRecord::restore(&data)?);

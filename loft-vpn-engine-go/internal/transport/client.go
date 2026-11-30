@@ -92,6 +92,36 @@ func (e *safeError) Error() string      { return e.code }
 func (e *safeError) Unwrap() error      { return e.cause }
 func fail(code string, err error) error { return &safeError{"loft.vpn." + code, err} }
 
+// NodeTemporarilyUnreachable recognizes transport downtime while keeping
+// authentication, certificate and socket protection failures terminal.
+func NodeTemporarilyUnreachable(err error) bool {
+	for cause := err; cause != nil; cause = errors.Unwrap(cause) {
+		if safe, ok := cause.(*safeError); ok {
+			switch safe.code {
+			case "loft.vpn.socket_control_failed", "loft.vpn.socket_protect_failed":
+				return false
+			case "loft.vpn.node_resolution_failed":
+				return true
+			}
+		}
+	}
+	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, syscall.ECONNREFUSED) ||
+		errors.Is(err, syscall.ENETUNREACH) || errors.Is(err, syscall.ENETDOWN) || errors.Is(err, syscall.EHOSTUNREACH) {
+		return true
+	}
+	var transportError net.Error
+	return errors.As(err, &transportError) && transportError.Timeout()
+}
+
+func physicalDialLost(err error) bool {
+	for cause := err; cause != nil; cause = errors.Unwrap(cause) {
+		if safe, ok := cause.(*safeError); ok && safe.code == "loft.vpn.physical_connect_failed" {
+			return NodeTemporarilyUnreachable(cause)
+		}
+	}
+	return false
+}
+
 // NewClient creates local protocol state without initiating network I/O.
 func NewClient(ctx context.Context, cfg *nodeconfig.Config, policy SocketPolicy) (*Client, error) {
 	return NewClientWithOptions(ctx, cfg, policy, ClientOptions{})
@@ -490,6 +520,9 @@ func (c *Client) DialTCP(ctx context.Context, target string) (net.Conn, error) {
 		conn, err = c.socksClient.DialContext(ctx, "tcp", M.ParseSocksaddr(target))
 	}
 	if err != nil {
+		if c.cfg.Protocol == "socks5" && physicalDialLost(err) {
+			c.recordLoss(true)
+		}
 		return nil, fail("business_open_failed", err)
 	}
 	owned := &ownedConn{Conn: conn, owner: c}
@@ -546,6 +579,9 @@ func (c *Client) DialPacket(ctx context.Context, target string) (net.PacketConn,
 		}
 	}
 	if err != nil {
+		if c.cfg.Protocol == "socks5" && physicalDialLost(err) {
+			c.recordLoss(true)
+		}
 		return nil, fail("business_open_failed", err)
 	}
 	owned := &ownedPacket{PacketConn: packet, owner: c, min: 0, max: 65507}

@@ -116,6 +116,9 @@
     <string name="theme_system">Follow system</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
+    <string name="theme_workspace">Workspace (system)</string>
+    <string name="theme_workspace_light">Workspace (light)</string>
+    <string name="theme_workspace_dark">Workspace (dark)</string>
     <string name="language">Language</string>
     <string name="language_en">English</string>
     <string name="language_zh">简体中文</string>
@@ -374,4 +377,14 @@
     <string name="vpn_connection_details">Connection details</string>
     <string name="vault_sync_legacy_session">Sign in again to enable encrypted backup sync.</string>
     <string name="vault_sync_enrollment_required">Encrypted backup sync requires an active Hub sign-in.</string>
+    <string name="wp_login_title">LOFT WordPress sign-in</string>
+    <string name="wp_site_url">WordPress site URL</string>
+    <string name="wp_api_token">IDP API token</string>
+    <string name="wp_username">WordPress username</string>
+    <string name="wp_password">WordPress password</string>
+    <string name="wp_mfa">Verification code</string>
+    <string name="wp_mfa_required">The site requires a valid verification code.</string>
+    <string name="wp_certificate_pin">Certificate SHA-256 (optional)</string>
+    <string name="wp_certificate_help">For a self-signed or untrusted certificate, enter the server certificate SHA-256 fingerprint supplied by your administrator.</string>
+    <string name="wp_route_unavailable">The VPN route is unavailable. If VPN is limited to selected apps, include LOFT in that list.</string>
 </resources>

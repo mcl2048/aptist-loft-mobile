@@ -809,6 +809,7 @@ impl Active {
             max_response_bytes: WIRE_LIMIT as u32,
             if_none_match,
             requested_capabilities: None,
+            certificate_pin: None,
         }
     }
 }

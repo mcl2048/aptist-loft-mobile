@@ -48,6 +48,12 @@ class NativeResources<C : AutoCloseable, G : AutoCloseable>(
         go?.close()
         go = null
     }
+    /** The caller verifies that this transport joined before its replacement is admitted. */
+    @Synchronized fun forgetReleasedGo(expected: G): Boolean {
+        if (go !== expected) return go == null
+        go = null
+        return true
+    }
     @Synchronized fun releaseVpn(confirmedReleased: Boolean): Boolean {
         if (!confirmedReleased) return false
         if (vpnLeases == 0) return true

@@ -1,0 +1,513 @@
+//! Direct WordPress IDP account, independent of the Portal Hub account.
+use crate::{
+    CoreError, CoreState, HubAction, HubError, HubReceipt, HubRequest, PrivateRecord,
+    normalize_server_origin, wp_mail,
+};
+use serde::{Deserialize, Serialize};
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
+use zeroize::Zeroizing;
+
+const REQUEST_SCOPE: u64 = 1 << 63;
+const MAX_REPLY: u32 = 16 * 1024;
+const MAX_SESSION_SECONDS: u64 = 30 * 24 * 60 * 60;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WpAccount {
+    pub base_url: String,
+    pub certificate_pin: Option<String>,
+    pub username: Option<String>,
+    pub generation: u64,
+    pub expires_in_seconds: u32,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LoginInput {
+    base_url: String,
+    certificate_pin: Option<String>,
+    token: String,
+    username: String,
+    password: String,
+    mfa_code: Option<String>,
+}
+impl Drop for LoginInput {
+    fn drop(&mut self) {
+        use zeroize::Zeroize;
+        self.token.zeroize();
+        self.password.zeroize();
+        self.mfa_code.zeroize();
+    }
+}
+
+#[derive(Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Profile {
+    base_url: String,
+    certificate_pin: Option<String>,
+    session: Option<Session>,
+}
+
+#[derive(Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Session {
+    username: String,
+    bearer: String,
+    expires_at: u64,
+}
+impl Drop for Session {
+    fn drop(&mut self) {
+        use zeroize::Zeroize;
+        self.bearer.zeroize();
+    }
+}
+
+#[derive(Deserialize)]
+struct LoginReply {
+    success: bool,
+    access_token: String,
+    expires_at: u64,
+    user: LoginUser,
+}
+#[derive(Deserialize)]
+struct LoginUser {
+    username: String,
+}
+
+enum Operation {
+    Login(Profile),
+    Logout,
+    Mail(wp_mail::Operation),
+}
+
+#[derive(Default)]
+pub(crate) struct State {
+    profile: Option<Profile>,
+    generation: u64,
+    sequence: u64,
+    pending: Option<(u64, Instant, Operation)>,
+    mail: wp_mail::State,
+}
+
+fn unix_time() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |duration| duration.as_secs())
+}
+
+fn base_url(raw: &str) -> Result<String, HubError> {
+    if raw.len() > 1024 || raw.chars().any(char::is_control) {
+        return Err(HubError::InvalidInput);
+    }
+    let trimmed = raw.trim();
+    let stripped = trimmed.strip_prefix("https://").unwrap_or(trimmed);
+    let (authority, path) = stripped.split_once('/').unwrap_or((stripped, ""));
+    let origin = normalize_server_origin(authority).map_err(|_| HubError::InvalidInput)?;
+    let path = path.trim_end_matches('/');
+    if path.is_empty() {
+        return Ok(origin);
+    }
+    if !path.split('/').all(|part| {
+        !part.is_empty()
+            && part != "."
+            && part != ".."
+            && part
+                .bytes()
+                .all(|c| c.is_ascii_alphanumeric() || b"_.~-".contains(&c))
+    }) {
+        return Err(HubError::InvalidInput);
+    }
+    Ok(format!("{origin}/{path}"))
+}
+
+fn pin(raw: Option<&str>) -> Result<Option<String>, HubError> {
+    let Some(raw) = raw.map(str::trim).filter(|text| !text.is_empty()) else {
+        return Ok(None);
+    };
+    if raw.len() > 95 {
+        return Err(HubError::InvalidInput);
+    }
+    let raw = raw.replace(':', "");
+    if raw.len() != 64 || !raw.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+        return Err(HubError::InvalidInput);
+    }
+    Ok(Some(raw.to_ascii_lowercase()))
+}
+
+fn token_valid(value: &str, limit: usize) -> bool {
+    !value.is_empty() && value.len() <= limit && value.bytes().all(|b| b.is_ascii_graphic())
+}
+
+fn username_valid(value: &str) -> bool {
+    !value.trim().is_empty() && value.len() <= 256 && !value.chars().any(char::is_control)
+}
+
+impl State {
+    pub(crate) fn restore(data: &[u8]) -> Result<Self, CoreError> {
+        let profile: Profile =
+            serde_json::from_slice(data).map_err(|_| CoreError::StorageRecoveryRequired)?;
+        if base_url(&profile.base_url).ok().as_ref() != Some(&profile.base_url)
+            || pin(profile.certificate_pin.as_deref()).ok().as_ref()
+                != Some(&profile.certificate_pin)
+            || profile.session.as_ref().is_some_and(|session| {
+                !username_valid(&session.username)
+                    || !token_valid(&session.bearer, 1024)
+                    || session.expires_at > unix_time().saturating_add(MAX_SESSION_SECONDS + 60)
+            })
+        {
+            return Err(CoreError::StorageRecoveryRequired);
+        }
+        let mut state = Self {
+            profile: Some(profile),
+            ..Self::default()
+        };
+        state.expire();
+        Ok(state)
+    }
+
+    pub(crate) fn account(&self) -> Option<WpAccount> {
+        let profile = self.profile.as_ref()?;
+        let session = profile.session.as_ref();
+        Some(WpAccount {
+            base_url: profile.base_url.clone(),
+            certificate_pin: profile.certificate_pin.clone(),
+            username: session.map(|session| session.username.clone()),
+            generation: self.generation,
+            expires_in_seconds: session.map_or(0, |session| {
+                session.expires_at.saturating_sub(unix_time()) as u32
+            }),
+        })
+    }
+
+    fn publish(&mut self, profile: Profile) {
+        self.profile = Some(profile);
+        self.mail = wp_mail::State::default();
+        self.generation = self.generation.saturating_add(1);
+    }
+
+    pub(crate) fn expire(&mut self) {
+        if let Some(profile) = self.profile.as_mut()
+            && profile
+                .session
+                .as_ref()
+                .is_some_and(|session| session.expires_at <= unix_time())
+        {
+            profile.session = None;
+            self.mail = wp_mail::State::default();
+            self.pending = None;
+            self.generation = self.generation.saturating_add(1);
+        }
+    }
+
+    pub(crate) fn handles(&self, action: HubAction) -> bool {
+        matches!(action, HubAction::WpSignIn | HubAction::WpLogout)
+            || (self
+                .profile
+                .as_ref()
+                .and_then(|p| p.session.as_ref())
+                .is_some()
+                && matches!(
+                    action,
+                    HubAction::MailInbox
+                        | HubAction::MailTrash
+                        | HubAction::MailMessage
+                        | HubAction::MailContent
+                        | HubAction::MailAttachment
+                ))
+    }
+
+    pub(crate) fn abandon(&mut self, id: u64) {
+        if self
+            .pending
+            .as_ref()
+            .is_some_and(|(current, _, _)| *current == id)
+        {
+            self.pending = None;
+        }
+    }
+}
+
+impl CoreState {
+    fn store_wp_profile(&mut self, profile: Profile) -> Result<(), HubError> {
+        let data =
+            Zeroizing::new(serde_json::to_vec(&profile).map_err(|_| HubError::InvalidResponse)?);
+        self.commit_private(PrivateRecord::WordPress, Some(data.as_slice()))
+            .map_err(|_| HubError::StateUnavailable)?;
+        self.wp_account.publish(profile);
+        Ok(())
+    }
+
+    pub(crate) fn wp_begin(
+        &mut self,
+        action: HubAction,
+        input: Option<&str>,
+    ) -> Result<HubRequest, HubError> {
+        if self.wp_account.pending.is_some() {
+            return Err(HubError::Busy);
+        }
+        self.wp_account.sequence = self
+            .wp_account
+            .sequence
+            .checked_add(1)
+            .filter(|seq| *seq < REQUEST_SCOPE)
+            .ok_or(HubError::StateUnavailable)?;
+        let request_id = self.wp_account.sequence | REQUEST_SCOPE;
+        let mut request = HubRequest {
+            request_id,
+            generation: self.wp_account.generation,
+            url: String::new(),
+            method: "POST".into(),
+            bearer: None,
+            body: vec![],
+            max_response_bytes: MAX_REPLY,
+            if_none_match: None,
+            requested_capabilities: None,
+            certificate_pin: None,
+        };
+
+        let operation = if action == HubAction::WpSignIn {
+            let input = input
+                .filter(|raw| raw.len() <= 4096)
+                .ok_or(HubError::InvalidInput)?;
+            let login: LoginInput =
+                serde_json::from_str(input).map_err(|_| HubError::InvalidInput)?;
+            if !token_valid(&login.token, 1024)
+                || !username_valid(&login.username)
+                || login.password.is_empty()
+                || login.password.len() > 1024
+                || login
+                    .mfa_code
+                    .as_ref()
+                    .is_some_and(|value| !token_valid(value, 128))
+            {
+                return Err(HubError::InvalidInput);
+            }
+            let profile = Profile {
+                base_url: base_url(&login.base_url)?,
+                certificate_pin: pin(login.certificate_pin.as_deref())?,
+                session: None,
+            };
+            request.url = format!("{}/?loft_api_route=idp", profile.base_url);
+            request.bearer = Some(login.token.clone());
+            request.certificate_pin = profile.certificate_pin.clone();
+            #[derive(Serialize)]
+            struct Credentials<'a> {
+                mode: &'static str,
+                mobile_session: bool,
+                username: &'a str,
+                password: &'a str,
+                #[serde(skip_serializing_if = "Option::is_none")]
+                mfa_code: Option<&'a str>,
+            }
+            request.body = serde_json::to_vec(&Credentials {
+                mode: "credentials",
+                mobile_session: true,
+                username: &login.username,
+                password: &login.password,
+                mfa_code: login.mfa_code.as_deref(),
+            })
+            .map_err(|_| HubError::InvalidInput)?;
+            Operation::Login(profile)
+        } else {
+            let profile = self
+                .wp_account
+                .profile
+                .as_ref()
+                .ok_or(HubError::NotSignedIn)?;
+            let session = profile.session.as_ref().ok_or(HubError::NotSignedIn)?;
+            request.certificate_pin = profile.certificate_pin.clone();
+            request.bearer = Some(session.bearer.clone());
+            if action == HubAction::WpLogout {
+                request.url = format!(
+                    "{}/?rest_route=/loft-io/v1/mailbox/logout",
+                    profile.base_url
+                );
+                let mut signed_out = profile.clone();
+                signed_out.session = None;
+                self.store_wp_profile(signed_out)?;
+                Operation::Logout
+            } else {
+                let mail = self.wp_account.mail.operation(action, input)?;
+                request.method = "GET".into();
+                request.url = format!(
+                    "{}/{}",
+                    profile.base_url,
+                    mail.url_suffix().trim_start_matches('/')
+                );
+                request.max_response_bytes = mail.response_limit();
+                Operation::Mail(mail)
+            }
+        };
+        self.wp_account.pending = Some((request_id, Instant::now(), operation));
+        Ok(request)
+    }
+
+    pub(crate) fn wp_finish(
+        &mut self,
+        id: u64,
+        status: u32,
+        media_type: Option<&str>,
+        body: &[u8],
+    ) -> Result<HubReceipt, HubError> {
+        if self
+            .wp_account
+            .pending
+            .as_ref()
+            .is_none_or(|(active, _, _)| *active != id)
+        {
+            return Err(HubError::StaleRequest);
+        }
+        let (_, started, operation) = self
+            .wp_account
+            .pending
+            .take()
+            .ok_or(HubError::StaleRequest)?;
+        if started.elapsed().as_secs() > 30 {
+            return Err(HubError::StaleRequest);
+        }
+        if matches!(&operation, Operation::Mail(_))
+            && (status == 401
+                || self
+                    .wp_account
+                    .profile
+                    .as_ref()
+                    .and_then(|p| p.session.as_ref())
+                    .is_none_or(|s| s.expires_at <= unix_time()))
+        {
+            if let Some(mut profile) = self.wp_account.profile.clone() {
+                profile.session = None;
+                self.store_wp_profile(profile)?;
+            }
+            return Err(HubError::SessionExpired);
+        }
+        let is_json = media_type
+            .and_then(|value| value.split(';').next())
+            .is_some_and(|value| value.trim().eq_ignore_ascii_case("application/json"));
+        let mut page = None;
+        let mut message = None;
+        match operation {
+            Operation::Logout if matches!(status, 200 | 401) => {}
+            Operation::Login(_) if status != 200 => {
+                let error = is_json
+                    .then(|| serde_json::from_slice::<serde_json::Value>(body).ok())
+                    .flatten();
+                return Err(
+                    match (
+                        status,
+                        error.as_ref().and_then(|value| value["error"].as_str()),
+                    ) {
+                        (_, Some("mfa_required" | "invalid_mfa")) => HubError::WpMfa,
+                        (401 | 403, _) => HubError::AccessDenied,
+                        (429, _) => HubError::RateLimited,
+                        (404, _) => HubError::IncompatibleServer,
+                        _ => HubError::InvalidResponse,
+                    },
+                );
+            }
+            Operation::Login(mut profile) if is_json && body.len() <= MAX_REPLY as usize => {
+                let login: LoginReply =
+                    serde_json::from_slice(body).map_err(|_| HubError::InvalidResponse)?;
+                let now = unix_time();
+                if !login.success
+                    || !username_valid(&login.user.username)
+                    || !token_valid(&login.access_token, 1024)
+                    || login.expires_at <= now
+                    || login.expires_at > now.saturating_add(MAX_SESSION_SECONDS + 60)
+                {
+                    return Err(HubError::InvalidResponse);
+                }
+                profile.session = Some(Session {
+                    username: login.user.username,
+                    bearer: login.access_token,
+                    expires_at: login.expires_at,
+                });
+                self.store_wp_profile(profile)?;
+            }
+            Operation::Mail(mail) => {
+                if status != 200 || !is_json || body.len() > mail.response_limit() as usize {
+                    return Err(match status {
+                        403 => HubError::AccessDenied,
+                        404 => HubError::NotFound,
+                        429 => HubError::RateLimited,
+                        _ => HubError::InvalidResponse,
+                    });
+                }
+                let (receipt, renewal) = self.wp_account.mail.finish(mail, body)?;
+                if let Some(expiry) = renewal {
+                    self.renew_wp_session(expiry)?;
+                }
+                match receipt {
+                    wp_mail::Receipt::Page(value) => page = Some(value),
+                    wp_mail::Receipt::Message(value) => message = Some(value),
+                }
+            }
+            _ => return Err(HubError::InvalidResponse),
+        }
+        Ok(HubReceipt {
+            snapshot: self.hub_snapshot(),
+            next_request: None,
+            browser_url: None,
+            page,
+            message,
+            file: None,
+        })
+    }
+
+    pub(crate) fn is_wp_request(id: u64) -> bool {
+        id & REQUEST_SCOPE != 0
+    }
+
+    fn renew_wp_session(&mut self, expiry: u64) -> Result<(), HubError> {
+        if expiry > unix_time().saturating_add(MAX_SESSION_SECONDS + 60) {
+            return Err(HubError::InvalidResponse);
+        }
+        let Some(mut profile) = self.wp_account.profile.clone() else {
+            return Err(HubError::StaleRequest);
+        };
+        let session = profile.session.as_mut().ok_or(HubError::SessionExpired)?;
+        if expiry <= session.expires_at {
+            return Ok(());
+        }
+        session.expires_at = expiry;
+        let data =
+            Zeroizing::new(serde_json::to_vec(&profile).map_err(|_| HubError::InvalidResponse)?);
+        self.commit_private(PrivateRecord::WordPress, Some(data.as_slice()))
+            .map_err(|_| HubError::StateUnavailable)?;
+        // Renewal extends the same account and keeps its current mailbox page.
+        self.wp_account.profile = Some(profile);
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn profile_urls_are_relative_to_a_canonical_https_installation() {
+        assert_eq!(
+            base_url("https://Example.ORG:443/network/site/").unwrap(),
+            "https://example.org/network/site"
+        );
+        for url in [
+            "http://example.org",
+            "https://other@site",
+            "https://site/?x=y",
+            "https://site/../admin",
+            "https://site/%2e",
+            "https://site/other//site",
+            "https://site/#anchor",
+        ] {
+            assert!(base_url(url).is_err(), "{url}");
+        }
+    }
+
+    #[test]
+    fn certificate_exception_uses_only_an_exact_sha256_pin() {
+        assert_eq!(
+            pin(Some(&format!("{}AA", "AA:".repeat(31)))).unwrap(),
+            Some("aa".repeat(32))
+        );
+        assert!(pin(Some("allow-all")).is_err());
+        assert_eq!(pin(None).unwrap(), None);
+    }
+}

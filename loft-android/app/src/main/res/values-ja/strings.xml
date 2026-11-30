@@ -116,6 +116,9 @@
     <string name="theme_system">システムに合わせる</string>
     <string name="theme_light">ライト</string>
     <string name="theme_dark">ダーク</string>
+    <string name="theme_workspace">Workspace（システム設定）</string>
+    <string name="theme_workspace_light">Workspace（ライト）</string>
+    <string name="theme_workspace_dark">Workspace（ダーク）</string>
     <string name="language">言語</string>
     <string name="language_en">English</string>
     <string name="language_zh">简体中文</string>
@@ -374,4 +377,14 @@
     <string name="vpn_connection_details">接続の詳細</string>
     <string name="vault_sync_legacy_session">暗号化バックアップを同期するには、もう一度サインインしてください。</string>
     <string name="vault_sync_enrollment_required">暗号化バックアップを同期するには、有効な Hub のサインインが必要です。</string>
+    <string name="wp_login_title">LOFT WordPress ログイン</string>
+    <string name="wp_site_url">WordPress サイトの URL</string>
+    <string name="wp_api_token">IDP API トークン</string>
+    <string name="wp_username">WordPress ユーザー名</string>
+    <string name="wp_password">WordPress パスワード</string>
+    <string name="wp_mfa">確認コード</string>
+    <string name="wp_mfa_required">このサイトでは有効な確認コードが必要です。</string>
+    <string name="wp_certificate_pin">証明書の SHA-256（任意）</string>
+    <string name="wp_certificate_help">自己署名または信頼されていない証明書を使う場合は、管理者から提供されたサーバー証明書の SHA-256 フィンガープリントを入力してください。</string>
+    <string name="wp_route_unavailable">VPN 経路を利用できません。選択したアプリのみに VPN を適用する場合は、LOFT を一覧に追加してください。</string>
 </resources>

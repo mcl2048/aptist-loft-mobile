@@ -16,7 +16,7 @@ const PAGE_BYTES: u64 = 4096;
 const MAX_PAGES: i32 = 16_384;
 const MAX_SETTINGS_BYTES: usize = 8192;
 const APPLICATION_ID: u32 = u32::from_be_bytes(*b"LOFT");
-const SCHEMA_VERSION: u32 = 3;
+const SCHEMA_VERSION: u32 = 4;
 const HUB_SESSION_LIMIT: usize = 8192;
 
 const SCHEMA: &str = "
@@ -32,13 +32,14 @@ const SCHEMA: &str = "
     ) STRICT, WITHOUT ROWID;";
 const PRIVATE_SCHEMA: &str = "
     CREATE TABLE local_private (
-        kind INTEGER NOT NULL PRIMARY KEY CHECK (kind BETWEEN 1 AND 4),
+        kind INTEGER NOT NULL PRIMARY KEY CHECK (kind BETWEEN 1 AND 5),
         data BLOB NOT NULL CHECK (
             length(data) BETWEEN 1 AND CASE kind
                 WHEN 1 THEN 245760
                 WHEN 2 THEN 8192
                 WHEN 3 THEN 2048
                 WHEN 4 THEN 491520
+                WHEN 5 THEN 8192
             END
         )
     ) STRICT;";
@@ -105,21 +106,23 @@ impl SqlCipherStore {
         }
         match (application, version) {
             (APPLICATION_ID, SCHEMA_VERSION) => check_cipher_integrity(&transaction)?,
-            (APPLICATION_ID, 1 | 2) => {
+            (APPLICATION_ID, 1..=3) => {
                 check_cipher_integrity(&transaction)?;
-                if version == 2 {
+                if version >= 2 {
                     transaction
-                        .execute_batch("ALTER TABLE local_private RENAME TO local_private_v2;")
+                        .execute_batch(
+                            "ALTER TABLE local_private RENAME TO local_private_previous;",
+                        )
                         .map_err(sql_error)?;
                 }
                 transaction
                     .execute_batch(PRIVATE_SCHEMA)
                     .map_err(sql_error)?;
-                if version == 2 {
+                if version >= 2 {
                     transaction
                         .execute_batch(
-                            "INSERT INTO local_private SELECT kind, data FROM local_private_v2;
-                         DROP TABLE local_private_v2;",
+                            "INSERT INTO local_private SELECT kind, data FROM local_private_previous;
+                         DROP TABLE local_private_previous;",
                         )
                         .map_err(sql_error)?;
                 }
@@ -383,6 +386,7 @@ fn private_record(record: PrivateRecord) -> (u32, usize) {
     match record {
         PrivateRecord::Vault => (1, VAULT_IMAGE_LIMIT),
         PrivateRecord::Hub => (2, HUB_SESSION_LIMIT),
+        PrivateRecord::WordPress => (5, HUB_SESSION_LIMIT),
         PrivateRecord::Protection => (3, PROTECTION_IMAGE_LIMIT),
         PrivateRecord::Notes => (4, NOTES_IMAGE_LIMIT),
     }

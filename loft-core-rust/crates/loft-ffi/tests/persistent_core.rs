@@ -285,3 +285,125 @@ fn durable_identity_restores_from_sqlcipher_and_logout_stays_local_without_netwo
     let core = AppCore::open_persistent(path_text, vec![91; 32], false).unwrap();
     assert!(core.hub_snapshot().unwrap().session.is_none());
 }
+
+#[test]
+fn wordpress_bearer_restores_renews_and_revokes_independently() {
+    use loft_ffi::{HubAction, HubError};
+    use serde_json::json;
+    use std::time::{SystemTime, UNIX_EPOCH};
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("wordpress.db");
+    let path = path.to_str().unwrap();
+    let key = vec![63; 32];
+    let core = AppCore::open_persistent(path.into(), key.clone(), true).unwrap();
+    let begin = || {
+        Some(
+            json!({
+                "base_url":"https://Example.org/site",
+                "token":"fixture-app-token",
+                "username":"reader",
+                "password":"fixture-password"
+            })
+            .to_string(),
+        )
+    };
+    let request = core.hub_begin(HubAction::WpSignIn, begin(), false).unwrap();
+    assert_eq!(request.url, "https://example.org/site/?loft_api_route=idp");
+    assert_eq!(request.bearer.as_deref(), Some("fixture-app-token"));
+    assert!(matches!(
+        core.hub_finish(
+            request.request_id,
+            403,
+            Some("application/json".into()),
+            br#"{"error":"mfa_required"}"#.to_vec()
+        ),
+        Err(HubError::WpMfa)
+    ));
+    assert!(core.hub_snapshot().unwrap().wp_account.is_none());
+    let abandoned = core.hub_begin(HubAction::WpSignIn, begin(), false).unwrap();
+    core.hub_abandon(abandoned.request_id).unwrap();
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_secs();
+    let response = serde_json::to_vec(&json!({
+        "success":true, "access_token":"fixture-mail-bearer",
+        "expires_at":now + 60,"user":{"username":"reader"}
+    }))
+    .unwrap();
+    assert!(matches!(
+        core.hub_finish(
+            abandoned.request_id,
+            200,
+            Some("application/json".into()),
+            response.clone()
+        ),
+        Err(HubError::StaleRequest)
+    ));
+    let request = core.hub_begin(HubAction::WpSignIn, begin(), false).unwrap();
+    let receipt = core
+        .hub_finish(
+            request.request_id,
+            200,
+            Some("application/json".into()),
+            response,
+        )
+        .unwrap();
+    assert_eq!(
+        receipt.snapshot.wp_account.unwrap().username.as_deref(),
+        Some("reader")
+    );
+    assert!(receipt.snapshot.session.is_none());
+    drop(core);
+    let core = AppCore::open_persistent(path.into(), key.clone(), false).unwrap();
+    let request = core.hub_begin(HubAction::MailInbox, None, false).unwrap();
+    assert!(
+        request
+            .url
+            .starts_with("https://example.org/site/?rest_route=")
+    );
+    assert_eq!(request.bearer.as_deref(), Some("fixture-mail-bearer"));
+    let receipt = core
+        .hub_finish(
+            request.request_id,
+            200,
+            Some("application/json".into()),
+            serde_json::to_vec(
+                &json!({"data": [], "next_page":null, "session_expires_at":now+3600}),
+            )
+            .unwrap(),
+        )
+        .unwrap();
+    assert!(receipt.snapshot.wp_account.unwrap().expires_in_seconds > 3500);
+    drop(core);
+    let core = AppCore::open_persistent(path.into(), key.clone(), false).unwrap();
+    assert!(
+        core.hub_snapshot()
+            .unwrap()
+            .wp_account
+            .unwrap()
+            .expires_in_seconds
+            > 3500
+    );
+    let request = core.hub_begin(HubAction::WpLogout, None, false).unwrap();
+    assert_eq!(request.bearer.as_deref(), Some("fixture-mail-bearer"));
+    assert!(
+        core.hub_snapshot()
+            .unwrap()
+            .wp_account
+            .unwrap()
+            .username
+            .is_none()
+    );
+    core.hub_abandon(request.request_id).unwrap();
+    drop(core);
+    let core = AppCore::open_persistent(path.into(), key, false).unwrap();
+    assert!(
+        core.hub_snapshot()
+            .unwrap()
+            .wp_account
+            .unwrap()
+            .username
+            .is_none()
+    );
+}

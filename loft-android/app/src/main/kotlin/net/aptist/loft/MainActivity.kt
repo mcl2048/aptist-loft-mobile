@@ -129,7 +129,7 @@ class MainActivity : AppCompatActivity() {
             vaultBiometric = null
         }
         if (page != Page.TOTP && page != Page.NOTES) cancelAppBiometric()
-        val sensitive = page in setOf(Page.IMPORT_NODE, Page.ACCOUNT, Page.MAIL, Page.TOTP, Page.NOTES, Page.APP_PROTECTION)
+        val sensitive = page in setOf(Page.IMPORT_NODE, Page.ACCOUNT, Page.MAIL, Page.TOTP, Page.NOTES, Page.APP_PROTECTION, Page.SETTINGS)
         if (sensitivePage == sensitive) return
         sensitivePage = sensitive
         applySensitiveWindow()
@@ -295,10 +295,10 @@ class MainActivity : AppCompatActivity() {
         true
     } catch (_: ActivityNotFoundException) { false }
     private fun applyTheme(choice: ThemeChoice) {
-        AppCompatDelegate.setDefaultNightMode(when (choice) {
-            ThemeChoice.SYSTEM -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
-            ThemeChoice.LIGHT -> AppCompatDelegate.MODE_NIGHT_NO
-            ThemeChoice.DARK -> AppCompatDelegate.MODE_NIGHT_YES
+        AppCompatDelegate.setDefaultNightMode(when (choice.darkOverride) {
+            null -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
+            false -> AppCompatDelegate.MODE_NIGHT_NO
+            true -> AppCompatDelegate.MODE_NIGHT_YES
         })
     }
 }

@@ -6,6 +6,7 @@ import net.aptist.loft.core.generated.HubMailPage
 import net.aptist.loft.core.generated.HubMailSummary
 import net.aptist.loft.core.generated.HubSession
 import net.aptist.loft.core.generated.HubSnapshot
+import net.aptist.loft.core.generated.WpAccount
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
@@ -28,7 +29,7 @@ internal object HubWire {
     internal fun encode(result: HubResult): ByteArray {
         val bytes = ByteArrayOutputStream()
         DataOutputStream(bytes).use { out ->
-            out.writeByte(4)
+            out.writeByte(5)
             with(result.snapshot) {
                 out.writeLong(generation.toLong())
                 out.optional(origin); out.optional(issuer)
@@ -43,6 +44,14 @@ internal object HubWire {
                     out.writeBoolean(it.durable)
                 }
                 out.writeBoolean(notesDiscoveryRequired)
+                out.writeBoolean(wpAccount != null)
+                wpAccount?.let {
+                    out.text(it.baseUrl)
+                    out.optional(it.certificatePin)
+                    out.optional(it.username)
+                    out.writeLong(it.generation.toLong())
+                    out.writeInt(it.expiresInSeconds.toInt())
+                }
             }
             out.writeBoolean(result.notesSyncEligible)
             out.optional(result.browserUrl)
@@ -57,6 +66,7 @@ internal object HubWire {
                 out.summary(message.summary); out.text(message.text); out.writeBoolean(message.truncated)
                 out.writeInt(message.attachments.size)
                 message.attachments.forEach { out.text(it.id); out.text(it.filename); out.text(it.mime); out.writeInt(it.size.toInt()) }
+                out.optional(message.html)
             }
         }
         if (bytes.size() !in 1..MAX_BYTES) throw IOException()
@@ -66,7 +76,7 @@ internal object HubWire {
     internal fun decode(bytes: ByteArray): HubResult {
         if (bytes.size !in 1..MAX_BYTES) throw IOException()
         val input = DataInputStream(ByteArrayInputStream(bytes))
-        if (input.readUnsignedByte() != 4) throw IOException()
+        if (input.readUnsignedByte() != 5) throw IOException()
         val generation = input.readLong().toULong()
         val origin = input.optional(); val issuer = input.optional()
         val mailSupported = input.flag(); val transactionPending = input.flag()
@@ -77,14 +87,19 @@ internal object HubWire {
             val remaining = input.readInt().toUInt()
             HubSession(subject, email, mailAccess, input.flag(), remaining, durable = input.flag())
         } else null
+        val notesDiscoveryRequired = input.flag()
+        val wpAccount = if (input.flag()) {
+            WpAccount(input.text(), input.optional(), input.optional(), input.readLong().toULong(), input.readInt().toUInt())
+        } else null
         val snapshot = HubSnapshot(
             generation = generation,
             origin = origin,
             issuer = issuer,
             mailSupported = mailSupported,
-            notesDiscoveryRequired = input.flag(),
+            notesDiscoveryRequired = notesDiscoveryRequired,
             transactionPending = transactionPending,
             session = session,
+            wpAccount = wpAccount,
         )
         val notesSyncEligible = input.flag()
         val browser = input.optional()
@@ -97,7 +112,7 @@ internal object HubWire {
             val attachments = List(input.count(100)) {
                 HubMailAttachment(input.text(), input.text(), input.text(), input.readInt().toUInt())
             }
-            HubMailMessage(summary, text, truncated, attachments)
+            HubMailMessage(summary = summary, text = text, html = input.optional(), truncated = truncated, attachments = attachments)
         } else null
         if (input.available() != 0) throw IOException()
         return HubResult(snapshot, browser, page, message, notesSyncEligible)

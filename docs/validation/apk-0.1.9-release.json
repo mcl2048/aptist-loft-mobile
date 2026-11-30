@@ -1,0 +1,88 @@
+{
+  "path": "bin/loft.apk",
+  "sha256": "62a904cf5a58a2b70f764f992893f6c34cac313f98e2b30b8c9ffffcf72971b1",
+  "bytes": 30530882,
+  "package": "net.aptist.loft",
+  "version_name": "0.1.9-LYNX",
+  "version_code": 10,
+  "min_sdk": 29,
+  "target_sdk": 36,
+  "debuggable": false,
+  "allow_backup": false,
+  "full_backup_content": false,
+  "uses_cleartext_traffic": false,
+  "data_extraction_rules_sha256": "e6d3a37a18eb3ac437c2bad69718ab0abce3a70d1e9832d4c785d1c7e56ad14a",
+  "manifest_sha256": "8dba88fca9285f1372654f83aa9e118fd1b867a8fbbc6df713403c4d0556fefc",
+  "signing_identity": "local development, same certificate as 0.1.2",
+  "optional_camera_features": [
+    "android.hardware.camera",
+    "android.hardware.camera.autofocus",
+    "android.hardware.camera.any"
+  ],
+  "signature_cert_sha256": "4fd578439fe8c3bb5ab2abc6c33e494753a965dc47e44d96e313962852a400fc",
+  "signature_sdk_ranges": {
+    "v3": [
+      "29",
+      "36"
+    ],
+    "v2": [
+      "24",
+      "27"
+    ]
+  },
+  "native_libraries": {
+    "lib/arm64-v8a/libandroidx.graphics.path.so": {
+      "sha256": "41e9a793c43a0f4fddb19e33f346bace464f30f888ba7b9eaf96294ea115bfb6",
+      "bytes": 10096,
+      "machine": "AArch64",
+      "load_segments": 3,
+      "alignment": "16KiB-compatible"
+    },
+    "lib/arm64-v8a/libgojni.so": {
+      "sha256": "0acc23e7bb21bfbfa641d5f026bf961953337e236069ca98e26f77cfbcc9afdb",
+      "bytes": 15993032,
+      "machine": "AArch64",
+      "load_segments": 4,
+      "alignment": "16KiB-compatible"
+    },
+    "lib/arm64-v8a/libimage_processing_util_jni.so": {
+      "sha256": "f0e4611db0d6b68942d8ba6977519f3dd1cdbffa87b7fc16d8006696ba954af4",
+      "bytes": 32544,
+      "machine": "AArch64",
+      "load_segments": 3,
+      "alignment": "16KiB-compatible"
+    },
+    "lib/arm64-v8a/libjnidispatch.so": {
+      "sha256": "ddfc6c965bbe366615c000ec1f06552ddf0bb2b4f9d921d0bff8c75b3cb2ca4c",
+      "bytes": 165992,
+      "machine": "AArch64",
+      "load_segments": 2,
+      "alignment": "16KiB-compatible"
+    },
+    "lib/arm64-v8a/libloft_ffi.so": {
+      "sha256": "b6e15e9e0f477c25ddc0c76900f0398bacbf7a81765cdcdfe7773d48ab5a55cf",
+      "bytes": 8095944,
+      "machine": "AArch64",
+      "load_segments": 4,
+      "alignment": "16KiB-compatible"
+    },
+    "lib/arm64-v8a/libsurface_util_jni.so": {
+      "sha256": "6cb2eac3c68e6a82ce2a5ea5aba86749eb8c609914392e125f6cdfbc208992f8",
+      "bytes": 4896,
+      "machine": "AArch64",
+      "load_segments": 2,
+      "alignment": "16KiB-compatible"
+    }
+  },
+  "secret_scan": {
+    "result": "PASS",
+    "inspected": 1894,
+    "scope": "git_index_and_artifact_members",
+    "private_inputs_available": true,
+    "failures": []
+  },
+  "checked_at_utc": "2026-11-30T11:24:37.254491+00:00",
+  "unsigned_sha256": "917b39d3f1e58f9f013682a346fab2b62f9ada0c11023a03a62586c54f0e3e6b",
+  "previous_canonical_sha256": "d0ae8912249ab4201c1034b2ddca81379e6e9fee6e9dbd521e4a75f6c4e6ba6f",
+  "candidate_sha256": "62a904cf5a58a2b70f764f992893f6c34cac313f98e2b30b8c9ffffcf72971b1"
+}

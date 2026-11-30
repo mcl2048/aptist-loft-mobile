@@ -129,7 +129,8 @@ private fun Pane(bounds: PaneBounds, content: @Composable BoxScope.() -> Unit) {
 
 @Composable
 private fun ModuleRail(state: LoftUiState, model: LoftViewModel, layout: AdaptiveLayout, height: Float, modifier: Modifier) {
-    val modules = ModuleCatalog.rail(mailAvailable = state.hub?.mailSupported == true).filterNot { it == ModuleId.SETTING }
+    val mailAvailable = state.hub?.mailSupported == true || state.hub?.wpAccount?.username != null
+    val modules = ModuleCatalog.rail(mailAvailable = mailAvailable).filterNot { it == ModuleId.SETTING }
     Column(modifier.background(LocalLoftColors.current.rail).clipToBounds().selectableGroup()) {
         val gap = layout.horizontalRailGap
         if (gap == null) {
@@ -331,12 +332,15 @@ private fun PrimaryContent(state: LoftUiState, model: LoftViewModel, dual: Boole
         Page.SETTINGS -> ScrollPage(modifier) {
             PageTitle(R.string.settings_title)
             AppearanceChoices(state, onTheme, onLocale)
+            WordPressAccount(state, model)
             NotificationStatus(state, model)
             LinkButton(onClick = { model.navigate(Page.APP_PROTECTION) }, modifier = Modifier.heightIn(min = 48.dp)) {
                 Text(stringResource(R.string.protection_title))
             }
             LinkButton(onClick = { model.navigate(Page.ACCOUNT) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.account_title)) }
-            if (state.hub?.mailSupported == true) LinkButton(onClick = { model.navigate(Page.MAIL) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.mail_title)) }
+            if (state.hub?.mailSupported == true || state.hub?.wpAccount?.username != null) {
+                LinkButton(onClick = { model.navigate(Page.MAIL) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.mail_title)) }
+            }
             if (!dual) PrivacyAndBackground()
         }
         Page.DIAGNOSTICS -> ScrollPage(modifier) { Diagnostics(state, model) }
@@ -523,11 +527,14 @@ private fun VpnDirectory(
 @Composable private fun HubMail(state: LoftUiState, model: LoftViewModel) {
     val activity = LocalActivity.current as? MainActivity
     HubStatus(state)
-    if (state.hub?.session?.mailAvailable != true) {
+    val wordpress = state.hub?.wpAccount?.takeIf { it.username != null }
+    if (wordpress == null && state.hub?.session?.mailAvailable != true) {
         Text(stringResource(if (state.hub?.mailSupported == true) R.string.hub_mail_consent else R.string.hub_mail_choose_server))
         LinkButton(onClick = { model.navigate(Page.ACCOUNT) }) { Text(stringResource(R.string.account_title)) }
+        LinkButton(onClick = { model.navigate(Page.SETTINGS) }) { Text(stringResource(R.string.settings_title)) }
         return
     }
+    wordpress?.let { Text(it.baseUrl, style = MaterialTheme.typography.bodySmall) }
     val enabled = !state.hubBusy
     val page = state.hubMail
     val message = state.hubMessage
@@ -535,15 +542,18 @@ private fun VpnDirectory(
         LinkButton(onClick = model::closeMailMessage, enabled = enabled) { Text(stringResource(R.string.hub_mail_back)) }
         Text(message.summary.subject.ifBlank { stringResource(R.string.hub_no_subject) }, style = MaterialTheme.typography.titleLarge)
         InfoRow(R.string.hub_mail_from, message.summary.from)
-        InfoRow(R.string.hub_mail_to, message.summary.to)
+        if (message.summary.to.isNotBlank()) InfoRow(R.string.hub_mail_to, message.summary.to)
         Text(mailDate(message.summary.receivedAt, state.locale), style = MaterialTheme.typography.bodySmall)
         Text(stringResource(if (message.summary.read) R.string.hub_mail_read else R.string.hub_mail_unread), style = MaterialTheme.typography.bodySmall)
         HorizontalDivider(color = LocalLoftColors.current.divider)
-        Text(message.text.ifEmpty { stringResource(R.string.hub_no_body) })
+        val body = remember(message.html, message.text) { formatMailBody(message.html, message.text) }
+        if (body.text.isBlank()) Text(stringResource(R.string.hub_no_body)) else Text(body)
         if (message.truncated) {
             Text(stringResource(R.string.hub_mail_truncated), style = MaterialTheme.typography.bodySmall)
-            LinkButton(onClick = { model.startHubExport(null) { media, name -> activity?.launchHubExport(media, name) == true } },
-                enabled = enabled) { Text(stringResource(R.string.hub_save_text)) }
+            if (wordpress == null) {
+                LinkButton(onClick = { model.startHubExport(null) { media, name -> activity?.launchHubExport(media, name) == true } },
+                    enabled = enabled) { Text(stringResource(R.string.hub_save_text)) }
+            }
         }
         if (message.attachments.isNotEmpty()) {
             SectionTitle(R.string.hub_attachments)
@@ -580,11 +590,12 @@ private fun VpnDirectory(
 }
 
 private fun mailDate(value: String, locale: String): String = runCatching {
+    val instant = value.toLongOrNull()?.let(java.time.Instant::ofEpochSecond) ?: java.time.Instant.parse(value)
     DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, Locale.forLanguageTag(locale))
-        .format(Date.from(java.time.Instant.parse(value)))
+        .format(Date.from(instant))
 }.getOrDefault(value)
 
-@Composable private fun HubStatus(state: LoftUiState) {
+@Composable internal fun HubStatus(state: LoftUiState) {
     val status = if (state.hubBusy) R.string.hub_working else when (state.hubStatus) {
         null, "browser_opened" -> null
         "browser_unavailable" -> R.string.hub_browser_unavailable
@@ -604,6 +615,8 @@ private fun mailDate(value: String, locale: String): String = runCatching {
         "destination_failed" -> R.string.hub_destination_failed
         "export_saved" -> R.string.hub_export_saved
         "revocation_unconfirmed" -> R.string.hub_revocation_unconfirmed
+        "wp_mfa" -> R.string.wp_mfa_required
+        "wp_route_unavailable" -> R.string.wp_route_unavailable
         else -> R.string.hub_unavailable
     }
     if (status != null) Text(stringResource(status), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
@@ -612,8 +625,15 @@ private fun mailDate(value: String, locale: String): String = runCatching {
 @Composable private fun AppearanceChoices(state: LoftUiState, onTheme: (ThemeChoice) -> Unit, onLocale: (String) -> Unit) {
     SectionTitle(R.string.theme)
     ThemeChoice.entries.forEach { choice ->
-        ChoiceRow(when (choice) { ThemeChoice.SYSTEM -> R.string.theme_system; ThemeChoice.LIGHT -> R.string.theme_light; ThemeChoice.DARK -> R.string.theme_dark },
-            state.theme == choice) { onTheme(choice) }
+        val title = when (choice) {
+            ThemeChoice.SYSTEM -> R.string.theme_system
+            ThemeChoice.LIGHT -> R.string.theme_light
+            ThemeChoice.DARK -> R.string.theme_dark
+            ThemeChoice.WORKSPACE -> R.string.theme_workspace
+            ThemeChoice.WORKSPACE_LIGHT -> R.string.theme_workspace_light
+            ThemeChoice.WORKSPACE_DARK -> R.string.theme_workspace_dark
+        }
+        ChoiceRow(title, state.theme == choice) { onTheme(choice) }
     }
     HorizontalDivider(color = LocalLoftColors.current.divider)
     SectionTitle(R.string.language)
@@ -691,7 +711,7 @@ private fun notificationLabel(value: NotificationAccessStatus): Int = when (valu
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.28f)).clickable { model.toggleMenu() })
     val density = LocalDensity.current
     val menuPages = (listOf(ModuleCatalog.entry(state.presentation.navigation.module)) + ModuleCatalog.children(state.presentation.navigation.module))
-        .filterNot { it == Page.NODE_DETAILS || (it == Page.MAIL && state.hub?.mailSupported != true) }
+        .filterNot { it == Page.NODE_DETAILS || (it == Page.MAIL && state.hub?.mailSupported != true && state.hub?.wpAccount?.username == null) }
     Surface(Modifier.offset { IntOffset((primary.left * density.density).roundToInt(), ((primary.top + 56f) * density.density).roundToInt()) }
         .width((primary.width - 24f).coerceIn(48f, 240f).dp).heightIn(max = (primary.height - 56f).coerceAtLeast(48f).dp),
         shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface) {
@@ -732,10 +752,10 @@ private fun notificationLabel(value: NotificationAccessStatus): Int = when (valu
         Text(value); HorizontalDivider(Modifier.padding(top = 8.dp), color = LocalLoftColors.current.divider)
     }
 }
-@Composable private fun PrimaryButton(title: Int, onClick: () -> Unit, enabled: Boolean = true) {
+@Composable internal fun PrimaryButton(title: Int, onClick: () -> Unit, enabled: Boolean = true) {
     Button(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = RoundedCornerShape(12.dp)) { Text(stringResource(title)) }
 }
-@Composable private fun LinkButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable RowScope.() -> Unit) {
+@Composable internal fun LinkButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable RowScope.() -> Unit) {
     TextButton(onClick = onClick, modifier = modifier.heightIn(min = 48.dp), enabled = enabled,
         colors = ButtonDefaults.textButtonColors(contentColor = LocalLoftColors.current.link), content = content)
 }

@@ -239,6 +239,7 @@ impl State {
         Ok(HubMailMessage {
             summary,
             text: preview,
+            html: None,
             truncated,
             attachments,
         })
@@ -283,7 +284,7 @@ fn visible(character: char, multiline: bool) -> bool {
         && !matches!(character, '\u{061c}' | '\u{200e}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
 }
 
-fn clean_text(value: &str, limit: usize, multiline: bool) -> String {
+pub(crate) fn clean_text(value: &str, limit: usize, multiline: bool) -> String {
     let mut output = String::with_capacity(value.len().min(limit));
     for character in value
         .chars()

@@ -303,11 +303,14 @@ func routedNodeMaterial(t *testing.T) (*nodeconfig.Config, string, func()) {
 }
 
 func routedNodeMaterialObserved(t *testing.T, admit func(network, target string) bool) (*nodeconfig.Config, string, func()) {
+	return routedNodeMaterialAt(t, "127.0.0.1:0", testsupport.Certificates(t), admit)
+}
+
+func routedNodeMaterialAt(t *testing.T, address string, id testsupport.Identity, admit func(network, target string) bool) (*nodeconfig.Config, string, func()) {
 	t.Helper()
-	id := testsupport.Certificates(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	listener, err := net.Listen("tcp", address)
 	if err != nil {
 		t.Fatal(err)
 	}

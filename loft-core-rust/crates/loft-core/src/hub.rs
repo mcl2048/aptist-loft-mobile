@@ -6,7 +6,7 @@ use sha2::{Digest, Sha256};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use zeroize::Zeroizing;
 
-mod mail;
+pub(crate) mod mail;
 
 const DISCOVERY: &str = "/.well-known/loft-app";
 const TRANSACTIONS: &str = "/v1/auth/portal/transactions";
@@ -25,6 +25,8 @@ pub enum HubAction {
     MailMessage,
     MailContent,
     MailAttachment,
+    WpSignIn,
+    WpLogout,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -46,6 +48,7 @@ pub enum HubError {
     NotFound,
     TooLarge,
     StateUnavailable,
+    WpMfa,
 }
 
 pub struct HubRequest {
@@ -58,6 +61,7 @@ pub struct HubRequest {
     pub max_response_bytes: u32,
     pub if_none_match: Option<String>,
     pub requested_capabilities: Option<String>,
+    pub certificate_pin: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -69,6 +73,7 @@ pub struct HubSnapshot {
     pub notes_discovery_required: bool,
     pub transaction_pending: bool,
     pub session: Option<HubSession>,
+    pub wp_account: Option<crate::WpAccount>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -113,6 +118,7 @@ pub struct HubMailSummary {
 pub struct HubMailMessage {
     pub summary: HubMailSummary,
     pub text: String,
+    pub html: Option<String>,
     pub truncated: bool,
     pub attachments: Vec<HubMailAttachment>,
 }
@@ -128,7 +134,10 @@ pub struct HubMailAttachment {
 impl CoreState {
     pub fn hub_snapshot(&mut self) -> HubSnapshot {
         self.hub.expire(Instant::now());
-        self.hub.snapshot(self.local.server_candidate.as_deref())
+        self.wp_account.expire();
+        let mut snapshot = self.hub.snapshot(self.local.server_candidate.as_deref());
+        snapshot.wp_account = self.wp_account.account();
+        snapshot
     }
 
     pub fn hub_begin(
@@ -137,6 +146,10 @@ impl CoreState {
         input: Option<String>,
         mail_access: bool,
     ) -> Result<HubRequest, HubError> {
+        self.wp_account.expire();
+        if self.wp_account.handles(action) {
+            return self.wp_begin(action, input.as_deref());
+        }
         if action == HubAction::Logout && self.hub.durable_session().is_some() {
             self.commit_private(PrivateRecord::Hub, None)
                 .map_err(hub_storage_error)?;
@@ -157,6 +170,9 @@ impl CoreState {
         media_type: Option<&str>,
         body: Vec<u8>,
     ) -> Result<HubReceipt, HubError> {
+        if Self::is_wp_request(request_id) {
+            return self.wp_finish(request_id, status, media_type, &Zeroizing::new(body));
+        }
         let before = self.hub.persisted(self.local.server_candidate.as_deref())?;
         let result = self.hub.finish(
             self.local.server_candidate.as_deref(),
@@ -178,10 +194,17 @@ impl CoreState {
             }
             return Err(hub_storage_error(error));
         }
-        result
+        result.map(|mut receipt| {
+            receipt.snapshot.wp_account = self.wp_account.account();
+            receipt
+        })
     }
 
     pub fn hub_abandon(&mut self, request_id: u64) {
+        if Self::is_wp_request(request_id) {
+            self.wp_account.abandon(request_id);
+            return;
+        }
         if self
             .hub
             .active
@@ -435,6 +458,7 @@ impl HubState {
                     .as_ref()
                     .is_some_and(|profile| !profile.notes_negotiated),
             transaction_pending: self.transaction.is_some(),
+            wp_account: None,
             session: self.session.as_ref().map(|session| HubSession {
                 subject: session.subject.clone(),
                 email: session.email.clone(),
@@ -494,8 +518,10 @@ impl HubState {
             max_response_bytes: MAX_AUTH_BYTES,
             if_none_match: None,
             requested_capabilities: None,
+            certificate_pin: None,
         };
         let operation = match action {
+            HubAction::WpSignIn | HubAction::WpLogout => return Err(HubError::InvalidInput),
             HubAction::Discover => {
                 request.url.push_str(DISCOVERY);
                 request.requested_capabilities = Some("notes-sync/2".into());
@@ -657,6 +683,7 @@ impl HubState {
                         max_response_bytes: MAX_AUTH_BYTES,
                         if_none_match: None,
                         requested_capabilities: Some("notes-sync/1".into()),
+                        certificate_pin: None,
                     });
                     self.active = Some(InFlight {
                         id,

@@ -441,6 +441,29 @@ impl AppCore {
     pub fn mark_vpn_ready(&self, receipt: VpnReadyReceipt) -> Result<(), CoreError> {
         self.with_state(|state| state.mark_vpn_ready(receipt.into()))
     }
+    pub fn vpn_reconnect_delay(
+        &self,
+        attempt_id: u64,
+        jitter_per_mille: u32,
+    ) -> Result<u32, CoreError> {
+        self.with_state(|state| state.vpn_reconnect_delay(attempt_id, jitter_per_mille))
+    }
+    pub fn begin_vpn_reconnect(
+        &self,
+        attempt_id: u64,
+        previous_transport_released: bool,
+    ) -> Result<Arc<VpnStartTicket>, CoreError> {
+        let fence = self.stop_fence.load(Ordering::Acquire);
+        self.with_state(|state| {
+            if self.stop_signal.load(Ordering::Acquire)
+                || self.stop_fence.load(Ordering::Acquire) != fence
+            {
+                return Err(loft_core::CoreError::ConnectionBusy);
+            }
+            state.begin_vpn_reconnect(attempt_id, previous_transport_released)
+        })
+        .map(|inner| Arc::new(VpnStartTicket { inner }))
+    }
     pub fn mark_vpn_failed(&self, attempt_id: u64, reason: VpnFailure) -> Result<(), CoreError> {
         self.with_state(|state| state.mark_vpn_failed(attempt_id, reason.into()))
     }

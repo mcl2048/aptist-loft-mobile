@@ -116,6 +116,9 @@
     <string name="theme_system">System folgen</string>
     <string name="theme_light">Hell</string>
     <string name="theme_dark">Dunkel</string>
+    <string name="theme_workspace">Workspace (System)</string>
+    <string name="theme_workspace_light">Workspace (Hell)</string>
+    <string name="theme_workspace_dark">Workspace (Dunkel)</string>
     <string name="language">Sprache</string>
     <string name="language_en">English</string>
     <string name="language_zh">简体中文</string>
@@ -374,4 +377,14 @@
     <string name="vpn_connection_details">Verbindungsdetails</string>
     <string name="vault_sync_legacy_session">Melde dich erneut an, um verschlüsselte Sicherungen zu synchronisieren.</string>
     <string name="vault_sync_enrollment_required">Für die Synchronisierung verschlüsselter Sicherungen ist eine aktive Hub-Anmeldung erforderlich.</string>
+    <string name="wp_login_title">LOFT WordPress-Anmeldung</string>
+    <string name="wp_site_url">URL der WordPress-Website</string>
+    <string name="wp_api_token">IDP-API-Token</string>
+    <string name="wp_username">WordPress-Benutzername</string>
+    <string name="wp_password">WordPress-Passwort</string>
+    <string name="wp_mfa">Bestätigungscode</string>
+    <string name="wp_mfa_required">Die Website erfordert einen gültigen Bestätigungscode.</string>
+    <string name="wp_certificate_pin">Zertifikat-SHA-256 (optional)</string>
+    <string name="wp_certificate_help">Bei einem selbstsignierten oder nicht vertrauenswürdigen Zertifikat den SHA-256-Fingerabdruck des Serverzertifikats eingeben, den die Administration bereitstellt.</string>
+    <string name="wp_route_unavailable">Die VPN-Route ist nicht verfügbar. Wenn das VPN nur für ausgewählte Apps aktiv ist, LOFT zur Liste hinzufügen.</string>
 </resources>
