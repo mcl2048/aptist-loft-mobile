@@ -23,9 +23,12 @@ mod privacy;
 mod protection;
 mod vault;
 mod vpn;
+mod workspace;
 mod wp_account;
+pub use workspace::{WorkspaceRequest, WorkspaceStep};
 pub use wp_account::WpAccount;
 pub(crate) mod wp_mail;
+pub(crate) mod wp_snapshot;
 pub(crate) mod wp_vault;
 pub use hub::{
     HubAction, HubError, HubMailAttachment, HubMailMessage, HubMailPage, HubMailSummary,
@@ -55,6 +58,11 @@ pub use vault::{
 pub use vpn::{
     AppliedRouting, Ipv6Policy, VpnBlockedReceipt, VpnFailure, VpnReadyReceipt, VpnStartTicket,
     VpnStoppedReceipt,
+};
+pub use wp_snapshot::{
+    WP_SNAPSHOT_BYTES, WP_SNAPSHOT_CHUNK, WP_SNAPSHOT_ITEM_BYTES, WP_SNAPSHOT_RECORDS,
+    WpSnapshotFolder, WpSnapshotHead, WpSnapshotRecord, WpSnapshotStore, WpVaultCacheStatus,
+    WpVaultTotp,
 };
 pub use wp_vault::{
     WpVaultChunk, WpVaultFolder, WpVaultFolderPage, WpVaultPage, WpVaultSaved, WpVaultSummary,
@@ -191,6 +199,7 @@ pub struct CoreState {
     vpn: vpn::VpnLifecycle,
     hub: hub::HubState,
     wp_account: wp_account::State,
+    workspace: workspace::State,
     protection: protection::Protection,
     notes: notes::NotesState,
     notes_sync: notes::NotesSync,
@@ -230,6 +239,7 @@ impl CoreState {
             vpn: vpn::VpnLifecycle::default(),
             hub: hub::HubState::default(),
             wp_account: wp_account::State::default(),
+            workspace: workspace::State::default(),
             protection: protection::Protection::default(),
             notes: notes::NotesState::default(),
             notes_sync: notes::NotesSync::default(),

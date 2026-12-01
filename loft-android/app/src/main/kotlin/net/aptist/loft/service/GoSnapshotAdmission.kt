@@ -32,6 +32,11 @@ class GoSnapshotAdmission {
     fun current(): GoVpnFacts? = facts.get()
 
     companion object {
+        // Explicit native downtime is eligible on the initial attempt as well as
+        // successors. Authentication, certificate and protect failures stay terminal.
+        fun recoverableLoss(candidate: GoVpnFacts): Boolean = candidate.state in setOf(
+            GoVpnState.FAILED, GoVpnState.BLOCKED, GoVpnState.UNAVAILABLE) && candidate.errorCode in setOf(
+            "loft.vpn.protocol_connection_lost", "loft.vpn.node_temporarily_unreachable")
         fun requiresFault(candidate: GoVpnFacts, expected: CapturedNetworkPolicy): Boolean = candidate.generation !in 0L..1L ||
             (candidate.privacy.policyInstalled && !candidate.privacy.samePolicy(expected)) ||
             // Go can install/publish the real session before Start's outer

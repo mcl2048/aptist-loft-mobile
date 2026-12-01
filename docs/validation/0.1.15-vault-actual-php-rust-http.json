@@ -1,0 +1,16 @@
+{
+  "passed": [
+    {
+      "actual_http_sync_requests": 3,
+      "record_count": 66,
+      "encrypted_source_bytes": 15093
+    },
+    {
+      "online_offline_folder_rows_match": 31
+    },
+    "SQLCipher process reopen retained the complete source and local folder/record reads without an HTTP request",
+    "database bytes contained no synthetic owner or source marker in plaintext"
+  ],
+  "library_sha256": "7e708014665e025e0436001333583a9ae31ab31763cfc8e2d6e7b9452be04a33",
+  "transport": "Loopback HTTP synthetic account; configured HTTPS origin remapped solely in harness. No Android VPN/TLS/device/production acceptance claimed."
+}

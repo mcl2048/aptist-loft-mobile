@@ -35,3 +35,14 @@ The 0.1.2 release report preserves the eight API29 checks on its matching APK an
 ## 0.1.14 archive delivery
 
 My Vault archive separation is implemented through authoritative pre-pagination filtering and the native directory's Archived entry. Current/WordPress6.0 HTTP fixtures and compiled PHP→Rust FFI cover active and archived views, continuation scope, retained details and old-server rejection. The release's exact checks and signed artifact are recorded in [the report](../report/loftmobile-1201-editorial-archive.md). Physical ARM64/Fold, enterpriseVPN and battery/Doze interaction remain unexecuted in this release.
+
+
+## 0.1.15 mobile workspace and resource/recovery scope
+
+- My Vault: full encrypted source snapshot with atomic generations, secure offline browsing and current TOTP; preserve default read-only and unknown source fields. Actual PHP→persistent FFI and SQLCipher migration/full-disk/interrupted-update coverage accompany the release.
+- Assistant: selected VIKI server/token/model configuration in SQLCipher, direct-provider operation without live PHP and constrained periodic refresh; Responses/chat long streaming, image/PDF input, image edits and explicit partial output. Active VPN captures its verified app Network.
+- Ping: native contacts/conversations, images/files, authenticated chunked saves and the same send UUID after unknown results. Live incoming views currently use explicit refresh; no push subscription or hidden permanent polling is claimed.
+- Home: My Vault, Assistant and Ping shortcuts resolve stable native pages while existing shortcuts/themes remain.
+- Resources: byte/count bounds, lazy long-text layout, unchanged-row/image reuse, at most two bounded raster previews, off-main projections, exact-sized wiping assembly buffers, cancellation-safe FD ownership and finite idle workers. TOTP native generation once per validity window; background pages release work.
+- VPN: initial transient node failures recover with retained blocking, multiple captured DNS candidates share the opening deadline without socket overlap, cancellation/auth/cert/protect failures terminate appropriately, and offline recovery waits for OS network events. Existing cold-start-without-network failure cleanup remains; no established TUN exists to retain in that case.
+- Physical Android PSS, battery/Doze/thermal behavior, third-party provider-account feature support and enterprise load remain separately measured acceptance, not assertions derived from host tests or APK compilation.

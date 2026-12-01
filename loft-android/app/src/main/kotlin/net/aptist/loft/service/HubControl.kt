@@ -93,7 +93,7 @@ internal class HubControl(
         val action = work.action ?: return HubResult(core.hubSnapshot(), notesSyncEligible = notesEligible(core))
         if (!work.stillCurrent()) throw IOException()
         var request = core.hubBegin(action, work.protectedInput, work.mailAccess)
-        repeat(2) {
+        repeat(if (action == HubAction.WP_VAULT_SYNC) 2050 else 2) {
             val receipt = try {
                 val route = if ((request.requestId shr 63) == 1uL) {
                     wordpressRoute() ?: throw WordPressRouteUnavailable()
@@ -111,7 +111,7 @@ internal class HubControl(
             val next = receipt.nextRequest
             if (next == null) {
                 receipt.file?.let { file -> saveFile(work, file) }
-                return HubResult(receipt.snapshot, receipt.browserUrl, receipt.page, receipt.message, notesEligible(core), receipt.vaultPage, receipt.vaultChunk, receipt.vaultSaved, receipt.vaultFolders)
+                return HubResult(receipt.snapshot, receipt.browserUrl, receipt.page, receipt.message, notesEligible(core), receipt.vaultPage, receipt.vaultChunk, receipt.vaultSaved, receipt.vaultFolders, receipt.vaultCache, receipt.vaultTotp)
             }
             receipt.file?.fill(0)
             request = next
@@ -142,7 +142,7 @@ internal class HubControl(
     private class HubDestinationFailure : Exception()
     private class WordPressRouteUnavailable : Exception()
 
-    private fun problem(failure: HubException) = when (failure) {
+    internal fun problem(failure: HubException) = when (failure) {
         is HubException.NoServer -> "no_server"
         is HubException.IncompatibleServer -> "incompatible_server"
         is HubException.Busy -> "busy"

@@ -61,7 +61,7 @@ class NavigationTest {
     // Catches index-based preferences reordering the wrong compiled module.
     @Test fun moduleOrderUsesStableIdsAndIgnoresUnknownDuplicates() {
         assertEquals(
-            listOf("shield", "vpn", "welcome", "totp", "my_vault", "notes", "audit", "setting"),
+            listOf("shield", "vpn", "welcome", "totp", "my_vault", "assistant", "ping", "notes", "audit", "setting"),
             ModuleCatalog.rail(mailAvailable = false, savedOrder = listOf("shield", "vpn", "shield", "remote")).map { it.stableId },
         )
     }
@@ -92,4 +92,17 @@ class NavigationTest {
         assertTrue(ModuleId.MY_VAULT in ModuleCatalog.rail(mailAvailable = false))
     }
 
+    @Test fun workspaceShortcutsOpenStablePagesRegardlessOfMailCapability() {
+        for (available in listOf(false, true)) {
+            val shortcuts = ModuleCatalog.homeShortcuts(available)
+            for ((module, page) in listOf(ModuleId.MY_VAULT to Page.MY_VAULT,
+                ModuleId.ASSISTANT to Page.ASSISTANT, ModuleId.PING to Page.PING)) {
+                assertTrue(module in shortcuts)
+                assertEquals(page, ModuleCatalog.entry(module))
+                assertEquals(page, ModuleCatalog.resolve(module.stableId, "home"))
+            }
+            assertEquals(shortcuts.size, shortcuts.distinct().size)
+            assertEquals(available, ModuleId.MAIL in shortcuts)
+        }
+    }
 }

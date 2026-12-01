@@ -16,7 +16,7 @@ const RESPONSE_LIMIT: u32 = 64 * 1024;
 const WRITE_LIMIT: usize = 32 * 1024;
 const WINDOW_PAGES: usize = 10;
 
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
 pub struct WpVaultSummary {
     pub id: String,
     pub title: String,
@@ -38,7 +38,7 @@ pub struct WpVaultPage {
     pub previous_cursor: Option<String>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
 pub struct WpVaultFolder {
     pub key: String,
     pub source_id: Option<String>,
@@ -616,7 +616,7 @@ impl State {
         self.admitted_update = None;
     }
 
-    fn revision(&self) -> Result<&str, HubError> {
+    pub(crate) fn revision(&self) -> Result<&str, HubError> {
         self.records
             .as_ref()
             .map(|window| window.revision.as_str())
@@ -624,7 +624,7 @@ impl State {
             .ok_or(HubError::StaleRequest)
     }
 
-    fn admitted_id(&self, id: &str) -> bool {
+    pub(crate) fn admitted_id(&self, id: &str) -> bool {
         self.records.as_ref().is_some_and(|window| {
             window
                 .pages

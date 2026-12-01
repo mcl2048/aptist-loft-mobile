@@ -107,4 +107,15 @@ class GoSnapshotAdmissionTest {
             assertFalse(lateAccepted.get())
         } finally { release.countDown(); old.join(5000) }
     }
+    @Test fun initialTemporaryFailureCanRetryButAuthenticationAndProtectionFailuresStayTerminal() {
+        val initial = closed(GoVpnState.FAILED).copy(errorCode = "loft.vpn.node_temporarily_unreachable")
+        assertTrue(GoSnapshotAdmission.recoverableLoss(initial))
+        assertTrue(GoSnapshotAdmission.recoverableLoss(initial.copy(errorCode = "loft.vpn.protocol_connection_lost")))
+        for (code in listOf("loft.vpn.node_authentication_failed", "loft.vpn.socket_protect_failed",
+            "loft.vpn.socket_control_failed", "loft.vpn.invalid_network_policy")) {
+            assertFalse(GoSnapshotAdmission.recoverableLoss(initial.copy(errorCode = code)))
+        }
+        assertFalse(GoSnapshotAdmission.recoverableLoss(running().copy(errorCode = "loft.vpn.node_temporarily_unreachable")))
+    }
+
 }

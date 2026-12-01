@@ -15,6 +15,11 @@ interface ILoftControl {
     oneway void executeHub(long requestId, String action, @nullable String input, boolean mailAccess,
         in @nullable ParcelFileDescriptor destination, ILoftHubEvents observer);
     oneway void cancelHubWork(long requestId);
+    oneway void executeMyVault(long requestId, String input, ILoftHubEvents observer);
+    oneway void executeWorkspace(long requestId, String input, in @nullable ParcelFileDescriptor source,
+        in @nullable ParcelFileDescriptor destination, ILoftHubEvents observer);
+    oneway void cancelWorkspace(long requestId);
+    oneway void readWorkspaceResult(long requestId, int offset, ILoftHubEvents observer);
     oneway void executeVault(long epoch, long requestId, in byte[] command, ILoftHubEvents observer);
     oneway void setProtectedArea(long epoch, int area);
     oneway void executeProtected(long epoch, long requestId, in byte[] command, ILoftHubEvents observer);

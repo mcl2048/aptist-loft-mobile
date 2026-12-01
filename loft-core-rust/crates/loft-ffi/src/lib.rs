@@ -22,6 +22,8 @@ mod notes;
 pub use notes::*;
 mod vault;
 pub use vault::*;
+mod workspace;
+pub use workspace::*;
 
 uniffi::setup_scaffolding!();
 

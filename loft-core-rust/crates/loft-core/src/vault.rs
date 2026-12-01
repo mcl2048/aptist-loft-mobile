@@ -386,7 +386,7 @@ fn parameters(entry: &VaultEntry) -> Result<(VaultAlgorithm, u32, u32), VaultErr
     }
 }
 
-fn decode_secret(raw: &[u8]) -> Result<Zeroizing<Vec<u8>>, VaultError> {
+pub(crate) fn decode_secret(raw: &[u8]) -> Result<Zeroizing<Vec<u8>>, VaultError> {
     if raw.len() > 104 || !raw.is_ascii() {
         return Err(VaultError::InvalidInput);
     }
@@ -412,7 +412,7 @@ fn decode_secret(raw: &[u8]) -> Result<Zeroizing<Vec<u8>>, VaultError> {
     Ok(decoded)
 }
 
-fn parse_uri(uri: &[u8]) -> Result<VaultDraft, VaultError> {
+pub(crate) fn parse_uri(uri: &[u8]) -> Result<VaultDraft, VaultError> {
     if uri.len() > MAX_URI
         || uri
             .iter()
@@ -515,7 +515,12 @@ fn percent_decode(raw: &str) -> Result<Zeroizing<Vec<u8>>, VaultError> {
     Ok(decoded)
 }
 
-fn generate_code(secret: &[u8], algorithm: VaultAlgorithm, digits: u32, counter: u64) -> Vec<u8> {
+pub(crate) fn generate_code(
+    secret: &[u8],
+    algorithm: VaultAlgorithm,
+    digits: u32,
+    counter: u64,
+) -> Vec<u8> {
     let algorithm = match algorithm {
         VaultAlgorithm::Sha1 => hmac::HMAC_SHA1_FOR_LEGACY_USE_ONLY,
         VaultAlgorithm::Sha256 => hmac::HMAC_SHA256,

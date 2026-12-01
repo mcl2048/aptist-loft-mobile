@@ -37,6 +37,7 @@ pub enum HubAction {
     WpVaultUpdate,
     WpVaultFolders,
     WpVaultItemFolders,
+    WpVaultSync,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -110,6 +111,8 @@ pub struct HubReceipt {
     pub vault_chunk: Option<crate::WpVaultChunk>,
     pub vault_saved: Option<crate::WpVaultSaved>,
     pub vault_folders: Option<crate::WpVaultFolderPage>,
+    pub vault_cache: Option<crate::WpVaultCacheStatus>,
+    pub vault_totp: Option<crate::WpVaultTotp>,
 }
 
 pub struct HubMailPage {
@@ -556,7 +559,8 @@ impl HubState {
             | HubAction::WpVaultAccess
             | HubAction::WpVaultUpdate
             | HubAction::WpVaultFolders
-            | HubAction::WpVaultItemFolders => return Err(HubError::InvalidInput),
+            | HubAction::WpVaultItemFolders
+            | HubAction::WpVaultSync => return Err(HubError::InvalidInput),
             HubAction::Discover => {
                 request.url.push_str(DISCOVERY);
                 request.requested_capabilities = Some("notes-sync/2".into());
@@ -878,6 +882,8 @@ impl HubState {
             vault_chunk: None,
             vault_saved: None,
             vault_folders: None,
+            vault_cache: None,
+            vault_totp: None,
         })
     }
 

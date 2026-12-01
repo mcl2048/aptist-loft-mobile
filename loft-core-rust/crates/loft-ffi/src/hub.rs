@@ -27,6 +27,7 @@ pub enum HubAction {
     WpVaultUpdate,
     WpVaultFolders,
     WpVaultItemFolders,
+    WpVaultSync,
 }
 
 impl From<HubAction> for loft_core::HubAction {
@@ -55,6 +56,7 @@ impl From<HubAction> for loft_core::HubAction {
             HubAction::WpVaultUpdate => Self::WpVaultUpdate,
             HubAction::WpVaultFolders => Self::WpVaultFolders,
             HubAction::WpVaultItemFolders => Self::WpVaultItemFolders,
+            HubAction::WpVaultSync => Self::WpVaultSync,
         }
     }
 }
@@ -234,6 +236,8 @@ pub struct HubReceipt {
     pub vault_chunk: Option<WpVaultChunk>,
     pub vault_saved: Option<WpVaultSaved>,
     pub vault_folders: Option<WpVaultFolderPage>,
+    pub vault_cache: Option<WpVaultCacheStatus>,
+    pub vault_totp: Option<WpVaultTotp>,
 }
 
 impl From<loft_core::HubReceipt> for HubReceipt {
@@ -249,6 +253,49 @@ impl From<loft_core::HubReceipt> for HubReceipt {
             vault_chunk: value.vault_chunk.map(Into::into),
             vault_saved: value.vault_saved.map(Into::into),
             vault_folders: value.vault_folders.map(Into::into),
+            vault_cache: value.vault_cache.map(Into::into),
+            vault_totp: value.vault_totp.map(Into::into),
+        }
+    }
+}
+
+#[derive(uniffi::Record)]
+pub struct WpVaultCacheStatus {
+    pub available: bool,
+    pub revision: Option<String>,
+    pub synced_at: u64,
+    pub record_count: u64,
+    pub total_bytes: u64,
+    pub syncing: bool,
+    pub downloaded_bytes: u64,
+    pub offline: bool,
+}
+impl From<loft_core::WpVaultCacheStatus> for WpVaultCacheStatus {
+    fn from(value: loft_core::WpVaultCacheStatus) -> Self {
+        Self {
+            available: value.available,
+            revision: value.revision,
+            synced_at: value.synced_at,
+            record_count: value.record_count,
+            total_bytes: value.total_bytes,
+            syncing: value.syncing,
+            downloaded_bytes: value.downloaded_bytes,
+            offline: value.offline,
+        }
+    }
+}
+#[derive(uniffi::Record)]
+pub struct WpVaultTotp {
+    pub code: Vec<u8>,
+    pub period: u32,
+    pub remaining_seconds: u32,
+}
+impl From<loft_core::WpVaultTotp> for WpVaultTotp {
+    fn from(value: loft_core::WpVaultTotp) -> Self {
+        Self {
+            code: value.code,
+            period: value.period,
+            remaining_seconds: value.remaining_seconds,
         }
     }
 }
@@ -479,6 +526,16 @@ impl From<loft_core::HubMailAttachment> for HubMailAttachment {
 
 #[uniffi::export]
 impl AppCore {
+    pub fn wp_vault_local(&self, lease: String, input: String) -> Result<HubReceipt, HubError> {
+        let mut state = self.state.lock().map_err(|_| HubError::StateUnavailable)?;
+        Ok(state
+            .wp_vault_local(
+                &zeroize::Zeroizing::new(lease),
+                &zeroize::Zeroizing::new(input),
+            )?
+            .into())
+    }
+
     pub fn wp_vault_read_only(&self, lease: String) -> Result<(), HubError> {
         let mut state = self.state.lock().map_err(|_| HubError::StateUnavailable)?;
         Ok(state.wp_vault_read_only(&zeroize::Zeroizing::new(lease))?)

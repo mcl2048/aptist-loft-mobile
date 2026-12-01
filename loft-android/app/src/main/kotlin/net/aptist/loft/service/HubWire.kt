@@ -13,6 +13,8 @@ import net.aptist.loft.core.generated.WpVaultFolderPage
 import net.aptist.loft.core.generated.WpVaultSaved
 import net.aptist.loft.core.generated.WpVaultChunk
 import net.aptist.loft.core.generated.WpAccount
+import net.aptist.loft.core.generated.WpVaultCacheStatus
+import net.aptist.loft.core.generated.WpVaultTotp
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
@@ -30,6 +32,8 @@ internal class HubResult(
     val vaultChunk: WpVaultChunk? = null,
     val vaultSaved: WpVaultSaved? = null,
     val vaultFolders: WpVaultFolderPage? = null,
+    val vaultCache: WpVaultCacheStatus? = null,
+    val vaultTotp: WpVaultTotp? = null,
 )
 
 internal object HubWire {
@@ -39,7 +43,7 @@ internal object HubWire {
     internal fun encode(result: HubResult): ByteArray {
         val bytes = ByteArrayOutputStream()
         DataOutputStream(bytes).use { out ->
-            out.writeByte(9)
+            out.writeByte(10)
             with(result.snapshot) {
                 out.writeLong(generation.toLong())
                 out.optional(origin); out.optional(issuer)
@@ -112,6 +116,17 @@ internal object HubWire {
                 message.attachments.forEach { out.text(it.id); out.text(it.filename); out.text(it.mime); out.writeInt(it.size.toInt()) }
                 out.optional(message.html)
             }
+            out.writeBoolean(result.vaultCache != null)
+            result.vaultCache?.let {
+                out.writeBoolean(it.available); out.optional(it.revision); out.writeLong(it.syncedAt.toLong())
+                out.writeLong(it.recordCount.toLong()); out.writeLong(it.totalBytes.toLong()); out.writeBoolean(it.syncing)
+                out.writeLong(it.downloadedBytes.toLong()); out.writeBoolean(it.offline)
+            }
+            out.writeBoolean(result.vaultTotp != null)
+            result.vaultTotp?.let {
+                if (it.code.size !in 6..10) throw IOException()
+                out.writeInt(it.code.size); out.write(it.code); out.writeInt(it.period.toInt()); out.writeInt(it.remainingSeconds.toInt())
+            }
         }
         if (bytes.size() !in 1..MAX_BYTES) throw IOException()
         return bytes.toByteArray()
@@ -120,7 +135,7 @@ internal object HubWire {
     internal fun decode(bytes: ByteArray): HubResult {
         if (bytes.size !in 1..MAX_BYTES) throw IOException()
         val input = DataInputStream(ByteArrayInputStream(bytes))
-        if (input.readUnsignedByte() != 9) throw IOException()
+        if (input.readUnsignedByte() != 10) throw IOException()
         val generation = input.readLong().toULong()
         val origin = input.optional(); val issuer = input.optional()
         val mailSupported = input.flag(); val transactionPending = input.flag()
@@ -182,8 +197,19 @@ internal object HubWire {
             }
             HubMailMessage(summary = summary, text = text, html = input.optional(), truncated = truncated, attachments = attachments)
         } else null
+        val cache = if (input.flag()) WpVaultCacheStatus(input.flag(), input.optional(), input.readLong().toULong(),
+            input.readLong().toULong(), input.readLong().toULong(), input.flag(), input.readLong().toULong(), input.flag()) else null
+        val totp = if (input.flag()) {
+            val length = input.count(10)
+            if (length < 6) throw IOException()
+            val code = ByteArray(length); input.readFully(code)
+            if (code.any { it < 48 || it > 57 }) throw IOException()
+            val period = input.readInt(); val remaining = input.readInt()
+            if (period !in 15..300 || remaining !in 1..period) throw IOException()
+            WpVaultTotp(code, period.toUInt(), remaining.toUInt())
+        } else null
         if (input.available() != 0) throw IOException()
-        return HubResult(snapshot, browser, page, message, notesSyncEligible, vaultPage, vaultChunk, vaultSaved, vaultFolders)
+        return HubResult(snapshot, browser, page, message, notesSyncEligible, vaultPage, vaultChunk, vaultSaved, vaultFolders, cache, totp)
     }
 
     private fun DataOutputStream.summary(row: HubMailSummary) {

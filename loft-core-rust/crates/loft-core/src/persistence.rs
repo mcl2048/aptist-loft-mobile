@@ -50,6 +50,7 @@ pub enum PrivateRecord {
     WordPress,
     Protection,
     Notes,
+    AssistantConfig,
 }
 
 pub struct LoadedLocalConfig {
@@ -67,6 +68,13 @@ pub trait LocalConfigStore: Send {
         visitor: &mut dyn FnMut(u64, &str) -> Result<(), CoreError>,
     ) -> Result<(), CoreError>;
     fn commit(&mut self, generation: u64, edit: LocalConfigEdit<'_>) -> Result<(), CoreError>;
+
+    fn wp_snapshot_store(&self) -> Option<&dyn crate::WpSnapshotStore> {
+        None
+    }
+    fn wp_snapshot_store_mut(&mut self) -> Option<&mut dyn crate::WpSnapshotStore> {
+        None
+    }
 
     fn load_private(
         &self,
@@ -129,6 +137,9 @@ impl CoreState {
         }
         if let Some(data) = store.load_private(PrivateRecord::WordPress)? {
             state.wp_account = crate::wp_account::State::restore(&data)?;
+        }
+        if let Some(data) = store.load_private(PrivateRecord::AssistantConfig)? {
+            state.workspace = crate::workspace::State::restore(&data)?;
         }
         if let Some(data) = store.load_private(PrivateRecord::Protection)? {
             state.protection.pin = Some(crate::protection::PinRecord::restore(&data)?);

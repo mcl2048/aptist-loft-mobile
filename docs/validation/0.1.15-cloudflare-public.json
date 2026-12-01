@@ -1,0 +1,27 @@
+{
+  "checked_at_utc": "2026-12-01T11:27:37.546358+00:00",
+  "origin": "https://aptist-loft-hub.pages.dev",
+  "deployment_exit": 0,
+  "checks": [
+    {
+      "path": "/.well-known/loft-app",
+      "status": 200,
+      "body_sha256": "1354e352cc83d19122f3670c42cc7032662806ca334c5a94cf5f2782e43a68c5",
+      "descriptor": {
+        "authMode": "portal_bff",
+        "issuer": "https://portal.aptist.net/api/idp",
+        "modules": [
+          "mail"
+        ],
+        "product": "loft",
+        "version": 1
+      }
+    },
+    {
+      "path": "/v1/notes",
+      "status": 401,
+      "body_sha256": "39dbc2fbe44cda2550f64c2e039f94c1ce98b078b77b50d6bccaae9e21c12f3f"
+    }
+  ],
+  "initial_post_rollout_probe": "403 before subsequent 200 verification; no policy change"
+}

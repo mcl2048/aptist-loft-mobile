@@ -34,7 +34,9 @@ internal fun MyVaultScreen(app: LoftUiState, model: MyVaultPresentation, epoch: 
         onDispose { model.clear() }
     }
     val observed by model.state.collectAsStateWithLifecycle()
-    val state = observed.takeIf { model.isActive(epoch, owner) } ?: MyVaultDisplay()
+    val state = observed.takeIf { model.isActive(epoch, owner) }?.let {
+        if (account?.expiresInSeconds == 0u) it.copy(writeEnabled = false) else it
+    } ?: MyVaultDisplay()
     val layout = myVaultPaneLayout(primary, secondary, separatingPanes)
     val compactFolders = layout.drawer
     var foldersOpen by remember(owner, epoch, compactFolders) { mutableStateOf(!compactFolders) }
@@ -191,6 +193,8 @@ internal fun MyVaultScreen(app: LoftUiState, model: MyVaultPresentation, epoch: 
                     }
                 } else {
                     record?.let {
+                        val specification = it.sections.firstOrNull { section -> section.heading == R.string.my_vault_authenticator }?.fields?.firstOrNull()?.span
+                        if (specification != null) item("vault_dynamic_totp") { MyVaultTotp(document, specification, model) }
                         myVaultRecordDetail(document, it) { span -> scalar = span }
                         item("vault_detail_folders") { MyVaultRecordFolders(state, model) }
                     }
@@ -212,7 +216,7 @@ internal fun MyVaultReadOnlySwitch(state: MyVaultDisplay, setReadOnly: (Boolean)
             horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             val readOnly = stringResource(R.string.my_vault_read_only)
             Text(readOnly, modifier = Modifier.weight(1f))
-            Switch(checked = !state.writeEnabled, onCheckedChange = setReadOnly, enabled = !state.busy,
+            Switch(checked = !state.writeEnabled, onCheckedChange = setReadOnly, enabled = !state.busy && !state.offline,
                 modifier = Modifier.semantics { contentDescription = readOnly })
         }
         if (showHelp) Text(stringResource(R.string.my_vault_read_only_help), style = MaterialTheme.typography.bodySmall,

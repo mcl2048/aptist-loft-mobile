@@ -472,4 +472,14 @@
     <string name="my_vault_retry">重试</string>
     <string name="my_vault_options">保险库选项</string>
     <string name="my_vault_no_records">此文件夹中没有记录。</string>
+    <string name="my_vault_sync_offline">同步以供离线使用</string>
+    <string name="my_vault_offline">离线 · 只读</string>
+    <string name="my_vault_cache_info">上次完整同步：%1$s · %2$s 条记录</string>
+    <string name="my_vault_syncing">正在下载完整的加密离线副本…</string>
+    <string name="my_vault_sync_failed">同步失败。已保留上次完整的离线副本。</string>
+    <string name="my_vault_totp_code">动态验证码</string>
+    <string name="my_vault_totp_remaining">%1$d 秒后失效</string>
+    <string name="my_vault_totp_unavailable">此 TOTP 配置无法生成验证码。</string>
+    <string name="my_vault_totp_loading">正在生成…</string>
+    <string name="my_vault_sync_no_cache">同步失败。当前没有完整的离线副本。</string>
 </resources>

@@ -290,9 +290,7 @@ private fun OverviewTrafficValue(label: Int, bytes: Long, modifier: Modifier) {
 
 @Composable
 private fun OverviewShortcuts(state: LoftUiState, navigate: (Page) -> Unit) {
-    val modules = ModuleCatalog.rail(mailAvailable = state.hub?.mailSupported == true).filter {
-        it in overviewModules
-    }
+    val modules = ModuleCatalog.homeShortcuts(mailAvailable = state.hub?.mailSupported == true)
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(
             stringResource(R.string.overview_shortcuts),
@@ -339,6 +337,5 @@ private fun OverviewShortcut(module: ModuleId, enabled: Boolean, onClick: () -> 
     }
 }
 
-private val overviewModules = setOf(ModuleId.VPN, ModuleId.SHIELD, ModuleId.MAIL, ModuleId.TOTP, ModuleId.AUDIT)
 
 private fun overviewColumns(width: Float, fontScale: Float): Int = if (width >= 228f * fontScale) 2 else 1

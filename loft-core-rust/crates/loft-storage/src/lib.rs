@@ -12,11 +12,13 @@ use rusqlite::{
 use std::{fmt::Write, fs, io, path::Path, time::Duration};
 use zeroize::Zeroizing;
 
+mod wp_snapshot;
+
 const PAGE_BYTES: u64 = 4096;
-const MAX_PAGES: i32 = 16_384;
+const MAX_PAGES: i32 = 65_536;
 const MAX_SETTINGS_BYTES: usize = 8192;
 const APPLICATION_ID: u32 = u32::from_be_bytes(*b"LOFT");
-const SCHEMA_VERSION: u32 = 4;
+const SCHEMA_VERSION: u32 = 5;
 const HUB_SESSION_LIMIT: usize = 8192;
 
 const SCHEMA: &str = "
@@ -32,7 +34,7 @@ const SCHEMA: &str = "
     ) STRICT, WITHOUT ROWID;";
 const PRIVATE_SCHEMA: &str = "
     CREATE TABLE local_private (
-        kind INTEGER NOT NULL PRIMARY KEY CHECK (kind BETWEEN 1 AND 5),
+        kind INTEGER NOT NULL PRIMARY KEY CHECK (kind BETWEEN 1 AND 6),
         data BLOB NOT NULL CHECK (
             length(data) BETWEEN 1 AND CASE kind
                 WHEN 1 THEN 245760
@@ -40,9 +42,21 @@ const PRIVATE_SCHEMA: &str = "
                 WHEN 3 THEN 2048
                 WHEN 4 THEN 491520
                 WHEN 5 THEN 8192
+                WHEN 6 THEN 65536
             END
         )
     ) STRICT;";
+
+const WP_SNAPSHOT_SCHEMA: &str = "
+CREATE TABLE wp_snapshot_state(singleton INTEGER PRIMARY KEY CHECK(singleton=1), active INTEGER, staging INTEGER) STRICT;
+INSERT INTO wp_snapshot_state VALUES(1,NULL,NULL);
+CREATE TABLE wp_snapshots(generation INTEGER PRIMARY KEY CHECK(generation IN(1,2)),scope TEXT NOT NULL,revision TEXT NOT NULL,total INTEGER NOT NULL,downloaded INTEGER NOT NULL DEFAULT 0,synced INTEGER NOT NULL DEFAULT 0,records INTEGER NOT NULL DEFAULT 0,folders INTEGER NOT NULL DEFAULT 0,metadata BLOB) STRICT;
+CREATE TABLE wp_snapshot_chunks(generation INTEGER NOT NULL,position INTEGER NOT NULL,data BLOB NOT NULL CHECK(length(data) BETWEEN 1 AND 32768),PRIMARY KEY(generation,position)) STRICT, WITHOUT ROWID;
+CREATE TABLE wp_snapshot_records(generation INTEGER NOT NULL,position INTEGER NOT NULL,start INTEGER NOT NULL,end INTEGER NOT NULL,summary BLOB NOT NULL,archived INTEGER NOT NULL,folder_ids TEXT NOT NULL,PRIMARY KEY(generation,position)) STRICT, WITHOUT ROWID;
+CREATE INDEX wp_snapshot_status ON wp_snapshot_records(generation,archived,position);
+CREATE TABLE wp_snapshot_folders(generation INTEGER NOT NULL,position INTEGER NOT NULL,source_id TEXT,summary BLOB NOT NULL,PRIMARY KEY(generation,position)) STRICT, WITHOUT ROWID;
+CREATE INDEX wp_snapshot_folder_source ON wp_snapshot_folders(generation,source_id);
+";
 
 /// One device-local anonymous configuration store. The Android service supplies the
 /// private directory path and a random key unwrapped by Keystore for this open only.
@@ -78,7 +92,7 @@ impl SqlCipherStore {
         connection
             .set_limit(
                 Limit::SQLITE_LIMIT_LENGTH,
-                (MAX_NODE_INPUT_BYTES + MAX_SETTINGS_BYTES) as i32,
+                (32 * 1024 * 1024 + MAX_SETTINGS_BYTES) as i32,
             )
             .map_err(sql_error)?;
         set_key(&connection, key)?;
@@ -100,13 +114,13 @@ impl SqlCipherStore {
         let application: u32 = pragma(&transaction, "application_id")?;
         let version: u32 = pragma(&transaction, "user_version")?;
         let file_page_bytes: String = pragma(&transaction, "cipher_page_size")?;
-        let max_pages: i32 = pragma(&transaction, "max_page_count = 16384")?;
+        let max_pages: i32 = pragma(&transaction, "max_page_count = 65536")?;
         if file_page_bytes.parse::<u64>() != Ok(PAGE_BYTES) || max_pages != MAX_PAGES {
             return Err(CoreError::StorageRecoveryRequired);
         }
         match (application, version) {
             (APPLICATION_ID, SCHEMA_VERSION) => check_cipher_integrity(&transaction)?,
-            (APPLICATION_ID, 1..=3) => {
+            (APPLICATION_ID, 1..=4) => {
                 check_cipher_integrity(&transaction)?;
                 if version >= 2 {
                     transaction
@@ -126,6 +140,9 @@ impl SqlCipherStore {
                         )
                         .map_err(sql_error)?;
                 }
+                transaction
+                    .execute_batch(WP_SNAPSHOT_SCHEMA)
+                    .map_err(sql_error)?;
                 transaction
                     .pragma_update(None, "user_version", SCHEMA_VERSION)
                     .map_err(sql_error)?;
@@ -205,6 +222,9 @@ fn initialize(connection: &Connection) -> Result<(), CoreError> {
         .execute_batch(PRIVATE_SCHEMA)
         .map_err(sql_error)?;
     connection
+        .execute_batch(WP_SNAPSHOT_SCHEMA)
+        .map_err(sql_error)?;
+    connection
         .pragma_update(None, "application_id", APPLICATION_ID)
         .map_err(sql_error)?;
     connection
@@ -254,6 +274,12 @@ fn encode_settings(settings: &LocalSettings) -> Result<Vec<u8>, CoreError> {
 }
 
 impl LocalConfigStore for SqlCipherStore {
+    fn wp_snapshot_store(&self) -> Option<&dyn loft_core::WpSnapshotStore> {
+        Some(self)
+    }
+    fn wp_snapshot_store_mut(&mut self) -> Option<&mut dyn loft_core::WpSnapshotStore> {
+        Some(self)
+    }
     fn load_config(&self) -> Result<LoadedLocalConfig, CoreError> {
         self.connection
             .query_row(
@@ -389,6 +415,7 @@ fn private_record(record: PrivateRecord) -> (u32, usize) {
         PrivateRecord::WordPress => (5, HUB_SESSION_LIMIT),
         PrivateRecord::Protection => (3, PROTECTION_IMAGE_LIMIT),
         PrivateRecord::Notes => (4, NOTES_IMAGE_LIMIT),
+        PrivateRecord::AssistantConfig => (6, 65536),
     }
 }
 
@@ -441,7 +468,12 @@ mod tests {
         let connection = Connection::open(&path).unwrap();
         set_key(&connection, &FIXTURE_KEY).unwrap();
         connection
-            .execute_batch("DROP TABLE local_private; PRAGMA user_version = 1")
+            .execute_batch(
+                "DROP TABLE local_private;
+             DROP TABLE wp_snapshot_chunks; DROP TABLE wp_snapshot_records;
+             DROP TABLE wp_snapshot_folders; DROP TABLE wp_snapshots; DROP TABLE wp_snapshot_state;
+             PRAGMA user_version = 1",
+            )
             .unwrap();
         drop(connection);
 

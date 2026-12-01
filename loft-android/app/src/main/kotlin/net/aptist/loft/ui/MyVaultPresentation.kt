@@ -13,6 +13,8 @@ import net.aptist.loft.core.generated.WpVaultPage
 import net.aptist.loft.core.generated.WpVaultSummary
 import net.aptist.loft.core.generated.WpVaultFolder
 import net.aptist.loft.core.generated.WpVaultFolderPage
+import net.aptist.loft.core.generated.WpVaultCacheStatus
+import net.aptist.loft.core.generated.WpVaultTotp
 import net.aptist.loft.service.CoreServiceClient
 import net.aptist.loft.service.HubResult
 import org.json.JSONObject
@@ -20,6 +22,10 @@ import java.io.IOException
 
 internal data class MyVaultDisplay(
     val page: WpVaultPage? = null,
+    val cache: WpVaultCacheStatus? = null,
+    val offline: Boolean = false,
+    val syncBusy: Boolean = false,
+    val syncProblem: String? = null,
     val records: List<WpVaultSummary> = emptyList(),
     val recordOffset: ULong = 0uL,
     val previousCursor: String? = null,
@@ -62,6 +68,7 @@ internal data class MyVaultDisplay(
 /** Presentation-only reader. Rust pins source/revision and authorizes every network receipt. */
 internal interface MyVaultTransport {
     fun execute(id: Long, action: HubAction, input: String, receive: (String, HubResult?) -> Unit): Boolean
+    fun local(id: Long, input: String, receive: (String, HubResult?) -> Unit): Boolean = false
     fun cancel(id: Long)
 }
 
@@ -74,6 +81,8 @@ internal class MyVaultPresentation(
         object : MyVaultTransport {
             override fun execute(id: Long, action: HubAction, input: String, receive: (String, HubResult?) -> Unit) =
                 client.executeHub(id, action, input, false, null, receive)
+            override fun local(id: Long, input: String, receive: (String, HubResult?) -> Unit) =
+                client.executeMyVault(id, input, receive)
             override fun cancel(id: Long) = client.cancelHub(id)
         }, scope, snapshot,
     )
@@ -85,6 +94,10 @@ internal class MyVaultPresentation(
     private var pending: Long? = null
     private var pendingAction: HubAction? = null
     private var buffer: ByteArray? = null
+    private var cacheRequest: Long? = null
+    private var totpRequest: Long? = null
+    private var syncAfterRefresh = false
+    private var lastReconnect = 0L
     private val recordWindow = MyVaultPageWindow<WpVaultSummary> { it.id }
     private val folderWindow = MyVaultPageWindow<WpVaultFolder> { it.key }
     private var folderFailureDirection = VaultPageDirection.FIRST
@@ -100,13 +113,16 @@ internal class MyVaultPresentation(
         if (activation == next) return
         clear()
         activation = next
-        if (next != null) refresh()
+        if (next != null) loadCacheStatus()
     }
 
     fun clear() {
         editorOpen = false
         pending?.let(transport::cancel)
         pending = null
+        cacheRequest?.let(transport::cancel); cacheRequest = null
+        totpRequest?.let(transport::cancel); totpRequest = null
+        syncAfterRefresh = false
         generation++
         buffer?.fill(0); buffer = null
         mutable.value.document?.clear()
@@ -120,7 +136,9 @@ internal class MyVaultPresentation(
         clearVisibleRecord()
         recordWindow.clear(); folderWindow.clear()
         val old = mutable.value
-        mutable.value = MyVaultDisplay(writeEnabled = old.writeEnabled, savedGeneration = old.savedGeneration,
+        val offline = old.cache?.offline == true
+        mutable.value = MyVaultDisplay(writeEnabled = old.writeEnabled && !offline, savedGeneration = old.savedGeneration,
+            cache = old.cache, offline = offline, syncProblem = old.syncProblem,
             busy = true, foldersBusy = true)
         loadFolderPage(null, VaultPageDirection.FIRST, loadInitialRecords = true)
     }
@@ -172,11 +190,13 @@ internal class MyVaultPresentation(
                 loadingPrevious = false, feedProblem = code, feedProblemPrevious = direction == VaultPageDirection.PREVIOUS)
         }) { result ->
             val page = result?.vaultPage ?: throw IOException()
-            if (page.folder != folder) throw IOException()
+            val projected = if (mutable.value.offline && folder == "archived") page.copy(folder = folder) else page
+            if (projected.folder != folder) throw IOException()
             recordWindow.accept(page.revision, page.offset, page.items, page.total, page.previousCursor, page.cursor, direction)
-            mutable.value = mutable.value.copy(page = page, records = recordWindow.rows, recordOffset = recordWindow.offset,
+            mutable.value = mutable.value.copy(page = projected, records = recordWindow.rows, recordOffset = recordWindow.offset,
                 previousCursor = recordWindow.previous, nextCursor = recordWindow.next, busy = false,
                 loadingNext = false, loadingPrevious = false, feedProblem = null, problem = null)
+            if (syncAfterRefresh && !mutable.value.offline) { syncAfterRefresh = false; syncOffline() }
         }
     }
 
@@ -200,6 +220,7 @@ internal class MyVaultPresentation(
         val input = JSONObject().also { if (cursor != null) it.put("cursor", cursor) }
         submit(HubAction.WP_VAULT_FOLDERS, input, onFailure = { code ->
             folderFailureDirection = direction
+            if (loadInitialRecords && tryOffline(code)) return@submit
             if (!failSource(code)) {
                 mutable.value = mutable.value.copy(busy = false, foldersBusy = false, foldersProblem = code,
                     foldersProblemPrevious = direction == VaultPageDirection.PREVIOUS)
@@ -258,6 +279,7 @@ internal class MyVaultPresentation(
     }
 
     private fun clearVisibleRecord() {
+        totpRequest?.let(transport::cancel); totpRequest = null
         buffer?.fill(0); buffer = null
         mutable.value.document?.clear()
     }
@@ -288,7 +310,7 @@ internal class MyVaultPresentation(
     }
 
     fun setReadOnly(readOnly: Boolean) {
-        if (activation == null) return
+        if (activation == null || mutable.value.offline) return
         if (!readOnly && (pending != null || mutable.value.busy)) return
         if (readOnly) {
             pending?.let(transport::cancel)
@@ -305,14 +327,14 @@ internal class MyVaultPresentation(
     }
 
     fun startCreate() {
-        if (activation == null || pending != null || !mutable.value.writeEnabled || mutable.value.page == null) return
+        if (activation == null || pending != null || mutable.value.offline || !mutable.value.writeEnabled || mutable.value.page == null) return
         closeRecord()
         mutable.value = mutable.value.copy(creating = true, title = "", recordId = null)
     }
 
     fun save(operationId: String, changesJson: String, creating: Boolean) {
         val current = mutable.value
-        if (activation == null || pending != null || current.busy || !current.writeEnabled || current.writeBlocked ||
+        if (activation == null || pending != null || current.offline || current.busy || !current.writeEnabled || current.writeBlocked ||
             creating != current.creating || current.metadata) return
         val revision = current.page?.revision ?: return
         val id = current.recordId
@@ -336,6 +358,7 @@ internal class MyVaultPresentation(
             val savedGeneration = Math.incrementExact(mutable.value.savedGeneration)
             closeRecord()
             mutable.value = mutable.value.copy(savedGeneration = savedGeneration)
+            syncAfterRefresh = mutable.value.cache?.available == true
             refresh()
         }
     }
@@ -380,15 +403,119 @@ internal class MyVaultPresentation(
         }
     }
 
+    private fun loadCacheStatus() {
+        val epoch = generation
+        val id = ++request
+        cacheRequest = id
+        val accepted = transport.local(id, "{\"action\":\"status\"}") reply@{ code, result ->
+            if (cacheRequest != id || generation != epoch || activation == null) return@reply
+            cacheRequest = null
+            result?.snapshot?.let(snapshot)
+            if (code == "ok") mutable.value = mutable.value.copy(cache = result?.vaultCache)
+            refresh()
+        }
+        if (!accepted && cacheRequest == id) { cacheRequest = null; refresh() }
+    }
+
+    private fun tryOffline(code: String): Boolean {
+        val current = mutable.value
+        if (current.offline || current.cache?.available != true || code !in setOf("network_unavailable", "unavailable", "session_expired")) return false
+        clearVisibleRecord(); recordWindow.clear(); folderWindow.clear()
+        mutable.value = MyVaultDisplay(cache = current.cache, offline = true,
+            savedGeneration = current.savedGeneration, busy = true, foldersBusy = true)
+        loadFolderPage(null, VaultPageDirection.FIRST, loadInitialRecords = true)
+        return true
+    }
+
+    private fun localInput(action: HubAction, input: JSONObject): JSONObject? {
+        val result = JSONObject()
+        when (action) {
+            HubAction.WP_VAULT_LIST -> {
+                val archived = input.optString("folder", "all") == "archived"
+                result.put("action", "list").put("folder", if (archived) "all" else input.optString("folder", "all"))
+                    .put("status", if (archived) "archived" else "active")
+            }
+            HubAction.WP_VAULT_FOLDERS, HubAction.WP_VAULT_ITEM_FOLDERS -> result.put("action", "folders")
+            HubAction.WP_VAULT_ITEM -> result.put("action", "item")
+            HubAction.WP_VAULT_METADATA -> result.put("action", "metadata")
+            else -> return null
+        }
+        if (input.has("id")) result.put("id", input.getString("id"))
+        val cursor = input.optString("cursor", "")
+        if (cursor.isNotEmpty()) {
+            if (!cursor.startsWith("offline:")) throw IOException()
+            result.put("offset", cursor.removePrefix("offline:").toLong())
+        } else if (input.has("offset")) result.put("offset", input.getLong("offset"))
+        mutable.value.cache?.revision?.let { result.put("revision", it) }
+        return result
+    }
+
+    /** Called only for visible page connectivity recovery, never an autonomous background poll. */
+    fun onReconnect() {
+        val current = mutable.value
+        if (activation == null || pending != null || current.busy || editorOpen || current.title != null || current.cache?.available != true || current.cache.offline) return
+        val time = System.nanoTime()
+        if (lastReconnect != 0L && time - lastReconnect < 30_000_000_000L) return
+        lastReconnect = time
+        syncOffline()
+    }
+
+    fun syncOffline(attempt: Int = 0) {
+        val current = mutable.value
+        if (activation == null || pending != null || editorOpen || current.title != null || (current.busy && !current.syncBusy)) return
+        val epoch = generation
+        mutable.value = current.copy(busy = true, syncBusy = true, syncProblem = null)
+        submit(HubAction.WP_VAULT_SYNC, JSONObject(), preserveDocument = true, onFailure = { code ->
+            if (code in setOf("network_unavailable", "unavailable") && attempt < 2) {
+                scope.launch {
+                    delay(1000L shl attempt)
+                    if (generation == epoch && activation != null && mutable.value.syncBusy) syncOffline(attempt + 1)
+                }
+            } else mutable.value = mutable.value.copy(busy = false, syncBusy = false, syncProblem = code)
+        }) { result ->
+            val cache = result?.vaultCache?.takeIf { it.available && !it.syncing } ?: throw IOException()
+            mutable.value = mutable.value.copy(cache = cache, busy = false, syncBusy = false, syncProblem = null)
+            refresh()
+        }
+    }
+
+    fun cancelTotp() { totpRequest?.let(transport::cancel); totpRequest = null }
+
+    fun generateTotp(specification: String?, unixSeconds: Long, receive: (WpVaultTotp?) -> Unit): Boolean {
+        val current = mutable.value
+        val owner = activation ?: return false
+        val document = current.document ?: return false
+        val record = current.recordId ?: return false
+        val revision = current.page?.revision ?: return false
+        if (totpRequest != null || current.metadata || current.creating || editorOpen) return false
+        val input = JSONObject().put("action", "totp").put("id", record).put("revision", revision).put("unix_seconds", unixSeconds).toString()
+        if (specification == null || specification.toByteArray(Charsets.UTF_8).size > 4096) { receive(null); return false }
+        val raw = input.dropLast(1) + ",\"specification\":" + specification + "}"
+        val id = ++request
+        val epoch = generation
+        totpRequest = id
+        val accepted = transport.local(id, raw) reply@{ code, result ->
+            val value = result?.vaultTotp
+            if (totpRequest != id || activation != owner || generation != epoch || mutable.value.document !== document) {
+                value?.code?.fill(0); return@reply
+            }
+            totpRequest = null
+            if (code == "ok") receive(value) else { value?.code?.fill(0); receive(null) }
+        }
+        if (!accepted && totpRequest == id) { totpRequest = null; receive(null) }
+        return accepted
+    }
+
     private fun submit(action: HubAction, input: JSONObject, attempt: Int = 0, preserveDocument: Boolean = false, rawInput: String? = null, onFailure: ((String) -> Unit)? = null, receive: (HubResult?) -> Unit) {
         val epoch = generation
         val id = ++request
         pending = id
         pendingAction = action
-        val accepted = transport.execute(id, action, rawInput ?: input.toString()) { code, result ->
+        val reply: (String, HubResult?) -> Unit = reply@{ code, result ->
             if (pending != id || generation != epoch || activation == null) {
                 result?.vaultChunk?.data?.fill(0)
-                return@execute
+                result?.vaultTotp?.code?.fill(0)
+                return@reply
             }
             pending = null
             pendingAction = null
@@ -402,7 +529,7 @@ internal class MyVaultPresentation(
                         submit(action, input, attempt + 1, preserveDocument, rawInput, onFailure, receive)
                     }
                 }
-                return@execute
+                return@reply
             }
             result?.snapshot?.let {
                 val account = it.wpAccount
@@ -413,19 +540,23 @@ internal class MyVaultPresentation(
                 if (receiptOwner != activation?.second) {
                     result.vaultChunk?.data?.fill(0)
                     clear()
-                    return@execute
+                    return@reply
                 }
-                mutable.value = mutable.value.copy(writeEnabled = account?.vaultWriteEnabled == true)
+                mutable.value = mutable.value.copy(writeEnabled = account?.vaultWriteEnabled == true && !mutable.value.offline)
             }
+            result?.vaultCache?.let { mutable.value = mutable.value.copy(cache = it) }
             if (code != "ok") {
                 result?.vaultChunk?.data?.fill(0)
                 if (onFailure != null) onFailure(code) else fail(code, preserveDocument)
-                return@execute
+                return@reply
             }
             try { receive(result) } catch (_: Exception) {
                 if (onFailure != null) onFailure("invalid_response") else fail("invalid_response", preserveDocument)
             }
         }
+        val local = if (mutable.value.offline) localInput(action, input) else null
+        val accepted = if (mutable.value.offline && local != null) transport.local(id, local.toString(), reply)
+            else transport.execute(id, action, rawInput ?: input.toString(), reply)
         if (!accepted && pending == id) {
             pending = null
             if (onFailure != null) onFailure("unavailable") else fail("unavailable", preserveDocument)

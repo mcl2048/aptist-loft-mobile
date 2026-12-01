@@ -42,7 +42,7 @@ class HubWireTest {
             mailAccess = false, mailAvailable = false, expiresInSeconds = 0u,
         ), notesDiscoveryRequired = true)
         val encoded = HubWire.encode(HubResult(identityOnly))
-        assertEquals(9, encoded.first().toInt())
+        assertEquals(10, encoded.first().toInt())
         val projected = HubWire.decode(encoded).snapshot
         assertTrue(projected.notesDiscoveryRequired)
         val restored = checkNotNull(projected.session)
@@ -96,6 +96,20 @@ class HubWireTest {
         assertTrue(bytes.size < HubWire.MAX_BYTES)
         assertEquals(page, HubWire.decode(bytes).vaultFolders)
         assertThrows(IOException::class.java) { HubWire.encode(HubResult(profile, vaultFolders = page.copy(folders = rows + rows.first()))) }
+    }
+
+    @Test fun protectedOfflineCacheAndTotpKeepTheirBoundsAndExpiry() {
+        val cache = net.aptist.loft.core.generated.WpVaultCacheStatus(true, "b".repeat(64), 123uL, 100000uL, 67108864uL, false, 0uL, true)
+        val totp = net.aptist.loft.core.generated.WpVaultTotp("12345678".toByteArray(), 30u, 1u)
+        val encoded = HubWire.encode(HubResult(profile, vaultCache = cache, vaultTotp = totp))
+        val decoded = HubWire.decode(encoded)
+        assertEquals(cache, decoded.vaultCache)
+        assertArrayEquals(totp.code, decoded.vaultTotp!!.code)
+        assertEquals(1u, decoded.vaultTotp!!.remainingSeconds)
+        val expired = totp.copy(remainingSeconds = 31u)
+        assertThrows(IOException::class.java) { HubWire.decode(HubWire.encode(HubResult(profile, vaultTotp = expired))) }
+        val malformed = totp.copy(code = "password".toByteArray())
+        assertThrows(IOException::class.java) { HubWire.decode(HubWire.encode(HubResult(profile, vaultTotp = malformed))) }
     }
 
 }

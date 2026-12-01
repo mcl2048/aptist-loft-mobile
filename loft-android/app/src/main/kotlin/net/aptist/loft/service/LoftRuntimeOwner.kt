@@ -48,6 +48,7 @@ class LoftRuntimeOwner private constructor(context: Context) {
     private val availabilityGuard = CoreAvailabilityGuard { unavailableNotice(); fault(active.get()) }
     private val commands = executor(8)
     private val hub = HubControl(::appNetworkRoute) { core -> broadcast(capture(core)) }
+    private val workspace = WorkspaceControl(::appNetworkRoute, hub) { enabled -> AssistantConfigSchedule.configure(app, enabled) }
     private val protection = ProtectionControl()
     private val notesSync = NotesSyncControl(::appNetworkRoute, ::notifyNotesSync)
     private val vault = VaultControl(
@@ -130,6 +131,7 @@ class LoftRuntimeOwner private constructor(context: Context) {
     fun detachUi(token: Any) {
         if (!uiController.compareAndSet(token, null)) return
         hub.cancel()
+        workspace.cancel()
         vault.cancel()
         protection.detach(token)
         observerTargets().forEach { observers.unregister(it) }
@@ -206,6 +208,46 @@ class LoftRuntimeOwner private constructor(context: Context) {
     }
 
     fun cancelHubWork(requestId: Long) { hub.cancel(requestId) }
+    fun cancelWorkspace(requestId: Long) { workspace.cancel(requestId) }
+    fun readWorkspaceResult(requestId: Long, offset: Int, observer: ILoftHubEvents) = workspace.read(requestId, offset, observer)
+
+    fun executeWorkspace(requestId: Long, input: String, source: ParcelFileDescriptor?, destination: ParcelFileDescriptor?, observer: ILoftHubEvents) {
+        val controller = uiController.get()
+        val work = WorkspaceControl.Work(requestId, input, source, destination, observer) { uiController.get() === controller }
+        val action = runCatching { org.json.JSONObject(input).getString("action") }.getOrNull()
+        val local = action in setOf("status", "read", "clear", "image") && source == null && destination == null
+        if (controller == null || requestId <= 0 || input.length > 32768 || input.toByteArray(Charsets.UTF_8).size > 32768 || action == null ||
+            (source != null && action !in setOf("chat", "edit_image", "ping_send")) ||
+            (destination != null && action !in setOf("image", "ping_attachment"))) { workspace.reject(work, "invalid_request"); return }
+        if (!local && !workspace.reserve(work)) { workspace.reject(work, "busy"); return }
+        if (!submitCommand {
+            val core = try { retainCoreOnWorker() } catch (_: Exception) { null } catch (_: LinkageError) { null }
+            if (core == null) { workspace.reject(work, "unavailable"); return@submitCommand }
+            if (local) try { workspace.local(core, work) } finally { resources.releaseUi() }
+            else workspace.execute(core, work) { resources.releaseUi() }
+        }) workspace.reject(work, "busy")
+    }
+
+    fun executeMyVault(requestId: Long, input: String, observer: ILoftHubEvents) {
+        val session = protection.captureCurrent(uiController.get(), ProtectedArea.MY_VAULT)
+        if (requestId <= 0 || input.toByteArray(Charsets.UTF_8).size > 8192 || session == null) {
+            HubControl.reply(requestId, observer, "access_denied"); return
+        }
+        if (!submitCommand {
+            val core = try { retainCoreOnWorker() } catch (_: Exception) { null } catch (_: LinkageError) { null }
+            if (core == null) { HubControl.reply(requestId, observer, "unavailable"); return@submitCommand }
+            var receipt: net.aptist.loft.core.generated.HubReceipt? = null
+            try {
+                val lease = protection.wordpressVaultLease(core, session)
+                receipt = core.wpVaultLocal(lease, input)
+                if (protection.isCurrent(session)) HubControl.reply(requestId, observer, "ok", HubResult(receipt.snapshot,
+                    vaultPage = receipt.vaultPage, vaultChunk = receipt.vaultChunk, vaultFolders = receipt.vaultFolders,
+                    vaultSaved = receipt.vaultSaved, vaultCache = receipt.vaultCache, vaultTotp = receipt.vaultTotp))
+            } catch (e: HubException) { HubControl.reply(requestId, observer, hub.problem(e)) }
+            catch (_: Exception) { HubControl.reply(requestId, observer, "unavailable") }
+            finally { receipt?.vaultChunk?.data?.fill(0); receipt?.vaultTotp?.code?.fill(0); resources.releaseUi() }
+        }) HubControl.reply(requestId, observer, "busy")
+    }
 
     fun cancelVaultWork(requestId: Long) { vault.cancel(requestId) }
 
@@ -315,8 +357,9 @@ class LoftRuntimeOwner private constructor(context: Context) {
 
     fun executeHub(requestId: Long, name: String, input: String?, mailAccess: Boolean,
         destination: ParcelFileDescriptor?, observer: ILoftHubEvents) {
+        if (name in setOf("WP_SIGN_IN", "WP_LOGOUT", "WP_CLEAR")) { workspace.cancel(); AssistantConfigSchedule.configure(app, false) }
         val action = HubAction.entries.firstOrNull { it.name == name }
-        val vaultAction = name in setOf("WP_VAULT_LIST", "WP_VAULT_ITEM", "WP_VAULT_METADATA", "WP_VAULT_ACCESS", "WP_VAULT_UPDATE", "WP_VAULT_FOLDERS", "WP_VAULT_ITEM_FOLDERS")
+        val vaultAction = name in setOf("WP_VAULT_SYNC", "WP_VAULT_LIST", "WP_VAULT_ITEM", "WP_VAULT_METADATA", "WP_VAULT_ACCESS", "WP_VAULT_UPDATE", "WP_VAULT_FOLDERS", "WP_VAULT_ITEM_FOLDERS")
         val session = if (vaultAction) protection.captureCurrent(uiController.get(), ProtectedArea.MY_VAULT) else null
         val work = HubControl.Work(requestId, action, input, mailAccess, destination, observer) {
             !vaultAction || (session != null && protection.isCurrent(session))
@@ -611,8 +654,7 @@ class LoftRuntimeOwner private constructor(context: Context) {
         if (attempt.faulted.get() && facts.provesReady) return
         if (!attempt.facts.observe(facts)) return
         if (facts.state in setOf(GoVpnState.FAILED, GoVpnState.BLOCKED, GoVpnState.UNAVAILABLE)) {
-            if (facts.errorCode == "loft.vpn.protocol_connection_lost" ||
-                (attempt.reconnecting && facts.errorCode == "loft.vpn.node_temporarily_unreachable")) {
+            if (GoSnapshotAdmission.recoverableLoss(facts)) {
                 attempt.recoverableLoss.set(true)
             }
             attempt.faulted.set(true)
@@ -684,7 +726,13 @@ class LoftRuntimeOwner private constructor(context: Context) {
         if (synchronized(admissionLock) { stopQueued || active.get() !== attempt ||
                 attempt.reconnectWork != null }) return
         val manager = attempt.networkCallback?.first ?: return
-        if (physicalNetwork(manager, attempt.protector?.network) == null) {
+        val eligible = synchronized(admissionLock) { !stopQueued && active.get() === attempt && !attempt.cancelled.get() && attempt.reconnectWork == null }
+        val physicalAvailable = physicalNetwork(manager, attempt.protector?.network) != null
+        val wait = VpnRecoveryScheduling.delay(eligible, physicalAvailable, attempt.waitingForNetwork) {
+            runCatching { attempt.core.vpnReconnectDelay(attempt.id, Random.nextInt(800, 1201).toUInt()).toLong() }.getOrNull()
+        }
+        if (!eligible) return
+        if (!physicalAvailable) {
             synchronized(admissionLock) {
                 if (stopQueued || active.get() !== attempt || attempt.cancelled.get() || attempt.reconnectWork != null) return
                 attempt.reconnectTimer?.let(main::removeCallbacks)
@@ -695,10 +743,7 @@ class LoftRuntimeOwner private constructor(context: Context) {
             if (physicalNetwork(manager, attempt.protector?.network) != null) queueEvent()
             return
         }
-        val delay = runCatching {
-            attempt.core.vpnReconnectDelay(attempt.id, Random.nextInt(800, 1201).toUInt()).toLong()
-        }.getOrNull() ?: return
-        val wait = if (attempt.waitingForNetwork) 0L else delay
+        if (wait == null) return
         val task = object : Runnable { override fun run() = launchReconnect(attempt, manager, this) }
         synchronized(admissionLock) {
             if (stopQueued || active.get() !== attempt || attempt.cancelled.get() ||

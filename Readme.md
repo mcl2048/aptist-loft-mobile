@@ -1,4 +1,17 @@
-# LOFT mobile · 0.1.14-LYNX
+# LOFT mobile · 0.1.15-LYNX
+
+## 0.1.15-LYNX · Offline My Vault, Assistant, Ping and weak-network recovery
+
+Home now includes My Vault, Assistant and Ping shortcuts with stable native routes and existing light/dark themes. My Vault adds current SHA1/256/512 TOTP and complete encrypted offline snapshots: staged downloads/indexing publish atomically, interrupted/invalid/full-disk updates retain the previous complete copy, and foreground network recovery resumes synchronization. Default read-only policy and source-safe explicit writes remain intact.
+
+Assistant imports the selected WordPress VIKI provider including custom HTTPS server/API token. SQLCipher retains its owner-bound settings for direct provider access while WordPress is unavailable, with canonical-site identity pinned independently of a Cloudflare Tunnel API alias, with constrained hourly best-effort refresh after first enrollment. Active VPN uses the verified app VPN Network. Long streaming, image/PDF input and image editing use native pages and FD attachments; incomplete output remains readable. Ping adds native contacts, paged conversations, images/files, authenticated chunked download and request-UUID recovery after an unknown send result.
+
+Resource changes bound work queues, transport frames, transcripts and raster previews; skip unchanged transcript/image downloads; parse large responses off-main; stop page TOTP and connectivity work while hidden; and schedule config refresh through Android rather than a polling loop. VPN recovery is tested against temporary initial failure and stale address candidates while retaining failure blocking. See [Workspace contract](docs/contracts/workspace.md) and [resource ownership](docs/contracts/resources.md). Host tests and builds do not substitute for physical-handset PSS/battery/Doze acceptance.
+
+Signed ARM64 Release: `bin/loft.apk`, versionCode16, SHA256 `a037191774dc9ba1bc219d5bf68d2e0114f83c3e7898bd3d9fefd61fd9259cd3`.
+
+This release's exact signed ARM64 artifact and source/build/verification identities are recorded after final checks in `docs/validation/build-0.1.15.json` and `docs/validation/apk-0.1.15-release.json`. The signing identity remains the existing local development certificate; no production signing or real-provider account certification is implied.
+
 
 
 ## 0.1.14-LYNX · My Vault archived records

@@ -10,11 +10,17 @@ import org.junit.Test
 
 class MyVaultPresentationTest {
     private class Call(val action: HubAction, val input: String, val reply: (String, HubResult?) -> Unit)
-    private class Transport : MyVaultTransport {
+    private class Transport(val localEnabled: Boolean = false) : MyVaultTransport {
+        val localCalls = mutableListOf<Call>()
         val calls = mutableListOf<Call>()
         val cancelled = mutableListOf<Long>()
         override fun execute(id: Long, action: HubAction, input: String, receive: (String, HubResult?) -> Unit): Boolean {
             calls += Call(action, input, receive)
+            return true
+        }
+        override fun local(id: Long, input: String, receive: (String, HubResult?) -> Unit): Boolean {
+            if (!localEnabled) return false
+            localCalls += Call(HubAction.WP_VAULT_LIST, input, receive)
             return true
         }
         override fun cancel(id: Long) { cancelled += id }
@@ -223,6 +229,55 @@ class MyVaultPresentationTest {
         model.selectFolder("folder:0")
         assertEquals("folder:0", model.state.value.selectedFolder)
         assertEquals(count + 1, transport.calls.size)
+    }
+
+    private fun cache(offline: Boolean = false) = WpVaultCacheStatus(true, revision, 1uL, 3uL, 65536uL, false, 0uL, offline)
+
+    @Test fun networkLossFallsBackToCompleteCacheAndNeverEnablesOfflineWrites() {
+        val transport = Transport(localEnabled = true)
+        val model = MyVaultPresentation(transport, CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)) { }
+        model.activate(1, "https://wp.invalid\nreader\n7")
+        transport.localCalls.last().reply("ok", HubResult(snapshot(), vaultCache = cache()))
+        transport.calls.last().reply("network_unavailable", HubResult(snapshot()))
+        assertTrue(model.state.value.offline)
+        assertEquals("folders", org.json.JSONObject(transport.localCalls.last().input).getString("action"))
+        transport.localCalls.last().reply("ok", HubResult(snapshot(true), vaultFolders = folders(), vaultCache = cache()))
+        val localList = transport.localCalls.last()
+        assertEquals("list", org.json.JSONObject(localList.input).getString("action"))
+        localList.reply("ok", HubResult(snapshot(true), vaultPage = page(), vaultCache = cache()))
+        assertFalse(model.state.value.writeEnabled)
+        val count = transport.calls.size
+        model.setReadOnly(false); model.startCreate()
+        assertEquals(count, transport.calls.size)
+        assertFalse(model.state.value.creating)
+        model.selectFolder("archived")
+        val archived = org.json.JSONObject(transport.localCalls.last().input)
+        assertEquals("archived", archived.getString("status"))
+        assertEquals("all", archived.getString("folder"))
+        transport.localCalls.last().reply("ok", HubResult(snapshot(), vaultPage = page(), vaultCache = cache()))
+        assertEquals("archived", model.state.value.page?.folder)
+    }
+
+    @Test fun cacheFromExpiredSessionUsesOnlyLocalReadsAndLateStatusCannotRestoreAnotherOwner() {
+        val transport = Transport(localEnabled = true)
+        val model = MyVaultPresentation(transport, CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)) { }
+        model.activate(1, "https://wp.invalid\nreader\n7")
+        val old = transport.localCalls.last()
+        model.clear()
+        old.reply("ok", HubResult(snapshot(), vaultCache = cache(true)))
+        assertNull(model.state.value.cache)
+        model.activate(2, "https://wp.invalid\nreader\n7")
+        transport.localCalls.last().reply("ok", HubResult(snapshot(), vaultCache = cache(true)))
+        assertTrue(model.state.value.offline)
+        assertTrue(transport.calls.isEmpty())
+        transport.localCalls.last().reply("ok", HubResult(snapshot(), vaultFolders = folders(), vaultCache = cache(true)))
+        transport.localCalls.last().reply("ok", HubResult(snapshot(), vaultPage = page(), vaultCache = cache(true)))
+        model.syncOffline()
+        assertEquals(HubAction.WP_VAULT_SYNC, transport.calls.last().action)
+        transport.calls.last().reply("stale_request", HubResult(snapshot()))
+        assertTrue(model.state.value.cache?.available == true)
+        assertFalse(model.state.value.syncBusy)
+        assertEquals("stale_request", model.state.value.syncProblem)
     }
 
 }

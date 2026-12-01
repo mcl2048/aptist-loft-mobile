@@ -473,4 +473,14 @@
     <string name="my_vault_retry">Retry</string>
     <string name="my_vault_options">Vault options</string>
     <string name="my_vault_no_records">No records in this folder.</string>
+    <string name="my_vault_sync_offline">Sync for offline use</string>
+    <string name="my_vault_offline">Offline · Read only</string>
+    <string name="my_vault_cache_info">Last complete sync: %1$s · %2$s records</string>
+    <string name="my_vault_syncing">Downloading a complete encrypted offline copy…</string>
+    <string name="my_vault_sync_failed">Sync failed. The previous complete offline copy is preserved.</string>
+    <string name="my_vault_totp_code">Verification code</string>
+    <string name="my_vault_totp_remaining">Valid for %1$d seconds</string>
+    <string name="my_vault_totp_unavailable">This TOTP setup cannot generate a code.</string>
+    <string name="my_vault_totp_loading">Generating…</string>
+    <string name="my_vault_sync_no_cache">Sync failed. No complete offline copy is available.</string>
 </resources>

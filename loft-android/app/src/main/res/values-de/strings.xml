@@ -473,4 +473,14 @@
     <string name="my_vault_retry">Erneut versuchen</string>
     <string name="my_vault_options">Tresoroptionen</string>
     <string name="my_vault_no_records">Dieser Ordner enthält keine Einträge.</string>
+    <string name="my_vault_sync_offline">Für Offline-Nutzung synchronisieren</string>
+    <string name="my_vault_offline">Offline · Nur lesen</string>
+    <string name="my_vault_cache_info">Letzte vollständige Synchronisierung: %1$s · %2$s Einträge</string>
+    <string name="my_vault_syncing">Vollständige verschlüsselte Offline-Kopie wird heruntergeladen…</string>
+    <string name="my_vault_sync_failed">Synchronisierung fehlgeschlagen. Die vorherige vollständige Offline-Kopie bleibt erhalten.</string>
+    <string name="my_vault_totp_code">Bestätigungscode</string>
+    <string name="my_vault_totp_remaining">Noch %1$d Sekunden gültig</string>
+    <string name="my_vault_totp_unavailable">Mit dieser TOTP-Konfiguration kann kein Code erzeugt werden.</string>
+    <string name="my_vault_totp_loading">Wird erzeugt…</string>
+    <string name="my_vault_sync_no_cache">Synchronisierung fehlgeschlagen. Es ist keine vollständige Offline-Kopie verfügbar.</string>
 </resources>

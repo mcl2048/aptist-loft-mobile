@@ -129,7 +129,7 @@ class MainActivity : AppCompatActivity() {
             vaultBiometric = null
         }
         if (page != Page.TOTP && page != Page.NOTES && page != Page.MY_VAULT) cancelAppBiometric()
-        val sensitive = page in setOf(Page.IMPORT_NODE, Page.ACCOUNT, Page.MAIL, Page.TOTP, Page.MY_VAULT, Page.NOTES, Page.APP_PROTECTION, Page.SETTINGS)
+        val sensitive = page in setOf(Page.ASSISTANT, Page.PING, Page.IMPORT_NODE, Page.ACCOUNT, Page.MAIL, Page.TOTP, Page.MY_VAULT, Page.NOTES, Page.APP_PROTECTION, Page.SETTINGS)
         if (sensitivePage == sensitive) return
         sensitivePage = sensitive
         applySensitiveWindow()

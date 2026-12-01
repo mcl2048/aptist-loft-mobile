@@ -31,6 +31,8 @@ internal class MyVaultDocument(private val bytes: ByteArray) {
     }
 
     fun clear() = bytes.fill(0)
+    fun rawValue(span: Span, maxBytes: Int): String? =
+        if (span.end - span.start > maxBytes) null else Charsets.UTF_8.decode(ByteBuffer.wrap(bytes, span.start, span.end - span.start)).toString()
     fun container(span: Span) = span.kind == '{' || span.kind == '['
 
     fun namedFields(span: Span, names: Set<String>): Map<String, Span> {

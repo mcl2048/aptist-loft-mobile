@@ -28,6 +28,8 @@ class CoreServiceClient(context: Context, private val onFrame: (SnapshotFrame) -
     private val onNotesSyncReceipt: (Long, String) -> Unit = { _, _ -> }) {
     private val appContext = context.applicationContext
     private val handler = Handler(Looper.getMainLooper())
+    private val workspaceDecoder = java.util.concurrent.ThreadPoolExecutor(1, 1, 30, java.util.concurrent.TimeUnit.SECONDS,
+        java.util.concurrent.ArrayBlockingQueue(2)).apply { allowCoreThreadTimeOut(true) }
     private val epoch = VisibilityEpoch()
     private val consumer = SnapshotConsumer()
     private val pages = NodePageConsumer()
@@ -215,6 +217,76 @@ class CoreServiceClient(context: Context, private val onFrame: (SnapshotFrame) -
         try { remote?.cancelHubWork(requestId) } catch (_: RemoteException) { }
     }
 
+    internal fun executeMyVault(requestId: Long, input: String, receive: (String, HubResult?) -> Unit): Boolean {
+        val control = remote ?: return false
+        val ticket = bindingGeneration
+        val callback = object : ILoftHubEvents.Stub() {
+            override fun onResult(id: Long, code: String, payload: ByteArray) {
+                if (Binder.getCallingUid() != Process.myUid() || id != requestId || code.length > 64 || payload.size > HubWire.MAX_BYTES) { payload.fill(0); return }
+                handler.post {
+                    try {
+                        if (closed || ticket != bindingGeneration) return@post
+                        val result = payload.takeIf { it.isNotEmpty() }?.let(HubWire::decode)
+                        receive(code, result)
+                    } catch (_: java.io.IOException) { receive("invalid_response", null) }
+                    finally { payload.fill(0) }
+                }
+            }
+        }
+        return try { control.executeMyVault(requestId, input, callback); true }
+        catch (_: RemoteException) { lost(ReceiptCode.STATE_UNAVAILABLE); false }
+    }
+
+    internal fun executeWorkspace(requestId: Long, input: String, source: ParcelFileDescriptor?, destination: ParcelFileDescriptor?,
+        receive: (String, org.json.JSONObject?) -> Unit): Boolean {
+        val control = remote ?: return false
+        val ticket = bindingGeneration
+        var received = 0
+        var expected = 0
+        var buffer: ByteArray? = null
+        val callback = object : ILoftHubEvents.Stub() {
+            override fun onResult(id: Long, code: String, payload: ByteArray) {
+                if (Binder.getCallingUid() != Process.myUid() || id != requestId || code.length > 64 || payload.size > WorkspaceControl.FRAME) { payload.fill(0); return }
+                handler.post {
+                    try {
+                        if (closed || ticket != bindingGeneration) { buffer?.fill(0); buffer = null; return@post }
+                        if (code == "transfer") {
+                            expected = org.json.JSONObject(payload.toString(Charsets.UTF_8)).getInt("size")
+                            if (expected !in (WorkspaceControl.FRAME + 1)..(4 * 1024 * 1024)) throw java.io.IOException()
+                            buffer?.fill(0); buffer = ByteArray(expected); received = 0
+                            control.readWorkspaceResult(requestId, 0, this)
+                        } else if (buffer != null) {
+                            val target = checkNotNull(buffer)
+                            if (code !in setOf("ok", "more") || received + payload.size > expected || payload.isEmpty()) throw java.io.IOException()
+                            payload.copyInto(target, received); received += payload.size
+                            if (code == "more") control.readWorkspaceResult(requestId, received, this)
+                            else {
+                                if (received != expected) throw java.io.IOException()
+                                buffer = null
+                                try {
+                                    workspaceDecoder.execute {
+                                        val value = try { org.json.JSONObject(target.toString(Charsets.UTF_8)) } catch (_: Exception) { null }
+                                        finally { target.fill(0) }
+                                        handler.post {
+                                            if (!closed && ticket == bindingGeneration) receive(if (value == null) "invalid_response" else "ok", value)
+                                        }
+                                    }
+                                } catch (_: java.util.concurrent.RejectedExecutionException) { target.fill(0); receive("busy", null) }
+                            }
+                        } else receive(code, payload.takeIf { it.isNotEmpty() }?.let { org.json.JSONObject(it.toString(Charsets.UTF_8)) })
+                    } catch (_: Exception) { buffer?.fill(0); buffer = null; receive("invalid_response", null) }
+                    finally { payload.fill(0) }
+                }
+            }
+        }
+        return try { control.executeWorkspace(requestId, input, source, destination, callback); true }
+        catch (_: RemoteException) { lost(ReceiptCode.STATE_UNAVAILABLE); false }
+    }
+
+    internal fun cancelWorkspace(requestId: Long) {
+        try { remote?.cancelWorkspace(requestId) } catch (_: RemoteException) { }
+    }
+
     internal fun executeVault(epoch: Long, requestId: Long, command: VaultCommand, receive: (String, VaultResult?) -> Unit): Boolean {
         val control = remote ?: run { command.clear(); return false }
         val ticket = bindingGeneration
@@ -297,5 +369,5 @@ class CoreServiceClient(context: Context, private val onFrame: (SnapshotFrame) -
         connection = null
         if (bound) { bound = false; if (callback != null) try { appContext.unbindService(callback) } catch (_: IllegalArgumentException) { } }
     }
-    fun close() { closed = true; visible = false; detach(); handler.removeCallbacksAndMessages(null) }
+    fun close() { closed = true; visible = false; detach(); workspaceDecoder.shutdown(); handler.removeCallbacksAndMessages(null) }
 }

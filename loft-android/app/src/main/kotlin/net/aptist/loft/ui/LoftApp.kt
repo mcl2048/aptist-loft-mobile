@@ -106,6 +106,15 @@ fun LoftApp(model: LoftViewModel, onExit: () -> Unit, onTheme: (ThemeChoice) -> 
                                 }
                             }
                         }
+                    } else if (state.presentation.navigation.page in setOf(Page.ASSISTANT, Page.PING)) {
+                        Pane(net.aptist.loft.ui.workspace.WorkspaceBounds.pane(layout.primary, layout.secondary, folds)) {
+                            Column(Modifier.fillMaxSize()) {
+                                AppHeader(state, model)
+                                StorageFailure(state, model)
+                                net.aptist.loft.ui.workspace.WorkspaceScreen(model.workspace,
+                                    state.presentation.navigation.page == Page.ASSISTANT, Modifier.weight(1f))
+                            }
+                        }
                     } else {
                         Pane(layout.primary) {
                             Column(Modifier.fillMaxSize()) {
@@ -325,6 +334,8 @@ private fun PrimaryContent(state: LoftUiState, model: LoftViewModel, dual: Boole
                 if (protection.area == ProtectedArea.MY_VAULT) ProtectionGate(protection, model.protection)
             }
         }
+        Page.ASSISTANT -> net.aptist.loft.ui.workspace.WorkspaceScreen(model.workspace, true, modifier)
+        Page.PING -> net.aptist.loft.ui.workspace.WorkspaceScreen(model.workspace, false, modifier)
         Page.NOTES -> {
             val protection by model.protection.state.collectAsStateWithLifecycle()
             if (protection.area == ProtectedArea.NOTES && !protection.unlocked) {
@@ -381,7 +392,7 @@ private fun PrimaryContent(state: LoftUiState, model: LoftViewModel, dual: Boole
             Page.MAIL -> Explanation(R.string.privacy, R.string.hub_mail_privacy)
             Page.MY_VAULT -> Text(stringResource(R.string.my_vault_scope))
             Page.TOTP -> Text(stringResource(R.string.vault_offline))
-            Page.NOTES, Page.APP_PROTECTION -> Unit
+            Page.ASSISTANT, Page.PING, Page.NOTES, Page.APP_PROTECTION -> Unit
             Page.SHIELD -> { Explanation(R.string.device_trust, R.string.device_unknown); Text(stringResource(R.string.shield_scope)) }
             Page.SETTINGS -> PrivacyAndBackground()
             Page.AUDIT, Page.DIAGNOSTICS -> { Explanation(R.string.framework_title, R.string.framework_body); LocalStorage() }
@@ -749,11 +760,11 @@ internal fun protocolName(node: NodeSummary): String = when (node.protocol) {
 }
 internal fun moduleIcon(module: ModuleId): Int = when (module) {
     ModuleId.WELCOME -> R.drawable.ic_home; ModuleId.VPN -> R.drawable.ic_network; ModuleId.SHIELD -> R.drawable.ic_shield
-    ModuleId.MAIL -> R.drawable.ic_mail; ModuleId.TOTP, ModuleId.MY_VAULT -> R.drawable.ic_vault; ModuleId.NOTES -> R.drawable.ic_secure_notes; ModuleId.AUDIT -> R.drawable.ic_log; ModuleId.SETTING -> R.drawable.ic_settings; ModuleId.ACCOUNT -> R.drawable.ic_account
+    ModuleId.ASSISTANT -> R.drawable.ic_assistant; ModuleId.PING -> R.drawable.ic_ping; ModuleId.MAIL -> R.drawable.ic_mail; ModuleId.TOTP, ModuleId.MY_VAULT -> R.drawable.ic_vault; ModuleId.NOTES -> R.drawable.ic_secure_notes; ModuleId.AUDIT -> R.drawable.ic_log; ModuleId.SETTING -> R.drawable.ic_settings; ModuleId.ACCOUNT -> R.drawable.ic_account
 }
 internal fun moduleTitle(module: ModuleId): Int = when (module) {
     ModuleId.WELCOME -> R.string.module_welcome; ModuleId.VPN -> R.string.module_vpn; ModuleId.SHIELD -> R.string.module_shield
-    ModuleId.MAIL -> R.string.module_mail; ModuleId.TOTP -> R.string.vault_title; ModuleId.MY_VAULT -> R.string.my_vault_title; ModuleId.NOTES -> R.string.notes_title; ModuleId.AUDIT -> R.string.module_audit; ModuleId.SETTING -> R.string.module_setting; ModuleId.ACCOUNT -> R.string.module_account
+    ModuleId.ASSISTANT -> R.string.workspace_assistant; ModuleId.PING -> R.string.workspace_ping; ModuleId.MAIL -> R.string.module_mail; ModuleId.TOTP -> R.string.vault_title; ModuleId.MY_VAULT -> R.string.my_vault_title; ModuleId.NOTES -> R.string.notes_title; ModuleId.AUDIT -> R.string.module_audit; ModuleId.SETTING -> R.string.module_setting; ModuleId.ACCOUNT -> R.string.module_account
 }
 private fun pageTitle(page: Page): Int = when (page) {
     Page.NODES -> R.string.node_list; Page.NODE_DETAILS -> R.string.node_details; Page.IMPORT_NODE -> R.string.import_link

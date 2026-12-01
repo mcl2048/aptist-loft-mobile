@@ -56,6 +56,10 @@ internal fun MyVaultListPane(state: MyVaultDisplay, model: MyVaultPresentation, 
                         menuOpen = false
                         model.refresh()
                     }, leadingIcon = { Icon(painterResource(R.drawable.ic_refresh), null) })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.my_vault_sync_offline)) }, enabled = !state.busy, onClick = {
+                        menuOpen = false
+                        model.syncOffline()
+                    })
                     DropdownMenuItem(text = { Text(metadataTitle) }, enabled = state.page != null && !state.busy, onClick = {
                         menuOpen = false
                         model.open(null, metadataTitle)
@@ -65,6 +69,7 @@ internal fun MyVaultListPane(state: MyVaultDisplay, model: MyVaultPresentation, 
         }
         Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
             MyVaultReadOnlySwitch(state, model::setReadOnly, showHelp = false)
+            MyVaultCacheInfo(state, locale)
         }
         if (state.problem != null && state.feedProblem == null) {
             Box(Modifier.padding(horizontal = 12.dp)) { MyVaultResult(state) }

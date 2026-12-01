@@ -17,6 +17,13 @@ spec.loader.exec_module(scanner)
 
 
 class SecretBoundaryTests(unittest.TestCase):
+    def test_inline_cross_project_passwords_are_delivery_secrets(self):
+        first = "syntheticVPSPassword123456"
+        second = "syntheticWordPressPassword789012"
+        values = scanner.extract_credentials(f"VPS root@example.invalid 密码: {first}， WordPress password={second}\n")
+        self.assertIn(first.encode(), values)
+        self.assertIn(second.encode(), values)
+
     def test_extracts_task_token_without_endpoint_or_public_pin(self):
         token = "github_pat_" + "syntheticOnly0123456789" * 3
         self.assertEqual(scanner.extract_credentials("[Github Token] " + token), [token.encode()])

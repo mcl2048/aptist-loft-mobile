@@ -472,4 +472,14 @@
     <string name="my_vault_retry">再試行</string>
     <string name="my_vault_options">保管庫のオプション</string>
     <string name="my_vault_no_records">このフォルダーに項目はありません。</string>
+    <string name="my_vault_sync_offline">オフライン用に同期</string>
+    <string name="my_vault_offline">オフライン · 読み取り専用</string>
+    <string name="my_vault_cache_info">前回の完全同期：%1$s · %2$s 件</string>
+    <string name="my_vault_syncing">暗号化された完全なオフラインコピーをダウンロード中…</string>
+    <string name="my_vault_sync_failed">同期に失敗しました。前回の完全なオフラインコピーは保持されています。</string>
+    <string name="my_vault_totp_code">確認コード</string>
+    <string name="my_vault_totp_remaining">有効期間：あと %1$d 秒</string>
+    <string name="my_vault_totp_unavailable">この TOTP 設定ではコードを生成できません。</string>
+    <string name="my_vault_totp_loading">生成中…</string>
+    <string name="my_vault_sync_no_cache">同期に失敗しました。完全なオフラインコピーはありません。</string>
 </resources>

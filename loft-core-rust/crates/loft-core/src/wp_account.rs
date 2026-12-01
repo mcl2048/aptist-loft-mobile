@@ -50,6 +50,17 @@ struct Profile {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     trust_unverified_certificate: bool,
     session: Option<Session>,
+    #[serde(default)]
+    owner: Option<Owner>,
+}
+
+#[derive(Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Owner {
+    username: String,
+    user_id: String,
+    issuer_id: String,
+    scope: String,
 }
 
 #[derive(Clone, Deserialize, Serialize)]
@@ -74,10 +85,14 @@ struct LoginReply {
     access_token: String,
     expires_at: u64,
     user: LoginUser,
+    #[serde(default)]
+    issuer_id: Option<String>,
 }
 #[derive(Deserialize)]
 struct LoginUser {
     username: String,
+    #[serde(default)]
+    uid: Option<String>,
 }
 
 enum Operation {
@@ -85,6 +100,7 @@ enum Operation {
     Logout,
     Mail(wp_mail::Operation),
     Vault(wp_vault::Operation),
+    Sync(crate::wp_snapshot::SyncOperation),
 }
 
 #[derive(Default)]
@@ -94,7 +110,8 @@ pub(crate) struct State {
     sequence: u64,
     pending: Option<(u64, Instant, Operation)>,
     mail: wp_mail::State,
-    vault: wp_vault::State,
+    pub(crate) vault: wp_vault::State,
+    pub(crate) sync: Option<crate::wp_snapshot::Sync>,
 }
 
 fn unix_time() -> u64 {
@@ -146,18 +163,57 @@ fn token_valid(value: &str, limit: usize) -> bool {
     !value.is_empty() && value.len() <= limit && value.bytes().all(|b| b.is_ascii_graphic())
 }
 
+fn owner_scope(base: &str, uid: &str, issuer: &str, bearer: &str) -> String {
+    use sha2::{Digest, Sha256};
+    let mut hash = Sha256::new();
+    for part in [base, uid, issuer, bearer] {
+        hash.update(part.as_bytes());
+        hash.update([0]);
+    }
+    format!("{:x}", hash.finalize())
+}
+fn owner_valid(owner: &Owner, profile: &Profile) -> bool {
+    username_valid(&owner.username)
+        && username_valid(&owner.user_id)
+        && username_valid(&owner.issuer_id)
+        && owner.scope.len() == 64
+        && owner
+            .scope
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+        && profile.session.as_ref().is_none_or(|session| {
+            session.username == owner.username
+                && owner.scope
+                    == owner_scope(
+                        &profile.base_url,
+                        &owner.user_id,
+                        &owner.issuer_id,
+                        &session.bearer,
+                    )
+        })
+}
 fn username_valid(value: &str) -> bool {
     !value.trim().is_empty() && value.len() <= 256 && !value.chars().any(char::is_control)
 }
 
 impl State {
+    pub(crate) fn session_active(&self) -> bool {
+        self.profile
+            .as_ref()
+            .and_then(|profile| profile.session.as_ref())
+            .is_some_and(|session| session.expires_at > unix_time())
+    }
     pub(crate) fn restore(data: &[u8]) -> Result<Self, CoreError> {
-        let profile: Profile =
+        let mut profile: Profile =
             serde_json::from_slice(data).map_err(|_| CoreError::StorageRecoveryRequired)?;
         if base_url(&profile.base_url).ok().as_ref() != Some(&profile.base_url)
             || pin(profile.certificate_pin.as_deref()).ok().as_ref()
                 != Some(&profile.certificate_pin)
             || (profile.trust_unverified_certificate && profile.certificate_pin.is_some())
+            || profile
+                .owner
+                .as_ref()
+                .is_some_and(|owner| !owner_valid(owner, &profile))
             || profile.session.as_ref().is_some_and(|session| {
                 !username_valid(&session.username)
                     || !token_valid(&session.bearer, 1024)
@@ -165,6 +221,22 @@ impl State {
             })
         {
             return Err(CoreError::StorageRecoveryRequired);
+        }
+        // Profiles enrolled before schema 5 retain their bearer and migrate locally.
+        if profile.owner.is_none()
+            && let Some(session) = profile.session.as_ref()
+        {
+            profile.owner = Some(Owner {
+                username: session.username.clone(),
+                user_id: session.username.clone(),
+                issuer_id: "legacy".into(),
+                scope: owner_scope(
+                    &profile.base_url,
+                    &session.username,
+                    "legacy",
+                    &session.bearer,
+                ),
+            });
         }
         let mut state = Self {
             profile: Some(profile),
@@ -180,7 +252,9 @@ impl State {
         Some(WpAccount {
             base_url: profile.base_url.clone(),
             trust_unverified_certificate: profile.trust_unverified_certificate,
-            username: session.map(|session| session.username.clone()),
+            username: session
+                .map(|session| session.username.clone())
+                .or_else(|| profile.owner.as_ref().map(|owner| owner.username.clone())),
             generation: self.generation,
             vault_write_enabled: session.is_some_and(|session| session.vault_write_enabled),
             expires_in_seconds: session.map_or(0, |session| {
@@ -192,6 +266,7 @@ impl State {
     fn publish(&mut self, profile: Profile) {
         self.profile = Some(profile);
         self.mail = wp_mail::State::default();
+        self.sync = None;
         self.vault = wp_vault::State::default();
         self.generation = self.generation.saturating_add(1);
     }
@@ -207,6 +282,7 @@ impl State {
             self.mail = wp_mail::State::default();
             self.vault = wp_vault::State::default();
             self.pending = None;
+            self.sync = None;
             self.generation = self.generation.saturating_add(1);
         }
     }
@@ -226,6 +302,7 @@ impl State {
                 | HubAction::WpVaultUpdate
                 | HubAction::WpVaultFolders
                 | HubAction::WpVaultItemFolders
+                | HubAction::WpVaultSync
         ) || (self
             .profile
             .as_ref()
@@ -247,15 +324,55 @@ impl State {
             .as_ref()
             .is_some_and(|(current, _, _)| *current == id)
         {
+            if self
+                .pending
+                .as_ref()
+                .is_some_and(|(_, _, operation)| matches!(operation, Operation::Sync(_)))
+            {
+                self.sync = None;
+            }
             self.pending = None;
         }
     }
 }
 
 impl CoreState {
+    pub(crate) fn wp_session_active(&self) -> bool {
+        self.wp_account.session_active()
+    }
+
+    pub(crate) fn wp_sync_next(
+        &mut self,
+        operation: crate::wp_snapshot::SyncOperation,
+    ) -> Result<HubRequest, HubError> {
+        let request = self.wp_mobile_request(&operation.suffix(), "GET", Vec::new(), 64 * 1024)?;
+        self.wp_account.pending = Some((
+            request.request_id,
+            Instant::now(),
+            Operation::Sync(operation),
+        ));
+        Ok(request)
+    }
     fn store_wp_profile(&mut self, profile: Profile) -> Result<(), HubError> {
         let data =
             Zeroizing::new(serde_json::to_vec(&profile).map_err(|_| HubError::InvalidResponse)?);
+        if self
+            .wp_account
+            .profile
+            .as_ref()
+            .and_then(|profile| profile.owner.as_ref())
+            .map(|owner| &owner.scope)
+            != profile.owner.as_ref().map(|owner| &owner.scope)
+        {
+            // Fence memory first, including late Assistant/Ping callbacks. A failed disk clear
+            // must never leave this process presenting the prior owner's protected cache.
+            self.workspace.clear();
+            self.wp_account.sync = None;
+            self.wp_account.profile = Some(profile.clone());
+            self.commit_private(PrivateRecord::AssistantConfig, None)
+                .map_err(|_| HubError::StateUnavailable)?;
+            self.clear_wp_snapshot()?;
+        }
         self.commit_private(PrivateRecord::WordPress, Some(data.as_slice()))
             .map_err(|_| HubError::StateUnavailable)?;
         self.wp_account.publish(profile);
@@ -320,6 +437,7 @@ impl CoreState {
                 certificate_pin: None,
                 trust_unverified_certificate: login.trust_unverified_certificate,
                 session: None,
+                owner: None,
             };
             request.url = format!("{}/?loft_api_route=idp", profile.base_url);
             request.bearer = Some(login.token.clone());
@@ -347,6 +465,7 @@ impl CoreState {
                 .wp_account
                 .profile
                 .as_ref()
+                .cloned()
                 .ok_or(HubError::NotSignedIn)?;
             let session = profile.session.as_ref().ok_or(HubError::NotSignedIn)?;
             request.certificate_pin = profile.certificate_pin.clone();
@@ -359,8 +478,15 @@ impl CoreState {
                 );
                 let mut signed_out = profile.clone();
                 signed_out.session = None;
+                signed_out.owner = None;
                 self.store_wp_profile(signed_out)?;
                 Operation::Logout
+            } else if action == HubAction::WpVaultSync {
+                let sync = self.wp_sync_begin(input)?;
+                request.url = format!("{}{}", profile.base_url, sync.suffix());
+                request.method = "GET".into();
+                request.max_response_bytes = 64 * 1024;
+                Operation::Sync(sync)
             } else if matches!(
                 action,
                 HubAction::WpVaultList
@@ -431,19 +557,19 @@ impl CoreState {
             .take()
             .ok_or(HubError::StaleRequest)?;
         if started.elapsed().as_secs() > 30 {
+            if matches!(&operation, Operation::Sync(_)) {
+                self.wp_account.sync = None;
+            }
             return Err(HubError::StaleRequest);
         }
-        if matches!(&operation, Operation::Mail(_) | Operation::Vault(_))
-            && (status == 401
-                || self
-                    .wp_account
-                    .profile
-                    .as_ref()
-                    .and_then(|p| p.session.as_ref())
-                    .is_none_or(|s| s.expires_at <= unix_time()))
+        if matches!(
+            &operation,
+            Operation::Mail(_) | Operation::Vault(_) | Operation::Sync(_)
+        ) && status == 401
         {
             if let Some(mut profile) = self.wp_account.profile.clone() {
                 profile.session = None;
+                profile.owner = None;
                 self.store_wp_profile(profile)?;
             }
             return Err(HubError::SessionExpired);
@@ -461,6 +587,8 @@ impl CoreState {
         let mut vault_chunk = None;
         let mut vault_saved = None;
         let mut vault_folders = None;
+        let mut vault_cache = None;
+        let mut next_request = None;
         match operation {
             Operation::Logout if matches!(status, 200 | 401) => {}
             Operation::Login(_) if status != 200 => {
@@ -499,6 +627,23 @@ impl CoreState {
                 {
                     return Err(HubError::InvalidResponse);
                 }
+                let user_id = login
+                    .user
+                    .uid
+                    .clone()
+                    .unwrap_or_else(|| login.user.username.clone());
+                let issuer_id = login.issuer_id.clone().unwrap_or_else(|| "legacy".into());
+                if !username_valid(&user_id) || !username_valid(&issuer_id) {
+                    return Err(HubError::InvalidResponse);
+                }
+                let scope =
+                    owner_scope(&profile.base_url, &user_id, &issuer_id, &login.access_token);
+                profile.owner = Some(Owner {
+                    username: login.user.username.clone(),
+                    user_id,
+                    issuer_id,
+                    scope,
+                });
                 profile.session = Some(Session {
                     username: login.user.username,
                     bearer: login.access_token,
@@ -524,6 +669,11 @@ impl CoreState {
                     wp_mail::Receipt::Page(value) => page = Some(value),
                     wp_mail::Receipt::Message(value) => message = Some(value),
                 }
+            }
+            Operation::Sync(sync) => {
+                let (next, status) = self.wp_sync_finish(sync, status, is_json, body)?;
+                next_request = next;
+                vault_cache = Some(status);
             }
             Operation::Vault(vault) => {
                 self.protection_require(ProtectionScope::Vault, vault.lease())
@@ -573,7 +723,7 @@ impl CoreState {
         }
         Ok(HubReceipt {
             snapshot: self.hub_snapshot(),
-            next_request: None,
+            next_request,
             browser_url: None,
             page,
             message,
@@ -582,7 +732,130 @@ impl CoreState {
             vault_chunk,
             vault_saved,
             vault_folders,
+            vault_cache,
+            vault_totp: None,
         })
+    }
+
+    pub(crate) fn wp_mobile_config_identity(&self) -> Option<(String, Option<String>)> {
+        let profile = self.wp_account.profile.as_ref()?;
+        let owner = profile.owner.as_ref()?;
+        let legacy = owner.issuer_id == "legacy" && owner.user_id == owner.username;
+        Some((
+            profile.base_url.clone(),
+            (!legacy).then(|| owner.user_id.clone()),
+        ))
+    }
+
+    pub fn wp_scope_identity(&self) -> Option<String> {
+        self.wp_account
+            .profile
+            .as_ref()?
+            .owner
+            .as_ref()
+            .map(|owner| owner.scope.clone())
+    }
+
+    pub fn wp_mobile_request(
+        &mut self,
+        suffix: &str,
+        method: &str,
+        body: Vec<u8>,
+        max_response_bytes: u32,
+    ) -> Result<HubRequest, HubError> {
+        self.wp_account.expire();
+        if !suffix.starts_with('/')
+            || suffix.starts_with("//")
+            || suffix.contains(['#', '\\', '\r', '\n'])
+            || !matches!(method, "GET" | "POST")
+            || body.len() > 18 * 1024 * 1024
+            || max_response_bytes > 4 * 1024 * 1024
+        {
+            return Err(HubError::InvalidInput);
+        }
+        let profile = self
+            .wp_account
+            .profile
+            .as_ref()
+            .ok_or(HubError::NotSignedIn)?;
+        let session = profile.session.as_ref().ok_or(HubError::SessionExpired)?;
+        self.wp_account.sequence = self
+            .wp_account
+            .sequence
+            .checked_add(1)
+            .filter(|sequence| *sequence < REQUEST_SCOPE)
+            .ok_or(HubError::StateUnavailable)?;
+        let suffix = if suffix.starts_with("/?rest_route=") {
+            suffix.to_string()
+        } else if suffix.starts_with("/loft-mobile/v1/") {
+            match suffix.split_once('?') {
+                Some((path, query)) => format!("/?rest_route={path}&{query}"),
+                None => format!("/?rest_route={suffix}"),
+            }
+        } else {
+            return Err(HubError::InvalidInput);
+        };
+        Ok(HubRequest {
+            request_id: self.wp_account.sequence | REQUEST_SCOPE,
+            generation: self.wp_account.generation,
+            url: format!("{}{}", profile.base_url, suffix),
+            method: method.into(),
+            bearer: Some(session.bearer.clone()),
+            body,
+            max_response_bytes,
+            if_none_match: None,
+            if_match: None,
+            requested_capabilities: None,
+            certificate_pin: profile.certificate_pin.clone(),
+            trust_unverified_certificate: profile.trust_unverified_certificate,
+        })
+    }
+
+    pub fn wp_mobile_admit(
+        &mut self,
+        scope: &str,
+        status: u32,
+        renewal: Option<u64>,
+    ) -> Result<(), HubError> {
+        if self.wp_scope_identity().as_deref() != Some(scope) {
+            return Err(HubError::StaleRequest);
+        }
+        if status == 401 {
+            if let Some(mut profile) = self.wp_account.profile.clone() {
+                profile.session = None;
+                profile.owner = None;
+                self.store_wp_profile(profile)?;
+            }
+            return Err(HubError::SessionExpired);
+        }
+        self.wp_account.expire();
+        if self
+            .wp_account
+            .profile
+            .as_ref()
+            .and_then(|profile| profile.session.as_ref())
+            .is_none()
+        {
+            return Err(HubError::SessionExpired);
+        }
+        if let Some(expiry) = renewal {
+            self.renew_wp_session(expiry)?;
+        }
+        Ok(())
+    }
+
+    fn clear_wp_snapshot(&mut self) -> Result<(), HubError> {
+        if let Some(store) = self
+            .local_store
+            .as_mut()
+            .and_then(|store| store.wp_snapshot_store_mut())
+        {
+            store
+                .wp_snapshot_clear()
+                .map_err(crate::wp_snapshot::storage)?;
+        }
+        self.wp_account.sync = None;
+        Ok(())
     }
 
     pub(crate) fn is_wp_request(id: u64) -> bool {
@@ -625,7 +898,7 @@ impl CoreState {
         Ok(())
     }
 
-    fn renew_wp_session(&mut self, expiry: u64) -> Result<(), HubError> {
+    pub(crate) fn renew_wp_session(&mut self, expiry: u64) -> Result<(), HubError> {
         if expiry > unix_time().saturating_add(MAX_SESSION_SECONDS + 60) {
             return Err(HubError::InvalidResponse);
         }
@@ -678,5 +951,119 @@ mod tests {
         );
         assert!(pin(Some("allow-all")).is_err());
         assert_eq!(pin(None).unwrap(), None);
+    }
+}
+
+#[cfg(test)]
+mod mobile_request_tests {
+    use super::*;
+    #[test]
+    fn only_locally_migrated_legacy_owner_lacks_an_attested_numeric_id() {
+        let mut core = CoreState::new();
+        let session = Session {
+            username: "legacy-reader".into(),
+            bearer: "synthetic-migration-bearer".into(),
+            expires_at: unix_time() + 3600,
+            vault_write_enabled: false,
+        };
+        let profile = Profile {
+            base_url: "https://legacy.example".into(),
+            certificate_pin: None,
+            trust_unverified_certificate: false,
+            session: Some(session),
+            owner: None,
+        };
+        core.wp_account = State::restore(&serde_json::to_vec(&profile).unwrap()).unwrap();
+        let scope = core.wp_scope_identity();
+        assert_eq!(
+            core.wp_mobile_config_identity(),
+            Some(("https://legacy.example".into(), None))
+        );
+        let owner = core
+            .wp_account
+            .profile
+            .as_mut()
+            .unwrap()
+            .owner
+            .as_mut()
+            .unwrap();
+        owner.user_id = "123".into();
+        assert_eq!(
+            core.wp_mobile_config_identity(),
+            Some(("https://legacy.example".into(), Some("123".into())))
+        );
+        let owner = core
+            .wp_account
+            .profile
+            .as_mut()
+            .unwrap()
+            .owner
+            .as_mut()
+            .unwrap();
+        owner.user_id = owner.username.clone();
+        owner.issuer_id = "new-issuer".into();
+        assert_eq!(
+            core.wp_mobile_config_identity(),
+            Some((
+                "https://legacy.example".into(),
+                Some("legacy-reader".into())
+            ))
+        );
+        assert_eq!(core.wp_scope_identity(), scope);
+    }
+    #[test]
+    fn independent_mobile_requests_keep_plain_permalink_query_and_private_certificate_scope() {
+        let mut core = CoreState::new();
+        core.wp_account.profile = Some(Profile {
+            base_url: "https://wp.example/site".into(),
+            certificate_pin: None,
+            trust_unverified_certificate: true,
+            session: Some(Session {
+                username: "fixture".into(),
+                bearer: "synthetic-mobile-session".into(),
+                expires_at: unix_time() + 3600,
+                vault_write_enabled: false,
+            }),
+            owner: None,
+        });
+        let request = core
+            .wp_mobile_request(
+                "/loft-mobile/v1/ping/thread?user_id=17&before=93",
+                "GET",
+                vec![],
+                524288,
+            )
+            .unwrap();
+        assert_eq!(
+            request.url,
+            "https://wp.example/site/?rest_route=/loft-mobile/v1/ping/thread&user_id=17&before=93"
+        );
+        assert!(request.trust_unverified_certificate);
+        assert_eq!(request.bearer.as_deref(), Some("synthetic-mobile-session"));
+        let request = core
+            .wp_mobile_request(
+                "/?rest_route=/loft-io/v1/vault/snapshot&revision=abc&offset=0&limit=1",
+                "GET",
+                vec![],
+                65536,
+            )
+            .unwrap();
+        assert_eq!(
+            request.url,
+            "https://wp.example/site/?rest_route=/loft-io/v1/vault/snapshot&revision=abc&offset=0&limit=1"
+        );
+        assert!(
+            core.wp_mobile_request("//evil.example/path", "GET", vec![], 32)
+                .is_err()
+        );
+        assert!(
+            core.wp_mobile_request(
+                "/loft-mobile/v1/ping/send",
+                "POST",
+                vec![0; 18 * 1024 * 1024 + 1],
+                32
+            )
+            .is_err()
+        );
     }
 }

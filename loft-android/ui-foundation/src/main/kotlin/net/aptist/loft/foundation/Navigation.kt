@@ -1,14 +1,14 @@
 package net.aptist.loft.foundation
 
 enum class ModuleId(val stableId: String) {
-    WELCOME("welcome"), VPN("vpn"), SHIELD("shield"), MAIL("mail"), TOTP("totp"), MY_VAULT("my_vault"), NOTES("notes"), AUDIT("audit"), SETTING("setting"), ACCOUNT("account")
+    WELCOME("welcome"), VPN("vpn"), SHIELD("shield"), MAIL("mail"), TOTP("totp"), MY_VAULT("my_vault"), ASSISTANT("assistant"), PING("ping"), NOTES("notes"), AUDIT("audit"), SETTING("setting"), ACCOUNT("account")
 }
 
 enum class Page(val module: ModuleId, val stableId: String) {
     WELCOME(ModuleId.WELCOME, "home"),
     VPN_HOME(ModuleId.VPN, "home"), NODES(ModuleId.VPN, "nodes"), NODE_DETAILS(ModuleId.VPN, "node"),
     IMPORT_NODE(ModuleId.VPN, "import"), ROUTING(ModuleId.VPN, "routing"), DIAGNOSTICS(ModuleId.VPN, "diagnostics"),
-    SHIELD(ModuleId.SHIELD, "home"), MAIL(ModuleId.MAIL, "home"), TOTP(ModuleId.TOTP, "home"), MY_VAULT(ModuleId.MY_VAULT, "home"), NOTES(ModuleId.NOTES, "home"),
+    SHIELD(ModuleId.SHIELD, "home"), MAIL(ModuleId.MAIL, "home"), TOTP(ModuleId.TOTP, "home"), MY_VAULT(ModuleId.MY_VAULT, "home"), ASSISTANT(ModuleId.ASSISTANT, "home"), PING(ModuleId.PING, "home"), NOTES(ModuleId.NOTES, "home"),
     AUDIT(ModuleId.AUDIT, "home"), SETTINGS(ModuleId.SETTING, "home"), APP_PROTECTION(ModuleId.SETTING, "app-protection"),
     ACCOUNT(ModuleId.ACCOUNT, "home")
 }
@@ -50,6 +50,8 @@ object ModuleCatalog {
         ModuleRegistration(ModuleId.MAIL, Page.MAIL, emptyList(), "module_mail", "rail_mail", "mail", EntryPolicy.SERVER_CAPABILITY),
         ModuleRegistration(ModuleId.TOTP, Page.TOTP, emptyList(), "vault_title", "vault_title", "vault", EntryPolicy.LOCAL_ENTRY),
         ModuleRegistration(ModuleId.MY_VAULT, Page.MY_VAULT, emptyList(), "my_vault_title", "my_vault_title", "vault", EntryPolicy.LOCAL_ENTRY),
+        ModuleRegistration(ModuleId.ASSISTANT, Page.ASSISTANT, emptyList(), "workspace_assistant", "workspace_assistant", "assistant", EntryPolicy.LOCAL_ENTRY),
+        ModuleRegistration(ModuleId.PING, Page.PING, emptyList(), "workspace_ping", "workspace_ping", "ping", EntryPolicy.LOCAL_ENTRY),
         ModuleRegistration(ModuleId.NOTES, Page.NOTES, emptyList(), "notes_title", "notes_short", "secure_notes", EntryPolicy.LOCAL_ENTRY),
         ModuleRegistration(ModuleId.AUDIT, Page.AUDIT, emptyList(), "module_audit", "rail_audit", "log", EntryPolicy.LOCAL_ENTRY),
         ModuleRegistration(ModuleId.SETTING, Page.SETTINGS, listOf(Page.APP_PROTECTION), "module_setting", "rail_setting", "settings", EntryPolicy.LOCAL_ENTRY),
@@ -59,6 +61,10 @@ object ModuleCatalog {
         val available = registrations.map { it.id }.filter { it != ModuleId.ACCOUNT && (it != ModuleId.MAIL || mailAvailable) }
         val requested = savedOrder.mapNotNull { id -> available.find { it.stableId == id } }.distinct()
         return requested + available.filterNot { it in requested }
+    }
+    fun homeShortcuts(mailAvailable: Boolean): List<ModuleId> = rail(mailAvailable).filter {
+        it in setOf(ModuleId.VPN, ModuleId.SHIELD, ModuleId.MAIL, ModuleId.TOTP,
+            ModuleId.MY_VAULT, ModuleId.ASSISTANT, ModuleId.PING, ModuleId.AUDIT)
     }
     fun resolve(moduleId: String, pageId: String): Page? =
         registrations.find { it.id.stableId == moduleId }?.let { registration ->

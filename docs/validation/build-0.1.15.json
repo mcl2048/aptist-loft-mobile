@@ -1,0 +1,230 @@
+{
+  "version": "0.1.15-LYNX",
+  "version_code": 16,
+  "checked_at_utc": "2026-12-01T11:29:33.293329+00:00",
+  "source_index_tree_sha256": {
+    "loft-core-rust/": "63f8283ccc7451a129616f62b8060b7c214b349dc89dde8b0dbe6c608c487780",
+    "loft-android/": "6c51dda2c9f549eefe9633a365bfecfba75a11f5eebd01804f9202b34dd9cbb9",
+    "loft-vpn-engine-go/": "aa4814cbf5f462309a89aa81f7985aa84ef2ca1e744be8d7376b23da920be75e",
+    "scripts/": "dfe0b9633c8535426d7720e3013b6f2c5fc83d1a1f8e7a4c8ed1d6af4aec17a8"
+  },
+  "native_inputs": {
+    "VERSION": {
+      "sha256": "c88492dfce88bde25a620e3310df064a18bdf196adb20255994e052d21393a0f",
+      "bytes": 12
+    },
+    "loft-android/app/build/generated/jniLibs/arm64-v8a/libloft_ffi.so": {
+      "sha256": "38235d753a72492331e4c40ed1ec35cba7997b4c23886e518f45f59651218772",
+      "bytes": 10387640
+    },
+    "loft-android/app/build/generated/gomobile/loft-engine.aar": {
+      "sha256": "ba4b1647d6c434faebbb1c25744ee0bfa96f91dfc075bcf5cec5b9bd49638331",
+      "bytes": 11228856
+    },
+    "loft-android/app/build/generated/uniffi/net/aptist/loft/core/generated/loft_ffi.kt": {
+      "sha256": "0d306de474c650f1e0186f9514b85fcc1979301a314ed6f241f0585031d5b4b5",
+      "bytes": 288782
+    }
+  },
+  "artifact_sha256": "a037191774dc9ba1bc219d5bf68d2e0114f83c3e7898bd3d9fefd61fd9259cd3",
+  "artifact_bytes": 31514146,
+  "unsigned_sha256": "ec62c59de295e593e5eb4e0909ed11241f28f3104ec116a123adc1e579cc074a",
+  "checks": {
+    "rust_tests": 190,
+    "rust_fmt": "PASS",
+    "rust_clippy": "PASS",
+    "python_tests": 45,
+    "architecture": "PASS",
+    "jvm": {
+      "foundation": {
+        "tests": 124,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "app": {
+        "tests": 164,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      }
+    },
+    "android_lint": {
+      "Hint": 2,
+      "Warning": 64
+    },
+    "go": {
+      "source_fingerprint": "332f471f915d50e00fc49a8029b6b91c09e0ddc2fe1c771a53bf8ca0f657a5bc",
+      "source_files": 496,
+      "checks": [
+        {
+          "name": "go-normal",
+          "command": [
+            "go",
+            "test",
+            "-json",
+            "-tags=with_gvisor",
+            "./...",
+            "-count=1"
+          ],
+          "exit_code": 0,
+          "elapsed_seconds": 26.594,
+          "passed_tests": 264,
+          "failed_tests": 0,
+          "skipped_tests": 0,
+          "passed_packages": 6
+        },
+        {
+          "name": "go-race",
+          "command": [
+            "go",
+            "test",
+            "-json",
+            "-race",
+            "-tags=with_gvisor",
+            "./...",
+            "-count=1"
+          ],
+          "exit_code": 0,
+          "elapsed_seconds": 45.535,
+          "passed_tests": 264,
+          "failed_tests": 0,
+          "skipped_tests": 0,
+          "passed_packages": 6
+        },
+        {
+          "name": "go-no-tags",
+          "command": [
+            "go",
+            "test",
+            "-json",
+            "./...",
+            "-count=1"
+          ],
+          "exit_code": 0,
+          "elapsed_seconds": 7.578,
+          "passed_tests": 229,
+          "failed_tests": 0,
+          "skipped_tests": 0,
+          "passed_packages": 6
+        },
+        {
+          "name": "go-vet",
+          "command": [
+            "go",
+            "vet",
+            "-tags=with_gvisor",
+            "./..."
+          ],
+          "exit_code": 0,
+          "elapsed_seconds": 1.942,
+          "passed_tests": 0,
+          "failed_tests": 0,
+          "skipped_tests": 0,
+          "passed_packages": 0
+        },
+        {
+          "name": "go-mod-verify",
+          "command": [
+            "go",
+            "mod",
+            "verify"
+          ],
+          "exit_code": 0,
+          "elapsed_seconds": 5.974,
+          "passed_tests": 0,
+          "failed_tests": 0,
+          "skipped_tests": 0,
+          "passed_packages": 0
+        }
+      ],
+      "complete": true,
+      "source_unchanged_after_checks": true,
+      "fingerprint_scope": "All .go, go.mod and go.sum files in the Go workspace, including local replacements; module cache verified separately."
+    },
+    "wordpress": {
+      "versions": [
+        "6.9.12",
+        "6.0.12"
+      ],
+      "mobile_bridge_http_each": 53,
+      "mobile_bridge_core_each": 36,
+      "mobile_bridge_browsers": 2,
+      "vault_snapshot_http_each": 31,
+      "mailbox_installed_each": 38,
+      "mailbox_area_redis_each": 7,
+      "mailbox_real_tls": 8,
+      "fresh_and_in_place_upgrade": "PASS"
+    },
+    "git_index_and_exact_apk_secrets": "PASS",
+    "cloudflare": {
+      "checked_at_utc": "2026-12-01T11:27:37.546358+00:00",
+      "origin": "https://aptist-loft-hub.pages.dev",
+      "deployment_exit": 0,
+      "checks": [
+        {
+          "path": "/.well-known/loft-app",
+          "status": 200,
+          "body_sha256": "1354e352cc83d19122f3670c42cc7032662806ca334c5a94cf5f2782e43a68c5",
+          "descriptor": {
+            "authMode": "portal_bff",
+            "issuer": "https://portal.aptist.net/api/idp",
+            "modules": [
+              "mail"
+            ],
+            "product": "loft",
+            "version": 1
+          }
+        },
+        {
+          "path": "/v1/notes",
+          "status": 401,
+          "body_sha256": "39dbc2fbe44cda2550f64c2e039f94c1ce98b078b77b50d6bccaae9e21c12f3f"
+        }
+      ],
+      "initial_post_rollout_probe": "403 before subsequent 200 verification; no policy change"
+    }
+  },
+  "known_limits": [
+    "No connected Android device: physical PSS, battery, Doze, Fold and device UI/runtime acceptance not executed.",
+    "Provider requests validated with synthetic protocol data; no production AI/mail/Ping test sends.",
+    "Ping uses explicit refresh; no new push subscription or permanent poll.",
+    "Automatic recovery retains an established TUN; offline cold-start follows existing failure cleanup.",
+    "Historical PHP Git/ZIP differences preserved on four unrelated paths."
+  ],
+  "logs_sha256": {
+    "rust-clippy-delivery.log": "1dab4220323a5c4255ac5cbc6f06b49e24e19a5d9ab2949c67959af483b1ebe8",
+    "rust-tests-delivery.log": "fdde534198dd6deb05f0d05a33f8390c0e20153c68cb32ba478075b05b719421",
+    "workspace-final-binary-fixture.log": "852bfc04174692488faf3c87adc78a503326a122c9e2538c86bc9ae211298726",
+    "native-arm64-final.log": "296c410e6bd6251196dbc9bdd77b602731b59006680c0b0a6790d49fb3f4abc3",
+    "android-delivery.log": "065961bf88d0aa981f129a27c9baeb9cc089c2d82a0cb29e53c16fe1ed19940a",
+    "python-tests.log": "774fed641cb29649f92a85a4dd0ba66f067e3fd0abe481b45d255442be06c4f3",
+    "my-vault-cloudflare-deploy.log": "0d6f4358162816745d6449e39debe81bc862f6cbe6ff3c6663106ba0276efa13"
+  },
+  "packaged_native": {
+    "lib/arm64-v8a/libandroidx.graphics.path.so": {
+      "sha256": "41e9a793c43a0f4fddb19e33f346bace464f30f888ba7b9eaf96294ea115bfb6",
+      "bytes": 10096
+    },
+    "lib/arm64-v8a/libgojni.so": {
+      "sha256": "450ba427c672ab51799a2658ebc82a8e50616e1f7632989c2512715ad44a9054",
+      "bytes": 15998216
+    },
+    "lib/arm64-v8a/libimage_processing_util_jni.so": {
+      "sha256": "f0e4611db0d6b68942d8ba6977519f3dd1cdbffa87b7fc16d8006696ba954af4",
+      "bytes": 32544
+    },
+    "lib/arm64-v8a/libjnidispatch.so": {
+      "sha256": "ddfc6c965bbe366615c000ec1f06552ddf0bb2b4f9d921d0bff8c75b3cb2ca4c",
+      "bytes": 165992
+    },
+    "lib/arm64-v8a/libloft_ffi.so": {
+      "sha256": "c388eae6d3cc72fbcf5b2867243a094d6b1560faeb728c09c32d3ffb7fe3ee6c",
+      "bytes": 8518088
+    },
+    "lib/arm64-v8a/libsurface_util_jni.so": {
+      "sha256": "6cb2eac3c68e6a82ce2a5ea5aba86749eb8c609914392e125f6cdfbc208992f8",
+      "bytes": 4896
+    }
+  }
+}

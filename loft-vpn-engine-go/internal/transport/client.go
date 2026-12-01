@@ -106,7 +106,8 @@ func NodeTemporarilyUnreachable(err error) bool {
 		}
 	}
 	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, syscall.ECONNREFUSED) ||
-		errors.Is(err, syscall.ENETUNREACH) || errors.Is(err, syscall.ENETDOWN) || errors.Is(err, syscall.EHOSTUNREACH) {
+		errors.Is(err, syscall.ENETUNREACH) || errors.Is(err, syscall.ENETDOWN) || errors.Is(err, syscall.EHOSTUNREACH) ||
+		errors.Is(err, syscall.ECONNRESET) || errors.Is(err, syscall.EPIPE) || errors.Is(err, syscall.ETIMEDOUT) {
 		return true
 	}
 	var transportError net.Error
@@ -203,7 +204,13 @@ func (c *Client) Ready(ctx context.Context) error {
 	switch c.cfg.Protocol {
 	case "hyrakenx":
 		_, port, _ := net.SplitHostPort(c.cfg.Address)
-		peer, err := x.DialWithPacketListener(ctx, net.JoinHostPort(c.addresses[0].String(), port), c.cfg.TLS, c.cfg.Seed, []x.Suite{x.SuiteRoccaS, x.SuiteChaCha20Poly1305}, c.listenX)
+		peer, err := tryNodeAddresses(ctx, c.addresses, 15*time.Second, func(attempt context.Context, ip netip.Addr) (*x.Peer, error) {
+			peer, err := x.DialWithPacketListener(attempt, net.JoinHostPort(ip.String(), port), c.cfg.TLS, c.cfg.Seed, []x.Suite{x.SuiteRoccaS, x.SuiteChaCha20Poly1305}, c.listenX)
+			if err != nil {
+				c.closeXSocket()
+			}
+			return peer, err
+		})
 		if err != nil {
 			c.closeXSocket()
 			return fail("node_authentication_failed", err)
@@ -409,18 +416,16 @@ func (c *Client) dialPhysical(ctx context.Context, network, address string) (net
 	} else {
 		return nil, fail("unexpected_physical_endpoint", nil)
 	}
-	var last error
-	for _, ip := range addresses {
+	conn, err := tryNodeAddresses(ctx, addresses, 8*time.Second, func(attempt context.Context, ip netip.Addr) (net.Conn, error) {
 		release, err := c.reservePhysical()
 		if err != nil {
 			return nil, err
 		}
 		dialer := net.Dialer{Timeout: 8 * time.Second, Control: c.control}
-		conn, err := dialer.DialContext(ctx, network, net.JoinHostPort(ip.String(), port))
+		conn, err := dialer.DialContext(attempt, network, net.JoinHostPort(ip.String(), port))
 		if err != nil {
 			release()
-			last = err
-			continue
+			return nil, err
 		}
 		owned := &physicalConn{Conn: conn, release: release, owner: c}
 		c.mu.Lock()
@@ -432,8 +437,11 @@ func (c *Client) dialPhysical(ctx context.Context, network, address string) (net
 		c.sockets[owned] = struct{}{}
 		c.mu.Unlock()
 		return owned, nil
+	})
+	if err != nil {
+		return nil, fail("physical_connect_failed", err)
 	}
-	return nil, fail("physical_connect_failed", last)
+	return conn, nil
 }
 
 type physicalConn struct {

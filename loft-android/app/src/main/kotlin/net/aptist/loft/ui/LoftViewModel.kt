@@ -118,7 +118,7 @@ class LoftViewModel(application: Application) : AndroidViewModel(application) {
     private val vpnPermission = VpnPermissionDraft()
     private var nextNodeQuery = 0L
     private var vpnTrafficRequest: Any? = null
-    private val hubSnapshotPages = setOf(Page.WELCOME, Page.ACCOUNT, Page.MAIL, Page.TOTP, Page.MY_VAULT, Page.NOTES, Page.SETTINGS)
+    private val hubSnapshotPages = setOf(Page.WELCOME, Page.ACCOUNT, Page.MAIL, Page.TOTP, Page.MY_VAULT, Page.ASSISTANT, Page.PING, Page.NOTES, Page.SETTINGS)
     private var nodeQuery: Long? = null
     private var nodeQueryGeneration: ULong? = null
     private var nodeQueryOffset: UInt? = null
@@ -137,6 +137,7 @@ class LoftViewModel(application: Application) : AndroidViewModel(application) {
     private var inboxRefresh: Job? = null
     private var inboxRefreshAccount: MailAccountScope? = null
     private val client = CoreServiceClient(application, ::receivedFrame, ::receivedReceipt, ::serviceLost, ::receivedNodePage, ::receiveNotesSync)
+    internal val workspace = net.aptist.loft.ui.workspace.WorkspacePresentation(client)
     internal val vault = VaultPresentation(client, viewModelScope)
     internal val myVault = MyVaultPresentation(client, viewModelScope) { snapshot ->
         val current = mutable.value
@@ -144,6 +145,7 @@ class LoftViewModel(application: Application) : AndroidViewModel(application) {
             (snapshot.wpAccount?.generation ?: 0uL) >= (current.hub?.wpAccount?.generation ?: 0uL)) {
             mutable.value = current.copy(hub = snapshot)
             scheduleHubExpiry(snapshot)
+            bindWorkspaceScope(snapshot)
         }
     }
     private val mutableNotesRefresh = MutableStateFlow(0L)
@@ -217,8 +219,30 @@ class LoftViewModel(application: Application) : AndroidViewModel(application) {
 
     init { client.setPresentationLocale(mutable.value.locale); client.bind() }
 
+    private var recoveryNetwork: android.net.ConnectivityManager.NetworkCallback? = null
+    private fun observeRecoveryNetwork(enabled: Boolean) {
+        val manager = getApplication<Application>().getSystemService(android.net.ConnectivityManager::class.java) ?: return
+        if (!enabled) {
+            recoveryNetwork?.let { runCatching { manager.unregisterNetworkCallback(it) } }
+            recoveryNetwork = null
+        } else if (recoveryNetwork == null) {
+            val callback = object : android.net.ConnectivityManager.NetworkCallback() {
+                override fun onCapabilitiesChanged(network: android.net.Network, capabilities: android.net.NetworkCapabilities) {
+                    viewModelScope.launch {
+                        if (visible && mutable.value.presentation.navigation.page == Page.MY_VAULT) myVault.onReconnect()
+                    }
+                }
+            }
+            runCatching { manager.registerDefaultNetworkCallback(callback); recoveryNetwork = callback }
+        }
+    }
+    private fun bindWorkspaceScope(snapshot: HubSnapshot?) {
+        val account = snapshot?.wpAccount?.takeIf { it.username != null }
+        workspace.bindScope(account?.let { "${it.baseUrl}|${it.username}|${it.generation}" })
+    }
     fun setVisible(value: Boolean) {
         visible = value
+        observeRecoveryNetwork(value)
         client.setVisible(value)
         refreshProtection()
         if (!value) {
@@ -537,6 +561,7 @@ class LoftViewModel(application: Application) : AndroidViewModel(application) {
             scheduleHubExpiry(latest)
             refreshNotesCapability(latest)
         }
+        bindWorkspaceScope(latest)
         updateInboxRefresh()
     }
 
@@ -562,7 +587,7 @@ class LoftViewModel(application: Application) : AndroidViewModel(application) {
         hubExpiry?.cancel()
         wordpressExpiry?.cancel()
         val wordpress = snapshot?.wpAccount?.takeIf { it.username != null }
-        if (wordpress != null) {
+        if (wordpress != null && wordpress.expiresInSeconds > 0u) {
             wordpressExpiry = viewModelScope.launch {
                 delay(wordpress.expiresInSeconds.toLong() * 1_000)
                 val state = mutable.value
@@ -570,7 +595,7 @@ class LoftViewModel(application: Application) : AndroidViewModel(application) {
                     pendingExport = null
                     clearMail()
                     mutable.value = mutable.value.copy(
-                        hub = state.hub.copy(wpAccount = wordpress.copy(username = null, expiresInSeconds = 0u)),
+                        hub = state.hub.copy(wpAccount = wordpress.copy(expiresInSeconds = 0u, vaultWriteEnabled = false)),
                         hubStatus = "session_expired",
                     )
                     updateInboxRefresh()
@@ -611,6 +636,7 @@ class LoftViewModel(application: Application) : AndroidViewModel(application) {
         mutable.value = mutable.value.copy(hubBusy = false, mailLoadingFolder = null)
     }
     private fun clearHub() {
+        workspace.bindScope(null)
         notesDiscoveryAttempt = null
         clearMail()
         cancelHubUiWork()
@@ -932,6 +958,8 @@ class LoftViewModel(application: Application) : AndroidViewModel(application) {
     private fun isStorageOpenFailure(code: ReceiptCode): Boolean =
         code == ReceiptCode.STORAGE_UNAVAILABLE || code == ReceiptCode.STORAGE_RECOVERY_REQUIRED
     override fun onCleared() {
+        observeRecoveryNetwork(false)
+        workspace.close()
         protection.select(null)
         myVault.clear()
         clearHub(); client.close(); cancelApps(); cancelNodePage()

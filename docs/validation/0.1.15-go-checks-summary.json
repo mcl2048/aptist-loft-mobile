@@ -1,0 +1,89 @@
+{
+  "source_fingerprint": "332f471f915d50e00fc49a8029b6b91c09e0ddc2fe1c771a53bf8ca0f657a5bc",
+  "source_files": 496,
+  "checks": [
+    {
+      "name": "go-normal",
+      "command": [
+        "go",
+        "test",
+        "-json",
+        "-tags=with_gvisor",
+        "./...",
+        "-count=1"
+      ],
+      "exit_code": 0,
+      "elapsed_seconds": 26.594,
+      "passed_tests": 264,
+      "failed_tests": 0,
+      "skipped_tests": 0,
+      "passed_packages": 6
+    },
+    {
+      "name": "go-race",
+      "command": [
+        "go",
+        "test",
+        "-json",
+        "-race",
+        "-tags=with_gvisor",
+        "./...",
+        "-count=1"
+      ],
+      "exit_code": 0,
+      "elapsed_seconds": 45.535,
+      "passed_tests": 264,
+      "failed_tests": 0,
+      "skipped_tests": 0,
+      "passed_packages": 6
+    },
+    {
+      "name": "go-no-tags",
+      "command": [
+        "go",
+        "test",
+        "-json",
+        "./...",
+        "-count=1"
+      ],
+      "exit_code": 0,
+      "elapsed_seconds": 7.578,
+      "passed_tests": 229,
+      "failed_tests": 0,
+      "skipped_tests": 0,
+      "passed_packages": 6
+    },
+    {
+      "name": "go-vet",
+      "command": [
+        "go",
+        "vet",
+        "-tags=with_gvisor",
+        "./..."
+      ],
+      "exit_code": 0,
+      "elapsed_seconds": 1.942,
+      "passed_tests": 0,
+      "failed_tests": 0,
+      "skipped_tests": 0,
+      "passed_packages": 0
+    },
+    {
+      "name": "go-mod-verify",
+      "command": [
+        "go",
+        "mod",
+        "verify"
+      ],
+      "exit_code": 0,
+      "elapsed_seconds": 5.974,
+      "passed_tests": 0,
+      "failed_tests": 0,
+      "skipped_tests": 0,
+      "passed_packages": 0
+    }
+  ],
+  "complete": true,
+  "source_unchanged_after_checks": true,
+  "fingerprint_scope": "All .go, go.mod and go.sum files in the Go workspace, including local replacements; module cache verified separately."
+}

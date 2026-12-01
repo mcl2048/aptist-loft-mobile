@@ -33,6 +33,16 @@ class LoftCoreService : Service() {
             enforceCaller(); owner.executeHub(requestId, action, input, mailAccess, destination, observer)
         }
         override fun cancelHubWork(requestId: Long) { enforceCaller(); owner.cancelHubWork(requestId) }
+        override fun executeMyVault(requestId: Long, input: String, observer: ILoftHubEvents) {
+            enforceCaller(); owner.executeMyVault(requestId, input, observer)
+        }
+        override fun executeWorkspace(requestId: Long, input: String, source: ParcelFileDescriptor?, destination: ParcelFileDescriptor?, observer: ILoftHubEvents) {
+            enforceCaller(); owner.executeWorkspace(requestId, input, source, destination, observer)
+        }
+        override fun cancelWorkspace(requestId: Long) { enforceCaller(); owner.cancelWorkspace(requestId) }
+        override fun readWorkspaceResult(requestId: Long, offset: Int, observer: ILoftHubEvents) {
+            enforceCaller(); owner.readWorkspaceResult(requestId, offset, observer)
+        }
         override fun executeVault(epoch: Long, requestId: Long, command: ByteArray, observer: ILoftHubEvents) {
             enforceCaller(); owner.executeVault(controllerToken, epoch, requestId, command, observer)
         }

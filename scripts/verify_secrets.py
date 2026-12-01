@@ -45,6 +45,10 @@ def private_key_forms(value: str) -> list[bytes]:
 
 def extract_credentials(text: str) -> list[bytes]:
     values = [m.group().encode() for m in re.finditer(r"(?:github_pat_|gh[pousr]_)[A-Za-z0-9_]{10,512}", text)]
+    # PHP task inputs also carry inline VPS/WordPress passwords, rather than
+    # standalone API fields. Match values privately; never echo credential lines.
+    for match in re.finditer(r'''(?i)(?:密码|password|passwd|client[_ -]?secret)\s*(?:[:：=]|是|为)\s*["']?([^\s"'，,；;）)]+)''', text):
+        values.append(match[1].encode())
     for match in re.finditer(r"(?im)^\s*(?:Token|(?:Cloudflare\s+)?API\s+Token|first_user_pin|PORTAL_CLIENT_SECRET|HUB_ENCRYPTION_KEY)\s*[:：=]\s*\"?([^\s\"（]+)", text):
         values.append(match[1].encode())
     for match in re.finditer(r'"(?:secret|PORTAL_CLIENT_SECRET|HUB_ENCRYPTION_KEY)"\s*:\s*"([A-Za-z0-9_-]{30,128})"', text):
