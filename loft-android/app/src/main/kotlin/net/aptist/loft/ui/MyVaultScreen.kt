@@ -11,19 +11,22 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.SecureFlagPolicy
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import net.aptist.loft.R
+import net.aptist.loft.foundation.PaneBounds
 
 @Composable
-internal fun MyVaultScreen(app: LoftUiState, model: MyVaultPresentation, epoch: Long, modifier: Modifier, signIn: () -> Unit) {
+internal fun MyVaultScreen(app: LoftUiState, model: MyVaultPresentation, epoch: Long,
+    primary: PaneBounds, secondary: PaneBounds?, separatingPanes: Boolean, signIn: () -> Unit) {
     val account = app.hub?.wpAccount
     val owner = account?.takeIf { it.username != null }?.let { "${it.baseUrl}\n${it.username}\n${it.generation}" }
     DisposableEffect(model, epoch, owner) {
@@ -32,6 +35,11 @@ internal fun MyVaultScreen(app: LoftUiState, model: MyVaultPresentation, epoch: 
     }
     val observed by model.state.collectAsStateWithLifecycle()
     val state = observed.takeIf { model.isActive(epoch, owner) } ?: MyVaultDisplay()
+    val layout = myVaultPaneLayout(primary, secondary, separatingPanes)
+    val compactFolders = layout.drawer
+    var foldersOpen by remember(owner, epoch, compactFolders) { mutableStateOf(!compactFolders) }
+    val recordScroll = remember(owner, epoch, state.selectedFolder, state.page?.revision) { LazyListState() }
+    val folderScroll = remember(owner, epoch, state.folderRevision) { LazyListState() }
     val document = state.document
     var editing by remember(document, owner, epoch, state.savedGeneration) { mutableStateOf(false) }
     var discard by remember(document, owner, epoch, state.savedGeneration) { mutableStateOf(false) }
@@ -62,10 +70,12 @@ internal fun MyVaultScreen(app: LoftUiState, model: MyVaultPresentation, epoch: 
             path.size > 1 -> path = path.dropLast(1)
             original && !state.metadata -> original = false
             state.title != null -> model.closeRecord()
+            foldersOpen && compactFolders -> foldersOpen = false
         }
     }
-    BackHandler(enabled = state.title != null || editorOpen) { back() }
-    if (discard) AlertDialog(onDismissRequest = { discard = false }, title = { Text(stringResource(R.string.discard_title)) },
+    BackHandler(enabled = state.title != null || editorOpen || (foldersOpen && compactFolders)) { back() }
+    if (discard) AlertDialog(properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
+        onDismissRequest = { discard = false }, title = { Text(stringResource(R.string.discard_title)) },
         confirmButton = {
             TextButton(onClick = {
                 discard = false
@@ -93,53 +103,55 @@ internal fun MyVaultScreen(app: LoftUiState, model: MyVaultPresentation, epoch: 
         }
     }
     val untitled = stringResource(R.string.my_vault_untitled)
-    val metadataTitle = stringResource(R.string.my_vault_metadata)
-    if (editorOpen && owner != null) {
-        Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            MyVaultReadOnlySwitch(state, model::setReadOnly)
-            Text(if (state.creating) stringResource(R.string.my_vault_create) else record?.title ?: state.title.orEmpty().ifBlank { untitled },
-                style = MaterialTheme.typography.headlineSmall)
-            MyVaultResult(state, editing = true)
-            key(owner, epoch, state.savedGeneration, state.recordId) {
-                MyVaultEditor(document, record?.type, state, { operationId, changes ->
-                    model.save(operationId, changes, state.creating)
-                }, onCancel = { discard = true })
+    if (owner == null) {
+        MyVaultPane(layout.contentPane) {
+            Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                MyVaultHeading(R.string.my_vault_title)
+                Text(stringResource(R.string.my_vault_sign_in))
+                TextButton(onClick = signIn) { Text(stringResource(R.string.account_title)) }
             }
         }
         return
     }
-    LazyColumn(modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item("vault_title") {
-            Text(stringResource(R.string.my_vault_title), style = MaterialTheme.typography.headlineSmall)
-        }
-        if (owner == null) item {
-            Text(stringResource(R.string.my_vault_sign_in))
-            TextButton(onClick = signIn) { Text(stringResource(R.string.account_title)) }
-        } else {
-            item {
-                Text(requireNotNull(account).username.orEmpty(), style = MaterialTheme.typography.labelLarge)
+    if (editorOpen) {
+        MyVaultPane(layout.contentPane) {
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 MyVaultReadOnlySwitch(state, model::setReadOnly)
+                Text(if (state.creating) stringResource(R.string.my_vault_create) else record?.title ?: state.title.orEmpty().ifBlank { untitled },
+                    style = MaterialTheme.typography.headlineSmall)
+                MyVaultResult(state, editing = true)
+                key(owner, epoch, state.savedGeneration, state.recordId) {
+                    MyVaultEditor(document, record?.type, state, { operationId, changes ->
+                        model.save(operationId, changes, state.creating)
+                    }, onCancel = { discard = true })
+                }
+            }
+        }
+        return
+    }
+    val listing = state.title == null
+    MyVaultWorkspace(layout, foldersOpen && listing, closeFolders = { foldersOpen = false },
+        folder = { modifier ->
+            MyVaultFolderPane(state, model, folderScroll, compact = compactFolders, onClose = { foldersOpen = false },
+                onSelect = { key ->
+                    model.selectFolder(key)
+                    if (compactFolders) foldersOpen = false
+                }, modifier = modifier)
+        }) { modifier ->
+        if (listing) {
+            MyVaultListPane(state, model, app.locale, requireNotNull(account).username.orEmpty(), recordScroll, foldersOpen,
+                listCovered = foldersOpen && compactFolders, toggleFolders = { foldersOpen = !foldersOpen }, modifier = modifier)
+        } else LazyColumn(modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            item("vault_detail_title") {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (state.title != null) TextButton(onClick = { back() }, enabled = !state.busy) {
-                        Text(stringResource(R.string.my_vault_back))
-                    }
-                    if (state.title == null) TextButton(onClick = { model.refresh() }, enabled = !state.busy) {
-                        Text(stringResource(R.string.my_vault_refresh))
-                    }
-                    if (state.writeEnabled && state.title == null && state.page != null) {
-                        TextButton(onClick = model::startCreate, enabled = !state.busy) { Text(stringResource(R.string.my_vault_create)) }
-                    }
+                    TextButton(onClick = { back() }) { Text(stringResource(R.string.my_vault_back)) }
                     if (state.writeEnabled && record != null && !original && selected == null) {
                         TextButton(onClick = { editing = true }, enabled = !state.busy) { Text(stringResource(R.string.my_vault_edit)) }
                     }
                 }
-                state.title?.let {
-                    Text(record?.title ?: it.ifBlank { untitled }, style = MaterialTheme.typography.titleLarge)
-                    record?.let { model ->
-                        VaultRecordStatus(model.typeLabel, model.archived, model.deprecated)
-                    }
-                }
+                Text(record?.title ?: state.title.orEmpty().ifBlank { untitled }, style = MaterialTheme.typography.headlineSmall)
+                record?.let { VaultRecordStatus(it.typeLabel, it.archived, it.deprecated) }
                 MyVaultResult(state)
             }
             if (document != null) {
@@ -180,45 +192,21 @@ internal fun MyVaultScreen(app: LoftUiState, model: MyVaultPresentation, epoch: 
                 } else {
                     record?.let {
                         myVaultRecordDetail(document, it) { span -> scalar = span }
+                        item("vault_detail_folders") { MyVaultRecordFolders(state, model) }
                     }
                     item {
                         TextButton(onClick = { original = true }) { Text(stringResource(R.string.my_vault_all_fields)) }
                         TextButton(onClick = { rawRoot = true; revealed = false }) { Text(stringResource(R.string.my_vault_all_json)) }
                     }
                 }
-            } else if (!state.busy && state.title == null) {
-                item {
-                    state.page?.let { Text(stringResource(R.string.my_vault_count, it.total.toString())) }
-                    TextButton(onClick = { model.open(null, metadataTitle) }, enabled = state.page != null) {
-                        Text(stringResource(R.string.my_vault_metadata))
-                    }
-                }
-                itemsIndexed(state.page?.items.orEmpty(), key = { _, row -> row.id }) { _, row ->
-                    OutlinedCard(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable { model.open(row.id, row.title) }) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(row.title.trim().ifBlank { untitled }, style = MaterialTheme.typography.titleMedium,
-                                maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            VaultRecordStatus(myVaultTypeLabel(row.itemType), row.archived)
-                            remember(row.updatedAt, app.locale) { myVaultDate(row.updatedAt, app.locale) }?.let {
-                                Text(it, style = MaterialTheme.typography.bodySmall, color = LocalLoftColors.current.secondaryText)
-                            }
-                            if (row.hasTotp) Text("TOTP", style = MaterialTheme.typography.labelSmall)
-                        }
-                    }
-                }
-                item {
-                    TextButton(onClick = { state.page?.cursor?.let { model.refresh(it) } }, enabled = state.page?.cursor != null) {
-                        Text(stringResource(R.string.next_page))
-                    }
-                }
             }
+            item { Spacer(Modifier.height(16.dp)) }
         }
-        item { Spacer(Modifier.height(16.dp)) }
     }
 }
 
 @Composable
-private fun MyVaultReadOnlySwitch(state: MyVaultDisplay, setReadOnly: (Boolean) -> Unit) {
+internal fun MyVaultReadOnlySwitch(state: MyVaultDisplay, setReadOnly: (Boolean) -> Unit, showHelp: Boolean = true) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -227,13 +215,13 @@ private fun MyVaultReadOnlySwitch(state: MyVaultDisplay, setReadOnly: (Boolean) 
             Switch(checked = !state.writeEnabled, onCheckedChange = setReadOnly, enabled = !state.busy,
                 modifier = Modifier.semantics { contentDescription = readOnly })
         }
-        Text(stringResource(R.string.my_vault_read_only_help), style = MaterialTheme.typography.bodySmall,
+        if (showHelp) Text(stringResource(R.string.my_vault_read_only_help), style = MaterialTheme.typography.bodySmall,
             color = LocalLoftColors.current.secondaryText)
     }
 }
 
 @Composable
-private fun MyVaultResult(state: MyVaultDisplay, editing: Boolean = false) {
+internal fun MyVaultResult(state: MyVaultDisplay, editing: Boolean = false) {
     if (state.busy) {
         LinearProgressIndicator(Modifier.fillMaxWidth())
         if (state.total > 0) Text(stringResource(R.string.my_vault_progress, state.received, state.total))
@@ -245,7 +233,7 @@ private fun MyVaultResult(state: MyVaultDisplay, editing: Boolean = false) {
 }
 
 @Composable
-private fun VaultRecordStatus(type: Int, archived: Boolean, deprecated: Boolean = false) {
+internal fun VaultRecordStatus(type: Int, archived: Boolean, deprecated: Boolean = false) {
     val labels = listOfNotNull(
         stringResource(type),
         if (archived) stringResource(R.string.my_vault_archived) else null,

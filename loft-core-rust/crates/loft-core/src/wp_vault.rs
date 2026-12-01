@@ -4,7 +4,7 @@ use base64::{Engine, engine::general_purpose::STANDARD};
 use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
 use sha2::{Digest, Sha256};
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, VecDeque};
 use std::fmt::Write;
 use zeroize::Zeroizing;
 
@@ -14,6 +14,7 @@ const CHUNK_BYTES: u64 = 32 * 1024;
 const MAX_RECORD_BYTES: u64 = 32 * 1024 * 1024;
 const RESPONSE_LIMIT: u32 = 64 * 1024;
 const WRITE_LIMIT: usize = 32 * 1024;
+const WINDOW_PAGES: usize = 10;
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 pub struct WpVaultSummary {
@@ -32,6 +33,30 @@ pub struct WpVaultPage {
     pub items: Vec<WpVaultSummary>,
     pub total: u64,
     pub cursor: Option<String>,
+    pub folder: String,
+    pub offset: u64,
+    pub previous_cursor: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+pub struct WpVaultFolder {
+    pub key: String,
+    pub source_id: Option<String>,
+    pub name: String,
+    pub color: Option<String>,
+    pub filterable: bool,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct WpVaultFolderPage {
+    pub revision: String,
+    pub folders: Vec<WpVaultFolder>,
+    pub total: u64,
+    pub offset: u64,
+    pub previous_cursor: Option<String>,
+    pub cursor: Option<String>,
+    pub id: Option<String>,
+    pub unfiled: bool,
 }
 
 /// Exact source JSON bytes, including unknown fields. Offsets are bytes, not characters.
@@ -56,9 +81,50 @@ pub struct WpVaultSaved {
 
 #[derive(Default)]
 pub(crate) struct State {
-    page: Option<WpVaultPage>,
+    records: Option<RecordWindow>,
+    directory: Option<FolderWindow>,
+    item_folders: Option<FolderIndex>,
+    selected: Option<(String, String)>,
     transfer: Option<Transfer>,
     admitted_update: Option<UpdateAdmission>,
+}
+
+struct RecordWindow {
+    revision: String,
+    folder: String,
+    total: u64,
+    pages: VecDeque<PageIndex>,
+}
+
+struct PageIndex {
+    offset: u64,
+    ids: Vec<String>,
+    previous: Option<String>,
+    next: Option<String>,
+}
+
+struct FolderIndex {
+    revision: String,
+    id: Option<String>,
+    unfiled: bool,
+    total: u64,
+    offset: u64,
+    count: u64,
+    previous: Option<String>,
+    next: Option<String>,
+}
+
+struct FolderWindow {
+    revision: String,
+    total: u64,
+    pages: VecDeque<FolderIndex>,
+}
+
+#[derive(Clone, Copy)]
+enum Direction {
+    First,
+    Next,
+    Previous,
 }
 
 #[derive(Clone, PartialEq, Eq)]
@@ -88,6 +154,15 @@ enum Query {
     Page {
         cursor: Option<String>,
         revision: Option<String>,
+        folder: String,
+        expected_offset: u64,
+        direction: Direction,
+    },
+    Folders {
+        cursor: Option<String>,
+        revision: Option<String>,
+        id: Option<String>,
+        expected_offset: u64,
     },
     Chunk {
         id: Option<String>,
@@ -164,6 +239,7 @@ struct Input {
     cursor: Option<String>,
     id: Option<String>,
     offset: Option<u64>,
+    folder: Option<String>,
 }
 
 impl Drop for Input {
@@ -180,6 +256,25 @@ struct PageReply {
     items: Vec<WpVaultSummary>,
     total: u64,
     next_cursor: Option<String>,
+    session_expires_at: Option<u64>,
+    #[serde(default = "all_folder")]
+    folder: String,
+    offset: Option<u64>,
+    previous_cursor: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct FolderReply {
+    schema_version: u32,
+    revision: String,
+    folders: Vec<WpVaultFolder>,
+    total: u64,
+    offset: u64,
+    previous_cursor: Option<String>,
+    next_cursor: Option<String>,
+    id: Option<String>,
+    #[serde(default)]
+    unfiled: bool,
     session_expires_at: Option<u64>,
 }
 
@@ -207,6 +302,7 @@ pub(crate) enum Receipt {
     Chunk(WpVaultChunk),
     Access(bool),
     Saved(WpVaultSaved),
+    Folders(WpVaultFolderPage),
 }
 
 impl Operation {
@@ -218,8 +314,46 @@ impl Operation {
         match &self.query {
             Query::Access(_) => format!("{PREFIX}/access"),
             Query::Update(_) => format!("{PREFIX}/update"),
-            Query::Page { cursor, .. } => {
-                let mut url = format!("{PREFIX}/list&limit={PAGE_SIZE}");
+            Query::Page {
+                cursor,
+                revision,
+                folder,
+                ..
+            } => {
+                let mut url = format!(
+                    "{PREFIX}/list&limit={PAGE_SIZE}&folder={}",
+                    query_value(folder)
+                );
+                if let Some(revision) = revision {
+                    url.push_str("&revision=");
+                    url.push_str(revision);
+                }
+                if let Some(cursor) = cursor {
+                    url.push_str("&cursor=");
+                    url.push_str(&query_value(cursor));
+                }
+                url
+            }
+            Query::Folders {
+                cursor,
+                revision,
+                id,
+                ..
+            } => {
+                let endpoint = if id.is_some() {
+                    "item-folders"
+                } else {
+                    "folders"
+                };
+                let mut url = format!("{PREFIX}/{endpoint}&limit={PAGE_SIZE}");
+                if let Some(revision) = revision {
+                    url.push_str("&revision=");
+                    url.push_str(revision);
+                }
+                if let Some(id) = id {
+                    url.push_str("&id=");
+                    url.push_str(&query_value(id));
+                }
                 if let Some(cursor) = cursor {
                     url.push_str("&cursor=");
                     url.push_str(&query_value(cursor));
@@ -322,33 +456,121 @@ impl State {
             return Err(HubError::InvalidInput);
         }
         let query = match action {
-            HubAction::WpVaultList if input.id.is_none() && input.offset.is_none() => {
-                let revision = match &input.cursor {
-                    None => None,
+            HubAction::WpVaultFolders | HubAction::WpVaultItemFolders
+                if input.offset.is_none() && input.folder.is_none() =>
+            {
+                let id = if action == HubAction::WpVaultItemFolders {
+                    let id = input.id.as_ref().ok_or(HubError::InvalidInput)?;
+                    if !self.admitted_id(id) {
+                        return Err(HubError::InvalidInput);
+                    }
+                    Some(id.clone())
+                } else if input.id.is_none() {
+                    None
+                } else {
+                    return Err(HubError::InvalidInput);
+                };
+                let (revision, expected_offset) = match &input.cursor {
+                    None => (
+                        id.as_ref()
+                            .map(|_| self.revision().map(str::to_string))
+                            .transpose()?,
+                        0,
+                    ),
+                    Some(cursor) if id.is_some() => {
+                        let index = self
+                            .item_folders
+                            .as_ref()
+                            .filter(|index| index.id == id)
+                            .ok_or(HubError::StaleRequest)?;
+                        (Some(index.revision.clone()), index.cursor_offset(cursor)?)
+                    }
                     Some(cursor) => {
-                        let page = self.page.as_ref().ok_or(HubError::StaleRequest)?;
-                        if page.cursor.as_ref() != Some(cursor) {
+                        let window = self.directory.as_ref().ok_or(HubError::StaleRequest)?;
+                        let first = window.pages.front().ok_or(HubError::StaleRequest)?;
+                        let last = window.pages.back().ok_or(HubError::StaleRequest)?;
+                        let offset = if last.next.as_ref() == Some(cursor) {
+                            last.offset + last.count
+                        } else if first.previous.as_ref() == Some(cursor) {
+                            first
+                                .offset
+                                .checked_sub(PAGE_SIZE as u64)
+                                .ok_or(HubError::InvalidInput)?
+                        } else {
+                            return Err(HubError::InvalidInput);
+                        };
+                        (Some(window.revision.clone()), offset)
+                    }
+                };
+                Query::Folders {
+                    cursor: input.cursor.clone(),
+                    revision,
+                    id,
+                    expected_offset,
+                }
+            }
+            HubAction::WpVaultList if input.id.is_none() && input.offset.is_none() => {
+                let folder = input.folder.as_deref().unwrap_or("all");
+                if !valid_filter(folder) {
+                    return Err(HubError::InvalidInput);
+                }
+                let (revision, expected_offset, direction) = match &input.cursor {
+                    None => {
+                        let revision = self.directory.as_ref().map(|index| index.revision.clone());
+                        if folder != "all" && revision.is_none() {
+                            return Err(HubError::StaleRequest);
+                        }
+                        (revision, 0, Direction::First)
+                    }
+                    Some(cursor) => {
+                        let window = self
+                            .records
+                            .as_ref()
+                            .filter(|window| window.folder == folder)
+                            .ok_or(HubError::StaleRequest)?;
+                        let first = window.pages.front().ok_or(HubError::StaleRequest)?;
+                        let last = window.pages.back().ok_or(HubError::StaleRequest)?;
+                        if last.next.as_ref() == Some(cursor) {
+                            (
+                                Some(window.revision.clone()),
+                                last.offset + last.ids.len() as u64,
+                                Direction::Next,
+                            )
+                        } else if first.previous.as_ref() == Some(cursor) {
+                            (
+                                Some(window.revision.clone()),
+                                first
+                                    .offset
+                                    .checked_sub(PAGE_SIZE as u64)
+                                    .ok_or(HubError::InvalidInput)?,
+                                Direction::Previous,
+                            )
+                        } else {
                             return Err(HubError::InvalidInput);
                         }
-                        Some(page.revision.clone())
                     }
                 };
                 Query::Page {
                     cursor: input.cursor.clone(),
                     revision,
+                    folder: folder.into(),
+                    expected_offset,
+                    direction,
                 }
             }
-            HubAction::WpVaultItem | HubAction::WpVaultMetadata if input.cursor.is_none() => {
-                let page = self.page.as_ref().ok_or(HubError::StaleRequest)?;
+            HubAction::WpVaultItem | HubAction::WpVaultMetadata
+                if input.cursor.is_none() && input.folder.is_none() =>
+            {
+                let revision = self.revision()?.to_string();
                 let id = match action {
-                    HubAction::WpVaultItem => Some(
-                        page.items
-                            .iter()
-                            .find(|item| Some(&item.id) == input.id.as_ref())
-                            .ok_or(HubError::InvalidInput)?
+                    HubAction::WpVaultItem => {
+                        let id = input
                             .id
-                            .clone(),
-                    ),
+                            .as_ref()
+                            .filter(|id| self.admitted_id(id))
+                            .ok_or(HubError::InvalidInput)?;
+                        Some(id.clone())
+                    }
                     _ if input.id.is_none() => None,
                     _ => return Err(HubError::InvalidInput),
                 };
@@ -361,7 +583,7 @@ impl State {
                         .as_ref()
                         .filter(|transfer| {
                             transfer.id == id
-                                && transfer.revision == page.revision
+                                && transfer.revision == revision
                                 && transfer.next_offset == Some(offset)
                         })
                         .ok_or(HubError::StaleRequest)?;
@@ -369,7 +591,7 @@ impl State {
                 };
                 Query::Chunk {
                     id,
-                    revision: page.revision.clone(),
+                    revision,
                     offset,
                     total_bytes,
                 }
@@ -380,6 +602,35 @@ impl State {
             lease: Zeroizing::new(input.lease.clone()),
             query,
             body: Zeroizing::new(Vec::new()),
+        })
+    }
+
+    fn clear_source(&mut self) {
+        self.records = None;
+        self.directory = None;
+        self.item_folders = None;
+        self.selected = None;
+        self.transfer = None;
+        self.admitted_update = None;
+    }
+
+    fn revision(&self) -> Result<&str, HubError> {
+        self.records
+            .as_ref()
+            .map(|window| window.revision.as_str())
+            .or_else(|| self.directory.as_ref().map(|index| index.revision.as_str()))
+            .ok_or(HubError::StaleRequest)
+    }
+
+    fn admitted_id(&self, id: &str) -> bool {
+        self.records.as_ref().is_some_and(|window| {
+            window
+                .pages
+                .iter()
+                .any(|page| page.ids.iter().any(|entry| entry == id))
+                || self.selected.as_ref().is_some_and(|(selected, revision)| {
+                    selected == id && revision == &window.revision
+                })
         })
     }
 
@@ -429,13 +680,13 @@ impl State {
             return Err(HubError::InvalidInput);
         }
         if !exact_retry
-            && self.page.as_ref().is_none_or(|page| {
-                page.revision != admission.revision
-                    || admission
-                        .id
-                        .as_ref()
-                        .is_some_and(|id| !page.items.iter().any(|item| &item.id == id))
-            })
+            && (self
+                .revision()
+                .map_or(true, |revision| revision != admission.revision)
+                || admission
+                    .id
+                    .as_ref()
+                    .is_some_and(|id| !self.admitted_id(id)))
         {
             return Err(HubError::StaleRequest);
         }
@@ -449,6 +700,16 @@ impl State {
     pub(crate) fn admit(&mut self, operation: &Operation) {
         if let Query::Update(update) = &operation.query {
             self.admitted_update = Some(update.clone());
+        }
+        if matches!(
+            &operation.query,
+            Query::Folders {
+                id: None,
+                cursor: None,
+                ..
+            }
+        ) {
+            self.clear_source();
         }
     }
 
@@ -481,26 +742,35 @@ impl State {
                 {
                     return Err(HubError::InvalidResponse);
                 }
-                self.page = None;
-                self.transfer = None;
+                // An exact user-requested retry can still recover a lost save receipt.
+                let admitted = self.admitted_update.take();
+                self.clear_source();
+                self.admitted_update = admitted;
                 Ok((Receipt::Saved(reply.saved), reply.session_expires_at))
             }
-            Query::Page { revision, cursor } => {
+            Query::Page {
+                revision,
+                cursor,
+                folder,
+                expected_offset,
+                direction,
+            } => {
                 let reply: PageReply =
                     serde_json::from_slice(body).map_err(|_| HubError::InvalidResponse)?;
-                if reply.schema_version != 1
-                    || !valid_revision(&reply.revision)
-                    || revision
-                        .as_ref()
-                        .is_some_and(|expected| expected != &reply.revision)
-                    || reply.items.len() > PAGE_SIZE
-                    || reply.total < reply.items.len() as u64
-                    || reply.next_cursor.as_ref().is_some_and(|next| {
-                        !valid_text(next, 2048, false)
-                            || cursor.as_ref() == Some(next)
-                            || reply.items.len() != PAGE_SIZE
-                    })
-                {
+                let offset = reply.offset.unwrap_or(expected_offset);
+                validate_page(
+                    reply.schema_version,
+                    &reply.revision,
+                    revision.as_deref(),
+                    reply.items.len(),
+                    reply.total,
+                    offset,
+                    expected_offset,
+                    reply.previous_cursor.as_deref(),
+                    reply.next_cursor.as_deref(),
+                    cursor.as_deref(),
+                )?;
+                if reply.folder != folder {
                     return Err(HubError::InvalidResponse);
                 }
                 let mut ids = BTreeSet::new();
@@ -509,25 +779,178 @@ impl State {
                         || !valid_text(&item.title, 1024, true)
                         || !valid_text(&item.item_type, 128, true)
                         || !valid_text(&item.updated_at, 128, true)
-                        || !ids.insert(&item.id)
+                        || !ids.insert(item.id.clone())
                     {
                         return Err(HubError::InvalidResponse);
                     }
                 }
-                let page = WpVaultPage {
-                    revision: reply.revision,
-                    items: reply.items,
-                    total: reply.total,
-                    cursor: reply.next_cursor,
+                if !matches!(direction, Direction::First) {
+                    let window = self.records.as_ref().ok_or(HubError::StaleRequest)?;
+                    if window.revision != reply.revision
+                        || window.folder != folder
+                        || window.total != reply.total
+                        || window
+                            .pages
+                            .iter()
+                            .flat_map(|page| &page.ids)
+                            .any(|id| ids.contains(id))
+                    {
+                        return Err(HubError::InvalidResponse);
+                    }
+                }
+                let index = PageIndex {
+                    offset,
+                    ids: reply.items.iter().map(|item| item.id.clone()).collect(),
+                    previous: reply.previous_cursor.clone(),
+                    next: reply.next_cursor.clone(),
                 };
-                self.transfer = None;
-                self.page = Some(WpVaultPage {
-                    revision: page.revision.clone(),
-                    items: page.items.clone(),
-                    total: page.total,
-                    cursor: page.cursor.clone(),
-                });
-                Ok((Receipt::Page(page), reply.session_expires_at))
+                if matches!(direction, Direction::First) {
+                    self.selected = None;
+                    self.transfer = None;
+                    self.item_folders = None;
+                    self.admitted_update = None;
+                    self.records = Some(RecordWindow {
+                        revision: reply.revision.clone(),
+                        folder: folder.clone(),
+                        total: reply.total,
+                        pages: VecDeque::from([index]),
+                    });
+                } else {
+                    let window = self.records.as_mut().ok_or(HubError::StaleRequest)?;
+                    if matches!(direction, Direction::Next) {
+                        window.pages.push_back(index);
+                        if window.pages.len() > WINDOW_PAGES {
+                            window.pages.pop_front();
+                        }
+                    } else {
+                        window.pages.push_front(index);
+                        if window.pages.len() > WINDOW_PAGES {
+                            window.pages.pop_back();
+                        }
+                    }
+                }
+                Ok((
+                    Receipt::Page(WpVaultPage {
+                        revision: reply.revision,
+                        items: reply.items,
+                        total: reply.total,
+                        cursor: reply.next_cursor,
+                        folder,
+                        offset,
+                        previous_cursor: reply.previous_cursor,
+                    }),
+                    reply.session_expires_at,
+                ))
+            }
+            Query::Folders {
+                revision,
+                cursor,
+                id,
+                expected_offset,
+            } => {
+                let reply: FolderReply =
+                    serde_json::from_slice(body).map_err(|_| HubError::InvalidResponse)?;
+                validate_page(
+                    reply.schema_version,
+                    &reply.revision,
+                    revision.as_deref(),
+                    reply.folders.len(),
+                    reply.total,
+                    reply.offset,
+                    expected_offset,
+                    reply.previous_cursor.as_deref(),
+                    reply.next_cursor.as_deref(),
+                    cursor.as_deref(),
+                )?;
+                if reply.id != id || (id.is_none() && reply.unfiled) {
+                    return Err(HubError::InvalidResponse);
+                }
+                let mut keys = BTreeSet::new();
+                for folder in &reply.folders {
+                    if !valid_folder_key(&folder.key)
+                        || !valid_text(&folder.name, 1024, true)
+                        || folder
+                            .source_id
+                            .as_ref()
+                            .is_some_and(|id| !valid_text(id, 512, true))
+                        || folder
+                            .color
+                            .as_ref()
+                            .is_some_and(|color| !valid_text(color, 128, true))
+                        || (folder.filterable
+                            && folder.source_id.as_ref().is_none_or(String::is_empty))
+                        || !keys.insert(&folder.key)
+                    {
+                        return Err(HubError::InvalidResponse);
+                    }
+                }
+                let index = FolderIndex {
+                    revision: reply.revision.clone(),
+                    id: id.clone(),
+                    total: reply.total,
+                    unfiled: reply.unfiled,
+                    offset: reply.offset,
+                    count: reply.folders.len() as u64,
+                    previous: reply.previous_cursor.clone(),
+                    next: reply.next_cursor.clone(),
+                };
+                if id.is_some() {
+                    if self.revision()? != reply.revision
+                        || !self.admitted_id(id.as_deref().ok_or(HubError::InvalidResponse)?)
+                    {
+                        return Err(HubError::StaleRequest);
+                    }
+                    if cursor.is_some()
+                        && self.item_folders.as_ref().is_some_and(|prior| {
+                            prior.total != reply.total || prior.unfiled != reply.unfiled
+                        })
+                    {
+                        return Err(HubError::InvalidResponse);
+                    }
+                    self.item_folders = Some(index);
+                } else {
+                    if cursor.is_none() {
+                        self.clear_source();
+                        self.directory = Some(FolderWindow {
+                            revision: reply.revision.clone(),
+                            total: reply.total,
+                            pages: VecDeque::from([index]),
+                        });
+                    } else {
+                        let window = self.directory.as_mut().ok_or(HubError::StaleRequest)?;
+                        if window.total != reply.total {
+                            return Err(HubError::InvalidResponse);
+                        }
+                        let first = window.pages.front().ok_or(HubError::StaleRequest)?;
+                        let last = window.pages.back().ok_or(HubError::StaleRequest)?;
+                        if reply.offset == last.offset + last.count {
+                            window.pages.push_back(index);
+                            if window.pages.len() > WINDOW_PAGES {
+                                window.pages.pop_front();
+                            }
+                        } else if reply.offset + reply.folders.len() as u64 == first.offset {
+                            window.pages.push_front(index);
+                            if window.pages.len() > WINDOW_PAGES {
+                                window.pages.pop_back();
+                            }
+                        } else {
+                            return Err(HubError::InvalidResponse);
+                        }
+                    }
+                }
+                Ok((
+                    Receipt::Folders(WpVaultFolderPage {
+                        revision: reply.revision,
+                        folders: reply.folders,
+                        total: reply.total,
+                        offset: reply.offset,
+                        previous_cursor: reply.previous_cursor,
+                        cursor: reply.next_cursor,
+                        id,
+                        unfiled: reply.unfiled,
+                    }),
+                    reply.session_expires_at,
+                ))
             }
             Query::Chunk {
                 id,
@@ -547,10 +970,7 @@ impl State {
                     || offset >= reply.total_bytes
                     || offset % CHUNK_BYTES != 0
                     || reply.data.len() > CHUNK_BYTES.div_ceil(3) as usize * 4
-                    || self
-                        .page
-                        .as_ref()
-                        .is_none_or(|page| page.revision != revision)
+                    || self.revision().map_or(true, |current| current != revision)
                 {
                     return Err(HubError::InvalidResponse);
                 }
@@ -564,6 +984,11 @@ impl State {
                 let expected_next = (end < reply.total_bytes).then_some(end);
                 if data.len() as u64 != expected_length || reply.next_offset != expected_next {
                     return Err(HubError::InvalidResponse);
+                }
+                if offset == 0
+                    && let Some(id) = &id
+                {
+                    self.selected = Some((id.clone(), revision.clone()));
                 }
                 self.transfer = Some(Transfer {
                     id: id.clone(),
@@ -587,6 +1012,68 @@ impl State {
     }
 }
 
+impl FolderIndex {
+    fn cursor_offset(&self, cursor: &str) -> Result<u64, HubError> {
+        if self.next.as_deref() == Some(cursor) {
+            Ok(self.offset + self.count)
+        } else if self.previous.as_deref() == Some(cursor) {
+            self.offset
+                .checked_sub(PAGE_SIZE as u64)
+                .ok_or(HubError::InvalidInput)
+        } else {
+            Err(HubError::InvalidInput)
+        }
+    }
+}
+
+fn all_folder() -> String {
+    "all".into()
+}
+
+fn valid_folder_key(value: &str) -> bool {
+    value.strip_prefix("folder:").is_some_and(valid_position)
+}
+
+fn valid_filter(value: &str) -> bool {
+    matches!(value, "all" | "unfiled") || valid_folder_key(value)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn validate_page(
+    schema: u32,
+    revision: &str,
+    expected_revision: Option<&str>,
+    count: usize,
+    total: u64,
+    offset: u64,
+    expected_offset: u64,
+    previous: Option<&str>,
+    next: Option<&str>,
+    request_cursor: Option<&str>,
+) -> Result<(), HubError> {
+    if schema != 1
+        || !valid_revision(revision)
+        || expected_revision.is_some_and(|expected| expected != revision)
+        || count > PAGE_SIZE
+        || offset != expected_offset
+        || !offset.is_multiple_of(PAGE_SIZE as u64)
+        || offset
+            .checked_add(count as u64)
+            .is_none_or(|end| end > total)
+        || (count == 0 && total != 0)
+        || next.is_some_and(|cursor| {
+            !valid_text(cursor, 2048, false) || Some(cursor) == request_cursor || count != PAGE_SIZE
+        })
+        || previous.is_some_and(|cursor| {
+            !valid_text(cursor, 2048, false) || Some(cursor) == request_cursor || offset == 0
+        })
+        || (next.is_some() && next == previous)
+    {
+        return Err(HubError::InvalidResponse);
+    }
+    Ok(())
+}
+
 fn valid_text(value: &str, max_bytes: usize, allow_empty: bool) -> bool {
     (allow_empty || !value.is_empty())
         && value.len() <= max_bytes
@@ -605,12 +1092,14 @@ fn valid_hex(value: &str, len: usize) -> bool {
 }
 
 fn valid_record_id(value: &str) -> bool {
-    value.strip_prefix("record:").is_some_and(|index| {
-        !index.is_empty()
-            && index.len() <= 20
-            && index.bytes().all(|byte| byte.is_ascii_digit())
-            && (index == "0" || !index.starts_with('0'))
-    })
+    value.strip_prefix("record:").is_some_and(valid_position)
+}
+
+fn valid_position(index: &str) -> bool {
+    !index.is_empty()
+        && index.len() <= 20
+        && index.bytes().all(|byte| byte.is_ascii_digit())
+        && (index == "0" || !index.starts_with('0'))
 }
 
 fn pointer_parts(path: &str) -> Result<Vec<String>, HubError> {

@@ -25,6 +25,8 @@ pub enum HubAction {
     WpMailMessage,
     WpVaultAccess,
     WpVaultUpdate,
+    WpVaultFolders,
+    WpVaultItemFolders,
 }
 
 impl From<HubAction> for loft_core::HubAction {
@@ -51,6 +53,8 @@ impl From<HubAction> for loft_core::HubAction {
             HubAction::WpMailMessage => Self::WpMailMessage,
             HubAction::WpVaultAccess => Self::WpVaultAccess,
             HubAction::WpVaultUpdate => Self::WpVaultUpdate,
+            HubAction::WpVaultFolders => Self::WpVaultFolders,
+            HubAction::WpVaultItemFolders => Self::WpVaultItemFolders,
         }
     }
 }
@@ -229,6 +233,7 @@ pub struct HubReceipt {
     pub vault_page: Option<WpVaultPage>,
     pub vault_chunk: Option<WpVaultChunk>,
     pub vault_saved: Option<WpVaultSaved>,
+    pub vault_folders: Option<WpVaultFolderPage>,
 }
 
 impl From<loft_core::HubReceipt> for HubReceipt {
@@ -243,6 +248,7 @@ impl From<loft_core::HubReceipt> for HubReceipt {
             vault_page: value.vault_page.map(Into::into),
             vault_chunk: value.vault_chunk.map(Into::into),
             vault_saved: value.vault_saved.map(Into::into),
+            vault_folders: value.vault_folders.map(Into::into),
         }
     }
 }
@@ -295,6 +301,9 @@ pub struct WpVaultPage {
     pub items: Vec<WpVaultSummary>,
     pub total: u64,
     pub cursor: Option<String>,
+    pub folder: String,
+    pub offset: u64,
+    pub previous_cursor: Option<String>,
 }
 
 impl From<loft_core::WpVaultPage> for WpVaultPage {
@@ -304,6 +313,57 @@ impl From<loft_core::WpVaultPage> for WpVaultPage {
             items: value.items.into_iter().map(Into::into).collect(),
             total: value.total,
             cursor: value.cursor,
+            folder: value.folder,
+            offset: value.offset,
+            previous_cursor: value.previous_cursor,
+        }
+    }
+}
+
+#[derive(uniffi::Record)]
+pub struct WpVaultFolder {
+    pub key: String,
+    pub source_id: Option<String>,
+    pub name: String,
+    pub color: Option<String>,
+    pub filterable: bool,
+}
+
+impl From<loft_core::WpVaultFolder> for WpVaultFolder {
+    fn from(value: loft_core::WpVaultFolder) -> Self {
+        Self {
+            key: value.key,
+            source_id: value.source_id,
+            name: value.name,
+            color: value.color,
+            filterable: value.filterable,
+        }
+    }
+}
+
+#[derive(uniffi::Record)]
+pub struct WpVaultFolderPage {
+    pub revision: String,
+    pub folders: Vec<WpVaultFolder>,
+    pub total: u64,
+    pub offset: u64,
+    pub previous_cursor: Option<String>,
+    pub cursor: Option<String>,
+    pub id: Option<String>,
+    pub unfiled: bool,
+}
+
+impl From<loft_core::WpVaultFolderPage> for WpVaultFolderPage {
+    fn from(value: loft_core::WpVaultFolderPage) -> Self {
+        Self {
+            revision: value.revision,
+            folders: value.folders.into_iter().map(Into::into).collect(),
+            total: value.total,
+            offset: value.offset,
+            previous_cursor: value.previous_cursor,
+            cursor: value.cursor,
+            id: value.id,
+            unfiled: value.unfiled,
         }
     }
 }

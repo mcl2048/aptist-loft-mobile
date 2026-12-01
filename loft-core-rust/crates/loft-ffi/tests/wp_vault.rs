@@ -576,3 +576,114 @@ fn server_write_denial_revokes_grant_while_closed_lease_and_bad_ack_do_not_save(
         Err(HubError::AccessDenied)
     ));
 }
+
+fn directory_response() -> Vec<u8> {
+    serde_json::to_vec(&json!({"schema_version":1,"revision":"a".repeat(64),"folders":[{"key":"folder:0","source_id":"source-folder","name":"Real named folder 日本語","color":"#aabbcc","filterable":true}],"total":1,"offset":0,"previous_cursor":null,"next_cursor":null})).unwrap()
+}
+
+#[test]
+fn folder_directory_and_item_names_require_exact_lease_and_fence_old_ids_on_refresh() {
+    let (_dir, core) = core();
+    assert!(matches!(
+        core.hub_begin(HubAction::WpVaultFolders, input("forged", json!({})), false),
+        Err(HubError::AccessDenied)
+    ));
+    let lease = core
+        .protection_begin(ProtectionScope::Vault, now())
+        .unwrap()
+        .challenge;
+    list(&core, &lease);
+    let request = core
+        .hub_begin(HubAction::WpVaultFolders, input(&lease, json!({})), false)
+        .unwrap();
+    assert!(request.url.ends_with("/vault/folders&limit=20"));
+    let folders = core
+        .hub_finish(
+            request.request_id,
+            200,
+            Some("application/json".into()),
+            directory_response(),
+        )
+        .unwrap()
+        .vault_folders
+        .unwrap();
+    assert_eq!(folders.folders[0].name, "Real named folder 日本語");
+    assert_eq!(folders.id, None);
+    assert!(matches!(
+        core.hub_begin(
+            HubAction::WpVaultItem,
+            input(&lease, json!({"id":"record:0","offset":0})),
+            false
+        ),
+        Err(HubError::InvalidInput)
+    ));
+    let request = core
+        .hub_begin(
+            HubAction::WpVaultList,
+            input(&lease, json!({"folder":"folder:0"})),
+            false,
+        )
+        .unwrap();
+    assert!(request.url.contains("folder=folder%3A0&revision="));
+    let mut value: Value = serde_json::from_slice(&page()).unwrap();
+    value["folder"] = json!("folder:0");
+    core.hub_finish(
+        request.request_id,
+        200,
+        Some("application/json".into()),
+        serde_json::to_vec(&value).unwrap(),
+    )
+    .unwrap();
+    let request = core
+        .hub_begin(
+            HubAction::WpVaultItemFolders,
+            input(&lease, json!({"id":"record:0"})),
+            false,
+        )
+        .unwrap();
+    assert!(request.url.contains("/item-folders&limit=20&revision="));
+    core.protection_end(lease.clone()).unwrap();
+    let mut response: Value = serde_json::from_slice(&directory_response()).unwrap();
+    response["id"] = json!("record:0");
+    response["unfiled"] = json!(false);
+    assert!(matches!(
+        core.hub_finish(
+            request.request_id,
+            200,
+            Some("application/json".into()),
+            serde_json::to_vec(&response).unwrap()
+        ),
+        Err(HubError::AccessDenied)
+    ));
+    let lease = core
+        .protection_begin(ProtectionScope::Vault, now())
+        .unwrap()
+        .challenge;
+    let request = core
+        .hub_begin(
+            HubAction::WpVaultItemFolders,
+            input(&lease, json!({"id":"record:0"})),
+            false,
+        )
+        .unwrap();
+    let named = core
+        .hub_finish(
+            request.request_id,
+            200,
+            Some("application/json".into()),
+            serde_json::to_vec(&response).unwrap(),
+        )
+        .unwrap()
+        .vault_folders
+        .unwrap();
+    assert_eq!(named.id.as_deref(), Some("record:0"));
+    assert_eq!(named.folders[0].name, "Real named folder 日本語");
+    assert!(
+        core.hub_begin(
+            HubAction::WpVaultItem,
+            input(&lease, json!({"id":"record:0","offset":0})),
+            false
+        )
+        .is_ok()
+    );
+}

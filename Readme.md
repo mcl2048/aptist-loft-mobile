@@ -1,5 +1,11 @@
-# LOFT mobile · 0.1.12-LYNX
+# LOFT mobile · 0.1.13-LYNX
 
+
+## 0.1.13-LYNX · My Vault folders and scrolling workspace
+
+My Vault now has a collapsible left folder panel with actual folder names, colors and All/Unfiled filters. Narrow screens use a left overlay; continuous wide screens reclaim width when the panel closes, while physical hinge boundaries remain respected. Record details resolve folder names directly.
+
+Scrolling near either edge loads the next or earlier records automatically. The UI retains200 summaries, so large vaults stay bounded and earlier evicted records can be fetched again. Stable row keys preserve the viewport during window changes; failed requests need explicit retry. The native workspace preserves default read-only sync and all existing protected edit/write safeguards. [Release report](report/loftmobile-1201-vault-folders.md)
 
 ## 0.1.12-LYNX · My Vault grouped records and default read-only switch
 
@@ -17,7 +23,7 @@ LOFT is a native Android application framework with Rust-owned business state an
 
 WordPress login now opens a PVS dialog when the IDP requests verification and keeps it open after a rejected code so the user can retry. The optional **Trust unverified certificates** switch applies to the selected WordPress site. [Release report](report/loftmobile-0.1.10.md)
 
-The signed ARM64 Release is `bin/loft.apk`, versionCode 13, SHA-256 `627292ef30731274091090b5a8fb557a1a48426a839eac8d03f72401b52bdace`. [APK verification](docs/validation/apk-0.1.12-release.json)
+The signed ARM64 Release is `bin/loft.apk`, versionCode 14, SHA-256 `22a577f5e4616c2d477cb37812abb3c6cfccc6fb9b5bdf51ef1731d7c29fd22c`. [APK verification](docs/validation/apk-0.1.13-release.json)
 
 Task `loftphp-1130-08` pairs LOFT mobile with WordPress LOFTOS 5.0.12. Settings provides WordPress IDP login and Workspace palettes for system, light and dark appearance. The Mail module reads the signed-in owner's Inbox, Trash and HTML or plain text. The same session renews during successful mail reads and is restored from encrypted storage. VPN recovery reauthenticates the same node after a temporary failure. [Release report](report/loftmobile-1130-08.md)
 

@@ -461,4 +461,15 @@
     <string name="my_vault_invalid_value">请输入与原值同类型的值。</string>
     <string name="my_vault_edit_full_field">该值过长或采用结构化格式，可打开原始记录查看。</string>
     <string name="my_vault_read_only_help">默认开启，仅下载。关闭后可编辑，并需手动保存；服务器版本校验会阻止旧数据覆盖新数据。</string>
+    <string name="my_vault_all_records">全部记录</string>
+    <string name="my_vault_unfiled">未归档到文件夹</string>
+    <string name="my_vault_hide_folders">收起文件夹</string>
+    <string name="my_vault_show_folders">展开文件夹</string>
+    <string name="my_vault_folder_untitled">未命名文件夹</string>
+    <string name="my_vault_no_folders">保险库中没有文件夹。</string>
+    <string name="my_vault_folder_error">无法加载文件夹。</string>
+    <string name="my_vault_read_error">无法加载记录。</string>
+    <string name="my_vault_retry">重试</string>
+    <string name="my_vault_options">保险库选项</string>
+    <string name="my_vault_no_records">此文件夹中没有记录。</string>
 </resources>

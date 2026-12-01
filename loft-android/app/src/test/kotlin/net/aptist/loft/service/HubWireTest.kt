@@ -42,7 +42,7 @@ class HubWireTest {
             mailAccess = false, mailAvailable = false, expiresInSeconds = 0u,
         ), notesDiscoveryRequired = true)
         val encoded = HubWire.encode(HubResult(identityOnly))
-        assertEquals(8, encoded.first().toInt())
+        assertEquals(9, encoded.first().toInt())
         val projected = HubWire.decode(encoded).snapshot
         assertTrue(projected.notesDiscoveryRequired)
         val restored = checkNotNull(projected.session)
@@ -87,6 +87,15 @@ class HubWireTest {
         assertEquals(saved, value.vaultSaved)
         val readOnly = HubWire.decode(HubWire.encode(HubResult(profile.copy(wpAccount = account.copy(vaultWriteEnabled = false)))))
         assertFalse(readOnly.snapshot.wpAccount!!.vaultWriteEnabled)
+    }
+
+    @Test fun namedFoldersAndWindowCursorsRemainBoundedInPrivateWire() {
+        val rows = List(20) { net.aptist.loft.core.generated.WpVaultFolder("folder:$it", "s".repeat(512), "文".repeat(341), "#123abc", true) }
+        val page = net.aptist.loft.core.generated.WpVaultFolderPage("a".repeat(64), rows, 43uL, 20uL, "previous", "next", "record:7", false)
+        val bytes = HubWire.encode(HubResult(profile, vaultFolders = page))
+        assertTrue(bytes.size < HubWire.MAX_BYTES)
+        assertEquals(page, HubWire.decode(bytes).vaultFolders)
+        assertThrows(IOException::class.java) { HubWire.encode(HubResult(profile, vaultFolders = page.copy(folders = rows + rows.first()))) }
     }
 
 }

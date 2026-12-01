@@ -462,4 +462,15 @@
     <string name="my_vault_invalid_value">Geben Sie einen Wert des ursprünglichen Typs ein.</string>
     <string name="my_vault_edit_full_field">Großer oder strukturierter Wert. Öffnen Sie den Originaleintrag, um den Wert anzuzeigen.</string>
     <string name="my_vault_read_only_help">Standardmäßig aktiviert: nur herunterladen. Zum Bearbeiten ausschalten und Änderungen ausdrücklich speichern. Serverversionen verhindern veraltete Überschreibungen.</string>
+    <string name="my_vault_all_records">Alle Einträge</string>
+    <string name="my_vault_unfiled">Ohne Ordner</string>
+    <string name="my_vault_hide_folders">Ordner ausblenden</string>
+    <string name="my_vault_show_folders">Ordner anzeigen</string>
+    <string name="my_vault_folder_untitled">Ordner ohne Titel</string>
+    <string name="my_vault_no_folders">Dieser Tresor enthält keine Ordner.</string>
+    <string name="my_vault_folder_error">Ordner konnten nicht geladen werden.</string>
+    <string name="my_vault_read_error">Einträge konnten nicht geladen werden.</string>
+    <string name="my_vault_retry">Erneut versuchen</string>
+    <string name="my_vault_options">Tresoroptionen</string>
+    <string name="my_vault_no_records">Dieser Ordner enthält keine Einträge.</string>
 </resources>

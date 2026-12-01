@@ -224,6 +224,8 @@ impl State {
                 | HubAction::WpMailMessage
                 | HubAction::WpVaultAccess
                 | HubAction::WpVaultUpdate
+                | HubAction::WpVaultFolders
+                | HubAction::WpVaultItemFolders
         ) || (self
             .profile
             .as_ref()
@@ -366,6 +368,8 @@ impl CoreState {
                     | HubAction::WpVaultMetadata
                     | HubAction::WpVaultAccess
                     | HubAction::WpVaultUpdate
+                    | HubAction::WpVaultFolders
+                    | HubAction::WpVaultItemFolders
             ) {
                 let mut vault = self.wp_account.vault.operation(action, input)?;
                 self.protection_require(ProtectionScope::Vault, vault.lease())
@@ -456,6 +460,7 @@ impl CoreState {
         let mut vault_page = None;
         let mut vault_chunk = None;
         let mut vault_saved = None;
+        let mut vault_folders = None;
         match operation {
             Operation::Logout if matches!(status, 200 | 401) => {}
             Operation::Login(_) if status != 200 => {
@@ -561,6 +566,7 @@ impl CoreState {
                         self.set_wp_vault_write_enabled(enabled)?
                     }
                     wp_vault::Receipt::Saved(value) => vault_saved = Some(value),
+                    wp_vault::Receipt::Folders(value) => vault_folders = Some(value),
                 }
             }
             _ => return Err(HubError::InvalidResponse),
@@ -575,6 +581,7 @@ impl CoreState {
             vault_page,
             vault_chunk,
             vault_saved,
+            vault_folders,
         })
     }
 

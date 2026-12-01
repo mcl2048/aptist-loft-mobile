@@ -461,4 +461,15 @@
     <string name="my_vault_invalid_value">元の型と同じ種類の値を入力してください。</string>
     <string name="my_vault_edit_full_field">長い値または構造化された値です。元の項目を開いて確認できます。</string>
     <string name="my_vault_read_only_help">初期設定では読み取り専用です。オフにすると編集でき、保存は手動です。サーバーのバージョン確認で古いデータによる上書きを防ぎます。</string>
+    <string name="my_vault_all_records">すべての項目</string>
+    <string name="my_vault_unfiled">未分類</string>
+    <string name="my_vault_hide_folders">フォルダーを隠す</string>
+    <string name="my_vault_show_folders">フォルダーを表示</string>
+    <string name="my_vault_folder_untitled">無題のフォルダー</string>
+    <string name="my_vault_no_folders">この保管庫にフォルダーはありません。</string>
+    <string name="my_vault_folder_error">フォルダーを読み込めませんでした。</string>
+    <string name="my_vault_read_error">項目を読み込めませんでした。</string>
+    <string name="my_vault_retry">再試行</string>
+    <string name="my_vault_options">保管庫のオプション</string>
+    <string name="my_vault_no_records">このフォルダーに項目はありません。</string>
 </resources>

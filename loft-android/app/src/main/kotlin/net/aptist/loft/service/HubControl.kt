@@ -111,7 +111,7 @@ internal class HubControl(
             val next = receipt.nextRequest
             if (next == null) {
                 receipt.file?.let { file -> saveFile(work, file) }
-                return HubResult(receipt.snapshot, receipt.browserUrl, receipt.page, receipt.message, notesEligible(core), receipt.vaultPage, receipt.vaultChunk, receipt.vaultSaved)
+                return HubResult(receipt.snapshot, receipt.browserUrl, receipt.page, receipt.message, notesEligible(core), receipt.vaultPage, receipt.vaultChunk, receipt.vaultSaved, receipt.vaultFolders)
             }
             receipt.file?.fill(0)
             request = next

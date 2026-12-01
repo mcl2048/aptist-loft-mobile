@@ -462,4 +462,15 @@
     <string name="my_vault_invalid_value">Enter a value of the original type.</string>
     <string name="my_vault_edit_full_field">Large or structured value. Open the original record to view it.</string>
     <string name="my_vault_read_only_help">On by default: download only. Turn off to edit, then save changes explicitly. Server version checks prevent stale overwrites.</string>
+    <string name="my_vault_all_records">All records</string>
+    <string name="my_vault_unfiled">Unfiled</string>
+    <string name="my_vault_hide_folders">Hide folders</string>
+    <string name="my_vault_show_folders">Show folders</string>
+    <string name="my_vault_folder_untitled">Untitled folder</string>
+    <string name="my_vault_no_folders">No folders in this vault.</string>
+    <string name="my_vault_folder_error">Unable to load folders.</string>
+    <string name="my_vault_read_error">Unable to load records.</string>
+    <string name="my_vault_retry">Retry</string>
+    <string name="my_vault_options">Vault options</string>
+    <string name="my_vault_no_records">No records in this folder.</string>
 </resources>

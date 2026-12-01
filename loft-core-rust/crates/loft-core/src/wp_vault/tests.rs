@@ -16,7 +16,8 @@ fn row(id: &str) -> serde_json::Value {
     json!({"id":id,"title":"Synthetic login","type":"login","updated_at":"2026-12-01", "has_totp":true,"archived":false})
 }
 fn page(items: Vec<serde_json::Value>, next: Option<&str>) -> Vec<u8> {
-    serde_json::to_vec(&json!({"schema_version":1,"revision":revision(),"items":items,"total":10001,"next_cursor":next})).unwrap()
+    let total = if items.is_empty() { 0 } else { 10001 };
+    serde_json::to_vec(&json!({"schema_version":1,"revision":revision(),"items":items,"total":total,"next_cursor":next})).unwrap()
 }
 fn accept_page(state: &mut State, rows: Vec<serde_json::Value>, next: Option<&str>) -> WpVaultPage {
     let op = state
@@ -495,4 +496,324 @@ fn private_lease_overhead_does_not_reduce_exact_http_patch_limit() {
         state.operation(HubAction::WpVaultUpdate, Some(&oversized)),
         Err(HubError::TooLarge)
     ));
+}
+
+fn record_page(offset: u64, total: u64, folder: &str) -> Vec<u8> {
+    let length = PAGE_SIZE.min((total - offset) as usize);
+    serde_json::to_vec(&json!({"schema_version":1,"revision":revision(),"items":(offset..offset+length as u64).map(|id|row(&format!("record:{id}"))).collect::<Vec<_>>(),"total":total,"folder":folder,"offset":offset,
+        "previous_cursor":offset.checked_sub(20).map(|previous|format!("records:{previous}")),"next_cursor":(offset+(length as u64)<total).then(||format!("records:{}",offset+length as u64))})).unwrap()
+}
+fn directory_page(offset: u64, total: u64, id: Option<&str>) -> Vec<u8> {
+    let length = PAGE_SIZE.min((total - offset) as usize);
+    serde_json::to_vec(&json!({"schema_version":1,"revision":revision(),"folders":(offset..offset+length as u64).map(|n|json!({"key":format!("folder:{n}"),"source_id":format!("source:{n}"),"name":format!("Real folder 日本語 {n}"),"color":"#aabbcc","filterable":true})).collect::<Vec<_>>(),"total":total,"id":id,"unfiled":false,"offset":offset,
+        "previous_cursor":offset.checked_sub(20).map(|previous|format!("folders:{previous}")),"next_cursor":(offset+(length as u64)<total).then(||format!("folders:{}",offset+length as u64))})).unwrap()
+}
+fn load_records(
+    state: &mut State,
+    offset: u64,
+    total: u64,
+    folder: &str,
+    direction: &str,
+) -> WpVaultPage {
+    let extra = if direction == "first" {
+        json!({"folder":folder})
+    } else {
+        json!({"folder":folder,"cursor":format!("records:{offset}")})
+    };
+    let operation = state
+        .operation(HubAction::WpVaultList, Some(&input(extra)))
+        .unwrap();
+    let (Receipt::Page(page), _) = state
+        .finish(operation, &record_page(offset, total, folder))
+        .unwrap()
+    else {
+        panic!()
+    };
+    page
+}
+fn load_directory(state: &mut State, offset: u64, total: u64) -> WpVaultFolderPage {
+    let extra = if offset == 0 && state.directory.is_none() {
+        json!({})
+    } else {
+        json!({"cursor":format!("folders:{offset}")})
+    };
+    let operation = state
+        .operation(HubAction::WpVaultFolders, Some(&input(extra)))
+        .unwrap();
+    state.admit(&operation);
+    let (Receipt::Folders(page), _) = state
+        .finish(operation, &directory_page(offset, total, None))
+        .unwrap()
+    else {
+        panic!()
+    };
+    page
+}
+
+#[test]
+fn record_window_scrolls_all_10001_entries_both_directions_with_at_most_200_ids() {
+    let mut state = State::default();
+    let total = 10001;
+    let mut page = load_records(&mut state, 0, total, "all", "first");
+    let operation = state
+        .operation(
+            HubAction::WpVaultItem,
+            Some(&input(json!({"id":"record:0","offset":0}))),
+        )
+        .unwrap();
+    state
+        .finish(operation, &chunk_reply(Some("record:0"), 0, 2, b"{}", None))
+        .unwrap();
+    let mut seen = page.items.len();
+    while page.cursor.is_some() {
+        let next = page.offset + page.items.len() as u64;
+        page = load_records(&mut state, next, total, "all", "next");
+        seen += page.items.len();
+        let window = state.records.as_ref().unwrap();
+        assert!(window.pages.len() <= 10);
+        assert!(
+            window
+                .pages
+                .iter()
+                .map(|page| page.ids.len())
+                .sum::<usize>()
+                <= 200
+        );
+    }
+    assert_eq!(seen, 10001);
+    assert!(state.admitted_id("record:0")); // the selected detail remains pinned
+    assert!(!state.admitted_id("record:1")); // unloaded records are not admitted
+    let first = state
+        .records
+        .as_ref()
+        .unwrap()
+        .pages
+        .front()
+        .unwrap()
+        .offset;
+    assert!(first > 0);
+    load_records(&mut state, first - 20, total, "all", "previous");
+    assert!(state.admitted_id(&format!("record:{}", first - 20)));
+    assert!(!state.admitted_id("record:10000"));
+    // Older retained and selected rows may still be edited at this source revision.
+    assert!(
+        state
+            .operation(
+                HubAction::WpVaultUpdate,
+                Some(&write_input(json!({"id":"record:0"})))
+            )
+            .is_ok()
+    );
+    assert!(
+        state
+            .operation(
+                HubAction::WpVaultUpdate,
+                Some(&write_input(json!({"id":format!("record:{}",first-20)})))
+            )
+            .is_ok()
+    );
+    assert!(
+        state
+            .operation(
+                HubAction::WpVaultUpdate,
+                Some(&write_input(json!({"id":"record:1"})))
+            )
+            .is_err()
+    );
+}
+
+#[test]
+fn real_folder_directory_and_filtered_records_are_revision_bound_and_bounded() {
+    let mut state = State::default();
+    assert!(
+        state
+            .operation(
+                HubAction::WpVaultList,
+                Some(&input(json!({"folder":"folder:1"})))
+            )
+            .is_err()
+    );
+    let mut folder = load_directory(&mut state, 0, 589);
+    assert_eq!(folder.folders[0].name, "Real folder 日本語 0");
+    assert_eq!(folder.id, None);
+    while folder.cursor.is_some() {
+        folder = load_directory(&mut state, folder.offset + folder.folders.len() as u64, 589);
+        assert!(state.directory.as_ref().unwrap().pages.len() <= 10);
+    }
+    let offset = state
+        .directory
+        .as_ref()
+        .unwrap()
+        .pages
+        .front()
+        .unwrap()
+        .offset;
+    folder = load_directory(&mut state, offset - 20, 589);
+    assert_eq!(folder.offset, offset - 20);
+    let operation = state
+        .operation(
+            HubAction::WpVaultList,
+            Some(&input(json!({"folder":"folder:0"}))),
+        )
+        .unwrap();
+    assert!(operation.url_suffix().contains("folder=folder%3A0"));
+    assert!(
+        operation
+            .url_suffix()
+            .contains(&format!("revision={}", revision()))
+    );
+    let (Receipt::Page(_), _) = state
+        .finish(operation, &record_page(0, 61, "folder:0"))
+        .unwrap()
+    else {
+        panic!()
+    };
+    load_records(&mut state, 20, 61, "folder:0", "next");
+    assert!(state.admitted_id("record:0"));
+    assert!(state.admitted_id("record:20"));
+    assert!(
+        state
+            .operation(
+                HubAction::WpVaultList,
+                Some(&input(json!({"folder":"folder:1","cursor":"records:40"})))
+            )
+            .is_err()
+    );
+    load_records(&mut state, 0, 5, "unfiled", "first");
+    assert!(!state.admitted_id("record:20"));
+    assert!(state.selected.is_none());
+}
+
+#[test]
+fn item_folder_names_do_not_invalidate_record_and_refresh_or_save_clears_old_locators() {
+    let mut state = State::default();
+    load_directory(&mut state, 0, 589);
+    load_records(&mut state, 0, 61, "all", "first");
+    let operation = state
+        .operation(
+            HubAction::WpVaultItem,
+            Some(&input(json!({"id":"record:0","offset":0}))),
+        )
+        .unwrap();
+    state
+        .finish(operation, &chunk_reply(Some("record:0"), 0, 2, b"{}", None))
+        .unwrap();
+    let mut offset = 0;
+    loop {
+        let extra = if offset == 0 {
+            json!({"id":"record:0"})
+        } else {
+            json!({"id":"record:0","cursor":format!("folders:{offset}")})
+        };
+        let operation = state
+            .operation(HubAction::WpVaultItemFolders, Some(&input(extra)))
+            .unwrap();
+        assert!(
+            operation
+                .url_suffix()
+                .contains("/item-folders&limit=20&revision=")
+        );
+        let (Receipt::Folders(page), _) = state
+            .finish(operation, &directory_page(offset, 41, Some("record:0")))
+            .unwrap()
+        else {
+            panic!()
+        };
+        assert_eq!(page.id.as_deref(), Some("record:0"));
+        assert!(state.admitted_id("record:0"));
+        assert!(state.selected.is_some());
+        if page.cursor.is_none() {
+            break;
+        }
+        offset += 20;
+    }
+    let op = state
+        .operation(HubAction::WpVaultFolders, Some(&input(json!({}))))
+        .unwrap();
+    state.admit(&op); // full refresh fences old locators before a new network reply
+    assert!(state.records.is_none() && state.selected.is_none() && state.item_folders.is_none());
+    assert!(
+        state
+            .operation(
+                HubAction::WpVaultItem,
+                Some(&input(json!({"id":"record:0","offset":0})))
+            )
+            .is_err()
+    );
+    state.finish(op, &directory_page(0, 1, None)).unwrap();
+    load_records(&mut state, 0, 1, "all", "first");
+    let op = state
+        .operation(HubAction::WpVaultUpdate, Some(&write_input(json!({}))))
+        .unwrap();
+    state.admit(&op);
+    state.finish(op,&serde_json::to_vec(&json!({"schema_version":1,"operation_id":"1".repeat(32),"id":"record:0","revision":"b".repeat(64),"applied":true})).unwrap()).unwrap();
+    assert!(state.directory.is_none() && state.records.is_none() && state.selected.is_none());
+    assert!(
+        state
+            .operation(
+                HubAction::WpVaultList,
+                Some(&input(json!({"folder":"folder:0"})))
+            )
+            .is_err()
+    );
+}
+
+#[test]
+fn cursor_echo_offset_duplicate_id_and_folder_revision_fail_without_mutating_window() {
+    let mut state = State::default();
+    load_directory(&mut state, 0, 43);
+    load_records(&mut state, 0, 61, "folder:0", "first");
+    let operation = state
+        .operation(
+            HubAction::WpVaultList,
+            Some(&input(json!({"folder":"folder:0","cursor":"records:20"}))),
+        )
+        .unwrap();
+    let mut bad: serde_json::Value =
+        serde_json::from_slice(&record_page(20, 61, "folder:0")).unwrap();
+    bad["offset"] = json!(40);
+    assert!(
+        state
+            .finish(operation, &serde_json::to_vec(&bad).unwrap())
+            .is_err()
+    );
+    let operation = state
+        .operation(
+            HubAction::WpVaultList,
+            Some(&input(json!({"folder":"folder:0","cursor":"records:20"}))),
+        )
+        .unwrap();
+    let mut bad: serde_json::Value =
+        serde_json::from_slice(&record_page(20, 61, "folder:0")).unwrap();
+    bad["items"][0]["id"] = json!("record:0");
+    assert!(
+        state
+            .finish(operation, &serde_json::to_vec(&bad).unwrap())
+            .is_err()
+    );
+    assert!(state.admitted_id("record:0") && !state.admitted_id("record:20"));
+    let operation = state
+        .operation(
+            HubAction::WpVaultFolders,
+            Some(&input(json!({"cursor":"folders:20"}))),
+        )
+        .unwrap();
+    let mut bad: serde_json::Value = serde_json::from_slice(&directory_page(20, 43, None)).unwrap();
+    bad["revision"] = json!("b".repeat(64));
+    assert!(
+        state
+            .finish(operation, &serde_json::to_vec(&bad).unwrap())
+            .is_err()
+    );
+    assert_eq!(
+        state
+            .directory
+            .as_ref()
+            .unwrap()
+            .pages
+            .front()
+            .unwrap()
+            .offset,
+        0
+    );
 }

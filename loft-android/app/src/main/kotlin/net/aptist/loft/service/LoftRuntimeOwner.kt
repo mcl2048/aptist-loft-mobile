@@ -316,7 +316,7 @@ class LoftRuntimeOwner private constructor(context: Context) {
     fun executeHub(requestId: Long, name: String, input: String?, mailAccess: Boolean,
         destination: ParcelFileDescriptor?, observer: ILoftHubEvents) {
         val action = HubAction.entries.firstOrNull { it.name == name }
-        val vaultAction = name in setOf("WP_VAULT_LIST", "WP_VAULT_ITEM", "WP_VAULT_METADATA", "WP_VAULT_ACCESS", "WP_VAULT_UPDATE")
+        val vaultAction = name in setOf("WP_VAULT_LIST", "WP_VAULT_ITEM", "WP_VAULT_METADATA", "WP_VAULT_ACCESS", "WP_VAULT_UPDATE", "WP_VAULT_FOLDERS", "WP_VAULT_ITEM_FOLDERS")
         val session = if (vaultAction) protection.captureCurrent(uiController.get(), ProtectedArea.MY_VAULT) else null
         val work = HubControl.Work(requestId, action, input, mailAccess, destination, observer) {
             !vaultAction || (session != null && protection.isCurrent(session))

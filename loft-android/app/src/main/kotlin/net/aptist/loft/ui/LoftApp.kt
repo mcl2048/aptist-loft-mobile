@@ -59,6 +59,8 @@ fun LoftApp(model: LoftViewModel, onExit: () -> Unit, onTheme: (ThemeChoice) -> 
     val notesRefresh by model.notesRefresh.collectAsStateWithLifecycle()
     val notesOpen = state.presentation.navigation.page == Page.NOTES &&
         protectedPage.area == ProtectedArea.NOTES && protectedPage.unlocked
+    val myVaultOpen = state.presentation.navigation.page == Page.MY_VAULT &&
+        protectedPage.area == ProtectedArea.MY_VAULT && protectedPage.unlocked
     val keyboard = LocalSoftwareKeyboardController.current
     val imeVisible = WindowInsets.isImeVisible
     val activity = LocalActivity.current as? MainActivity
@@ -94,6 +96,15 @@ fun LoftApp(model: LoftViewModel, onExit: () -> Unit, onTheme: (ThemeChoice) -> 
                         key(protectedPage.epoch) {
                             SecureNotesScreen(Modifier.fillMaxSize(), model::executeNotes, layout.primary, layout.secondary,
                                 notesRefresh, onOpenAccount = { model.navigate(Page.ACCOUNT) })
+                        }
+                    } else if (myVaultOpen) {
+                        key(protectedPage.epoch) {
+                            PrivateEditorInput {
+                                val separatingPanes = vaultHasVerticalFold(layout.primary, layout.secondary, folds)
+                                MyVaultScreen(state, model.myVault, protectedPage.epoch, layout.primary, layout.secondary, separatingPanes) {
+                                    model.navigate(Page.ACCOUNT)
+                                }
+                            }
                         }
                     } else {
                         Pane(layout.primary) {
@@ -309,9 +320,7 @@ private fun PrimaryContent(state: LoftUiState, model: LoftViewModel, dual: Boole
         }
         Page.MY_VAULT -> {
             val protection by model.protection.state.collectAsStateWithLifecycle()
-            if (protection.area == ProtectedArea.MY_VAULT && protection.unlocked) {
-                PrivateEditorInput { MyVaultScreen(state, model.myVault, protection.epoch, modifier) { model.navigate(Page.ACCOUNT) } }
-            } else ScrollPage(modifier) {
+            ScrollPage(modifier) {
                 PageTitle(R.string.my_vault_title)
                 if (protection.area == ProtectedArea.MY_VAULT) ProtectionGate(protection, model.protection)
             }

@@ -1,0 +1,69 @@
+{
+  "version": "0.1.13-LYNX",
+  "version_code": 14,
+  "checked_at_utc": "2026-12-01T05:20:03.148659+00:00",
+  "source_index_tree_sha256": {
+    "loft-core-rust/": "a6079a46aa947a2a64988ddeb17df1062db6e029586db8fa43c5c44e4c18cf34",
+    "loft-android/": "dcd516af8b4b31ae6d7003648bce0a66051759a6d3ae5c153ff5c16039ceb604",
+    "loft-vpn-engine-go/": "f533bfbd05cfdaa9272e379a3fc584c48394f2fc6904104abd77bdb115186db5",
+    "scripts/": "0e1f16164e956c21390fdddee29eb6c1d65094f15fae6051b942652eff2fb9ab"
+  },
+  "native_inputs": {
+    "VERSION": {
+      "sha256": "b67152ba37bc78527ff12d6c4b8f96fcf70374f9400f5e8cf5d698c0b34cdb41",
+      "bytes": 12
+    },
+    "loft-android/app/build/generated/jniLibs/arm64-v8a/libloft_ffi.so": {
+      "sha256": "babcbb0d72907de486342bbf92fc44de734e6d548e401686b55ad4f5ca95a9f9",
+      "bytes": 10061136
+    },
+    "loft-android/app/build/generated/gomobile/loft-engine.aar": {
+      "sha256": "d8a33088546f5cc18bc6465252451d4bdba4b6719054e3389c9c7fa8def649e0",
+      "bytes": 11225486
+    },
+    "loft-android/app/build/generated/uniffi/net/aptist/loft/core/generated/loft_ffi.kt": {
+      "sha256": "84c4d6a969a48ee96968d9c7968446a2809ee8e76ca9be537350de7c33f71d18",
+      "bytes": 274894
+    }
+  },
+  "artifact_sha256": "22a577f5e4616c2d477cb37812abb3c6cfccc6fb9b5bdf51ef1731d7c29fd22c",
+  "checks": {
+    "rust_tests": 159,
+    "rust_fmt": "PASS",
+    "rust_clippy": "PASS",
+    "app_release_jvm": 151,
+    "foundation_jvm": 123,
+    "python": 44,
+    "architecture": "PASS",
+    "php_regression_assertions": 137,
+    "folder_http_current_wp": 39,
+    "folder_http_wp60": 39,
+    "php_to_rust_actual_http": 8,
+    "android_lint_errors": 0,
+    "android_lint_warnings": 63,
+    "android_lint_hints": 1
+  },
+  "local_log_sha256": {
+    "vault-folders-native.log": "21d3a7c702d8e210effd86bd8857c1696186467bbe627d86377560278b75dccd",
+    "vault-folders-android-final.log": "a03565737d4bb29a0fb7d2eb44e37aca38eab7276904588e35357264068fa461",
+    "vault-folders-python-final.log": "10e339573f42fed6dc6d03e8dccd77d6d04afe93f1d86e6b36b0f4df5f563ce5",
+    "my-vault-cloudflare-deploy.log": "06b75cf722fa5ad3899b4d9c88d32340819a8647ecbb08b71dcf50030cfa01b6"
+  },
+  "external_log_sha256": {
+    "/tmp/loft-vault-review/rust-workspace-folders-final.log": "e12cf02ef716744cbc7424bb2fb7b3b1aecd7fcca6b74523eab7a9b4ac12ac32",
+    "/tmp/loft-vault-review/rust-folders-http-ffi-final.log": "68e7e6248b833a7eaf26573bdbb9ad57769b64a8be3bafd55585242618fd0a7d",
+    "/tmp/loft-vault-review/folders-regression-final.log": "414e4e7366b2db5eb5a68c7f5cd078729a569ab9af8ae12c0cfd12187bac82b1",
+    "/tmp/loft-vault-review/folders-wp60-final.log": "297b9280bf8822c68e789630fb9c8d8e82cf4bfd3ef61fa023baeca92518dbad"
+  },
+  "go_scope": "No Go source change; pinned with_gvisor AAR regenerated, prior normal/race/vet/module evidence retained",
+  "cloudflare": {
+    "worker": "79315d4c-c066-43e6-8b39-737bb33779fb",
+    "pages": "7f806dd9",
+    "descriptor_status": 200,
+    "unauthenticated_notes_status": 401
+  },
+  "production_authenticated_test_writes": 0,
+  "php_web_ui_unchanged": true,
+  "device_scope": "No connected handset: physical Android, Fold, TalkBack, enterpriseVPN, power/Doze acceptance unexecuted",
+  "signing_identity": "Existing local development certificate"
+}

@@ -56,7 +56,9 @@ pub use vpn::{
     AppliedRouting, Ipv6Policy, VpnBlockedReceipt, VpnFailure, VpnReadyReceipt, VpnStartTicket,
     VpnStoppedReceipt,
 };
-pub use wp_vault::{WpVaultChunk, WpVaultPage, WpVaultSaved, WpVaultSummary};
+pub use wp_vault::{
+    WpVaultChunk, WpVaultFolder, WpVaultFolderPage, WpVaultPage, WpVaultSaved, WpVaultSummary,
+};
 
 pub const MAX_NODES: usize = 200;
 pub const MAX_SNAPSHOT_NODES: usize = 50;

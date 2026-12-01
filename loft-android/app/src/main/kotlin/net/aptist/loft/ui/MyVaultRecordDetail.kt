@@ -9,9 +9,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
@@ -26,7 +29,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -53,13 +58,37 @@ internal fun LazyListScope.myVaultRecordDetail(
     if (record.tags != null) item("tags") {
         RecordValues(document, record.tags, R.string.my_vault_tags, openOriginal)
     }
-    val folderList = record.folders
-    val singleFolder = record.folder
-    if (folderList != null || singleFolder != null) item("folders") {
-        RecordValues(document, folderList, R.string.my_vault_folders, openOriginal, singleFolder)
-    }
     if (record.customFields != null) item("custom") {
         RecordValues(document, record.customFields, R.string.my_vault_custom_fields, openOriginal, custom = true)
+    }
+}
+
+@Composable
+internal fun MyVaultRecordFolders(state: MyVaultDisplay, model: MyVaultPresentation) {
+    if (state.itemFolders.isEmpty() && !state.itemFoldersBusy && state.itemFoldersProblem == null && !state.itemUnfiled) return
+    OutlinedCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            MyVaultHeading(R.string.my_vault_folders)
+            if (state.itemUnfiled) Text(stringResource(R.string.my_vault_unfiled))
+            val untitled = stringResource(R.string.my_vault_folder_untitled)
+            state.itemFolders.forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(painterResource(R.drawable.ic_vault_folder), null, Modifier.size(18.dp),
+                        tint = vaultFolderColor(row.color) ?: LocalLoftColors.current.secondaryText)
+                    Text(vaultFolderName(row, untitled))
+                }
+            }
+            if (state.itemFoldersBusy) LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (state.itemFoldersProblem != null) VaultPageError(R.string.my_vault_folder_error, onRetry = model::retryItemFolders)
+            if (state.itemFolderPreviousCursor != null || state.itemFolderNextCursor != null) Row {
+                TextButton(onClick = model::loadPreviousItemFolders, enabled = state.itemFolderPreviousCursor != null && !state.busy) {
+                    Text(stringResource(R.string.previous_page))
+                }
+                TextButton(onClick = model::loadNextItemFolders, enabled = state.itemFolderNextCursor != null && !state.busy) {
+                    Text(stringResource(R.string.next_page))
+                }
+            }
+        }
     }
 }
 

@@ -10,6 +10,9 @@ import kotlinx.coroutines.withContext
 import net.aptist.loft.core.generated.HubAction
 import net.aptist.loft.core.generated.HubSnapshot
 import net.aptist.loft.core.generated.WpVaultPage
+import net.aptist.loft.core.generated.WpVaultSummary
+import net.aptist.loft.core.generated.WpVaultFolder
+import net.aptist.loft.core.generated.WpVaultFolderPage
 import net.aptist.loft.service.CoreServiceClient
 import net.aptist.loft.service.HubResult
 import org.json.JSONObject
@@ -17,6 +20,31 @@ import java.io.IOException
 
 internal data class MyVaultDisplay(
     val page: WpVaultPage? = null,
+    val records: List<WpVaultSummary> = emptyList(),
+    val recordOffset: ULong = 0uL,
+    val previousCursor: String? = null,
+    val nextCursor: String? = null,
+    val loadingNext: Boolean = false,
+    val loadingPrevious: Boolean = false,
+    val feedProblem: String? = null,
+    val feedProblemPrevious: Boolean = false,
+    val folders: List<WpVaultFolder> = emptyList(),
+    val folderOffset: ULong = 0uL,
+    val folderRevision: String? = null,
+    val folderPreviousCursor: String? = null,
+    val folderNextCursor: String? = null,
+    val foldersBusy: Boolean = false,
+    val foldersProblem: String? = null,
+    val foldersProblemPrevious: Boolean = false,
+    val selectedFolder: String = "all",
+    val selectedFolderName: String? = null,
+    val itemFolders: List<WpVaultFolder> = emptyList(),
+    val itemFolderPreviousCursor: String? = null,
+    val itemFolderNextCursor: String? = null,
+    val itemFoldersBusy: Boolean = false,
+    val itemFoldersProblem: String? = null,
+    val itemFoldersProblemPrevious: Boolean = false,
+    val itemUnfiled: Boolean = false,
     val document: MyVaultDocument? = null,
     val title: String? = null,
     val metadata: Boolean = false,
@@ -55,7 +83,12 @@ internal class MyVaultPresentation(
     private var generation = 0L
     private var request = 1L shl 60
     private var pending: Long? = null
+    private var pendingAction: HubAction? = null
     private var buffer: ByteArray? = null
+    private val recordWindow = MyVaultPageWindow<WpVaultSummary> { it.id }
+    private val folderWindow = MyVaultPageWindow<WpVaultFolder> { it.key }
+    private var folderFailureDirection = VaultPageDirection.FIRST
+    private var itemFolderFailureDirection = VaultPageDirection.FIRST
     var editorOpen: Boolean = false
         private set
     fun setEditorOpen(value: Boolean) { editorOpen = value }
@@ -77,26 +110,174 @@ internal class MyVaultPresentation(
         generation++
         buffer?.fill(0); buffer = null
         mutable.value.document?.clear()
+        recordWindow.clear(); folderWindow.clear()
         mutable.value = MyVaultDisplay()
         activation = null
     }
 
-    fun refresh(cursor: String? = null) {
+    fun refresh() {
         if (activation == null || pending != null) return
-        mutable.value.document?.clear()
-        mutable.value = mutable.value.copy(document = null, title = null, metadata = false, recordId = null, creating = false, busy = true, problem = null, writeBlocked = false)
-        val input = JSONObject().also { if (cursor != null) it.put("cursor", cursor) }
-        submit(HubAction.WP_VAULT_LIST, input) { result ->
-            val page = result?.vaultPage ?: throw IOException()
-            mutable.value = mutable.value.copy(page = page, busy = false, problem = null)
+        clearVisibleRecord()
+        recordWindow.clear(); folderWindow.clear()
+        val old = mutable.value
+        mutable.value = MyVaultDisplay(writeEnabled = old.writeEnabled, savedGeneration = old.savedGeneration,
+            busy = true, foldersBusy = true)
+        loadFolderPage(null, VaultPageDirection.FIRST, loadInitialRecords = true)
+    }
+
+    fun selectFolder(key: String) {
+        val current = mutable.value
+        if (activation == null || editorOpen || current.creating || key == current.selectedFolder || folderWindow.revision == null) return
+        val row = current.folders.find { it.key == key }
+        if (key !in setOf("all", "unfiled") && row?.filterable != true) return
+        if (pending != null) {
+            // A deliberate filter selection replaces only outstanding reads. Edits/toggles
+            // disable their navigation controls; they cannot be retargeted to another folder.
+            if (current.document != null || current.title != null || pendingAction != HubAction.WP_VAULT_LIST) return
+            pending?.let(transport::cancel); pending = null; generation++
         }
+        clearVisibleRecord()
+        recordWindow.clear()
+        mutable.value = mutable.value.copy(page = null, document = null, title = null, metadata = false,
+            recordId = null, itemFolders = emptyList(), itemUnfiled = false,
+            itemFolderPreviousCursor = null, itemFolderNextCursor = null, itemFoldersProblem = null,
+            records = emptyList(), recordOffset = 0uL,
+            previousCursor = null, nextCursor = null, selectedFolder = key, selectedFolderName = row?.name,
+            busy = true, loadingNext = false, loadingPrevious = false, foldersBusy = false,
+            itemFoldersBusy = false, feedProblem = null, problem = null)
+        loadRecordPage(null, VaultPageDirection.FIRST)
+    }
+
+    fun loadNextPage() = loadRecordEdge(VaultPageDirection.NEXT)
+    fun loadPreviousPage() = loadRecordEdge(VaultPageDirection.PREVIOUS)
+    fun retryNextPage() = loadRecordEdge(VaultPageDirection.NEXT, retry = true)
+    fun retryPreviousPage() = loadRecordEdge(VaultPageDirection.PREVIOUS, retry = true)
+
+    private fun loadRecordEdge(direction: VaultPageDirection, retry: Boolean = false) {
+        val current = mutable.value
+        if (activation == null || pending != null || current.busy || current.title != null || current.creating ||
+            (!retry && current.feedProblem != null)) return
+        val cursor = if (direction == VaultPageDirection.NEXT) current.nextCursor else current.previousCursor
+        if (cursor == null) return
+        mutable.value = current.copy(busy = true, loadingNext = direction == VaultPageDirection.NEXT,
+            loadingPrevious = direction == VaultPageDirection.PREVIOUS, feedProblem = null)
+        loadRecordPage(cursor, direction)
+    }
+
+    private fun loadRecordPage(cursor: String?, direction: VaultPageDirection) {
+        val folder = mutable.value.selectedFolder
+        val input = JSONObject().put("folder", folder).also { if (cursor != null) it.put("cursor", cursor) }
+        submit(HubAction.WP_VAULT_LIST, input, onFailure = { code ->
+            if (!failSource(code)) mutable.value = mutable.value.copy(busy = false, loadingNext = false,
+                loadingPrevious = false, feedProblem = code, feedProblemPrevious = direction == VaultPageDirection.PREVIOUS)
+        }) { result ->
+            val page = result?.vaultPage ?: throw IOException()
+            if (page.folder != folder) throw IOException()
+            recordWindow.accept(page.revision, page.offset, page.items, page.total, page.previousCursor, page.cursor, direction)
+            mutable.value = mutable.value.copy(page = page, records = recordWindow.rows, recordOffset = recordWindow.offset,
+                previousCursor = recordWindow.previous, nextCursor = recordWindow.next, busy = false,
+                loadingNext = false, loadingPrevious = false, feedProblem = null, problem = null)
+        }
+    }
+
+    fun loadNextFolders() = loadFolderEdge(VaultPageDirection.NEXT)
+    fun loadPreviousFolders() = loadFolderEdge(VaultPageDirection.PREVIOUS)
+    fun retryFolders() {
+        if (folderFailureDirection == VaultPageDirection.FIRST) refresh()
+        else loadFolderEdge(folderFailureDirection, retry = true)
+    }
+
+    private fun loadFolderEdge(direction: VaultPageDirection, retry: Boolean = false) {
+        val current = mutable.value
+        if (activation == null || pending != null || current.busy || (!retry && current.foldersProblem != null)) return
+        val cursor = if (direction == VaultPageDirection.NEXT) current.folderNextCursor else current.folderPreviousCursor
+        if (cursor == null) return
+        mutable.value = current.copy(busy = true, foldersBusy = true, foldersProblem = null)
+        loadFolderPage(cursor, direction)
+    }
+
+    private fun loadFolderPage(cursor: String?, direction: VaultPageDirection, loadInitialRecords: Boolean = false) {
+        val input = JSONObject().also { if (cursor != null) it.put("cursor", cursor) }
+        submit(HubAction.WP_VAULT_FOLDERS, input, onFailure = { code ->
+            folderFailureDirection = direction
+            if (!failSource(code)) {
+                mutable.value = mutable.value.copy(busy = false, foldersBusy = false, foldersProblem = code,
+                    foldersProblemPrevious = direction == VaultPageDirection.PREVIOUS)
+                // An older server can still serve its complete All records reader. Folder
+                // capability is shown as unavailable; no names or filtered success is invented.
+                if (loadInitialRecords && code in setOf("not_found", "unsupported")) {
+                    mutable.value = mutable.value.copy(busy = true)
+                    loadRecordPage(null, VaultPageDirection.FIRST)
+                }
+            }
+        }) { result ->
+            val page = result?.vaultFolders ?: throw IOException()
+            if (page.id != null) throw IOException()
+            folderWindow.accept(page.revision, page.offset, page.folders, page.total, page.previousCursor, page.cursor, direction)
+            mutable.value = mutable.value.copy(folders = folderWindow.rows, folderOffset = folderWindow.offset,
+                folderRevision = page.revision,
+                folderPreviousCursor = folderWindow.previous, folderNextCursor = folderWindow.next,
+                busy = false, foldersBusy = false, foldersProblem = null)
+            if (loadInitialRecords) {
+                mutable.value = mutable.value.copy(busy = true)
+                loadRecordPage(null, VaultPageDirection.FIRST)
+            }
+        }
+    }
+
+    fun loadNextItemFolders() = loadItemFolderEdge(VaultPageDirection.NEXT)
+    fun loadPreviousItemFolders() = loadItemFolderEdge(VaultPageDirection.PREVIOUS)
+    fun retryItemFolders() = loadItemFolderEdge(itemFolderFailureDirection, retry = true)
+
+    private fun loadItemFolderEdge(direction: VaultPageDirection, retry: Boolean = false) {
+        val current = mutable.value
+        if (activation == null || pending != null || current.busy || (!retry && current.itemFoldersProblem != null)) return
+        val cursor = when (direction) {
+            VaultPageDirection.FIRST -> null
+            VaultPageDirection.NEXT -> current.itemFolderNextCursor ?: return
+            VaultPageDirection.PREVIOUS -> current.itemFolderPreviousCursor ?: return
+        }
+        loadItemFolderPage(cursor, direction)
+    }
+
+    private fun loadItemFolderPage(cursor: String?, direction: VaultPageDirection) {
+        val id = mutable.value.recordId ?: return
+        val input = JSONObject().put("id", id).also { if (cursor != null) it.put("cursor", cursor) }
+        mutable.value = mutable.value.copy(busy = true, itemFoldersBusy = true, itemFoldersProblem = null)
+        submit(HubAction.WP_VAULT_ITEM_FOLDERS, input, preserveDocument = true, onFailure = { code ->
+            itemFolderFailureDirection = direction
+            if (!failSource(code)) mutable.value = mutable.value.copy(busy = false, itemFoldersBusy = false,
+                itemFoldersProblem = code, itemFoldersProblemPrevious = direction == VaultPageDirection.PREVIOUS)
+        }) { result ->
+            val page = result?.vaultFolders ?: throw IOException()
+            if (page.id != id || page.revision != mutable.value.page?.revision) throw IOException()
+            mutable.value = mutable.value.copy(itemFolders = page.folders, itemUnfiled = page.unfiled,
+                itemFolderPreviousCursor = page.previousCursor, itemFolderNextCursor = page.cursor,
+                busy = false, itemFoldersBusy = false, itemFoldersProblem = null)
+        }
+    }
+
+    private fun clearVisibleRecord() {
+        buffer?.fill(0); buffer = null
+        mutable.value.document?.clear()
+    }
+
+    private fun failSource(code: String): Boolean {
+        if (code !in setOf("session_expired", "not_signed_in", "access_denied", "stale_request")) return false
+        recordWindow.clear(); folderWindow.clear(); clearVisibleRecord()
+        val current = mutable.value
+        mutable.value = MyVaultDisplay(writeEnabled = current.writeEnabled && code == "stale_request",
+            savedGeneration = current.savedGeneration, problem = code, feedProblem = code)
+        return true
     }
 
     fun closeRecord() {
         pending?.let(transport::cancel); pending = null; generation++
-        buffer?.fill(0); buffer = null
-        mutable.value.document?.clear()
-        mutable.value = mutable.value.copy(document = null, title = null, metadata = false, recordId = null, creating = false, busy = false, problem = null, writeBlocked = false)
+        clearVisibleRecord()
+        mutable.value = mutable.value.copy(document = null, title = null, metadata = false, recordId = null,
+            creating = false, busy = false, problem = null, writeBlocked = false, itemFolders = emptyList(),
+            itemFolderPreviousCursor = null, itemFolderNextCursor = null, itemFoldersBusy = false,
+            itemFoldersProblem = null, itemUnfiled = false)
     }
 
     fun open(id: String?, title: String) {
@@ -189,30 +370,36 @@ internal class MyVaultPresentation(
                         if (generation != epoch || activation == null) { document?.clear(); target.fill(0); return@launch }
                         buffer = null
                         if (document == null) { target.fill(0); fail("invalid_response") }
-                        else mutable.value = mutable.value.copy(document = document, busy = false)
+                        else {
+                            mutable.value = mutable.value.copy(document = document, busy = false)
+                            if (id != null) loadItemFolderPage(null, VaultPageDirection.FIRST)
+                        }
                     }
                 }
             } finally { chunk.data.fill(0) }
         }
     }
 
-    private fun submit(action: HubAction, input: JSONObject, attempt: Int = 0, preserveDocument: Boolean = false, rawInput: String? = null, receive: (HubResult?) -> Unit) {
+    private fun submit(action: HubAction, input: JSONObject, attempt: Int = 0, preserveDocument: Boolean = false, rawInput: String? = null, onFailure: ((String) -> Unit)? = null, receive: (HubResult?) -> Unit) {
         val epoch = generation
         val id = ++request
         pending = id
+        pendingAction = action
         val accepted = transport.execute(id, action, rawInput ?: input.toString()) { code, result ->
             if (pending != id || generation != epoch || activation == null) {
                 result?.vaultChunk?.data?.fill(0)
                 return@execute
             }
             pending = null
+            pendingAction = null
             if (code == "busy" && attempt < 4) {
                 pending = id
+                pendingAction = action
                 scope.launch {
                     delay(300)
                     if (pending == id && generation == epoch && activation != null) {
                         pending = null
-                        submit(action, input, attempt + 1, preserveDocument, rawInput, receive)
+                        submit(action, input, attempt + 1, preserveDocument, rawInput, onFailure, receive)
                     }
                 }
                 return@execute
@@ -230,10 +417,19 @@ internal class MyVaultPresentation(
                 }
                 mutable.value = mutable.value.copy(writeEnabled = account?.vaultWriteEnabled == true)
             }
-            if (code != "ok") { result?.vaultChunk?.data?.fill(0); fail(code, preserveDocument); return@execute }
-            try { receive(result) } catch (_: Exception) { fail("invalid_response", preserveDocument) }
+            if (code != "ok") {
+                result?.vaultChunk?.data?.fill(0)
+                if (onFailure != null) onFailure(code) else fail(code, preserveDocument)
+                return@execute
+            }
+            try { receive(result) } catch (_: Exception) {
+                if (onFailure != null) onFailure("invalid_response") else fail("invalid_response", preserveDocument)
+            }
         }
-        if (!accepted && pending == id) { pending = null; fail("unavailable", preserveDocument) }
+        if (!accepted && pending == id) {
+            pending = null
+            if (onFailure != null) onFailure("unavailable") else fail("unavailable", preserveDocument)
+        }
     }
 
     private fun fail(code: String, preserveDocument: Boolean = false) {
