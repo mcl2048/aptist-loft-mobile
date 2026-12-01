@@ -106,6 +106,8 @@ internal fun MyVaultFolderPane(state: MyVaultDisplay, model: MyVaultPresentation
             Column(Modifier.selectableGroup()) {
                 FolderRow(stringResource(R.string.my_vault_all_records), state.selectedFolder == "all", canSelect) { onSelect("all") }
                 FolderRow(stringResource(R.string.my_vault_unfiled), state.selectedFolder == "unfiled", canSelect) { onSelect("unfiled") }
+                FolderRow(stringResource(R.string.my_vault_archived), state.selectedFolder == "archived", canSelect,
+                    icon = R.drawable.ic_notes_archive) { onSelect("archived") }
             }
             HorizontalDivider(Modifier.padding(vertical = 8.dp), color = LocalLoftColors.current.divider)
             MyVaultScrollPaging(scroll, firstContentIndex = 1, rows = state.folders.size,
@@ -142,7 +144,8 @@ internal fun MyVaultFolderPane(state: MyVaultDisplay, model: MyVaultPresentation
 }
 
 @Composable
-private fun FolderRow(title: String, selected: Boolean, enabled: Boolean = true, color: Color? = null, onClick: () -> Unit) {
+private fun FolderRow(title: String, selected: Boolean, enabled: Boolean = true, color: Color? = null,
+    icon: Int = R.drawable.ic_vault_folder, onClick: () -> Unit) {
     val shape = MaterialTheme.shapes.medium
     val background = if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent
     val tint = when {
@@ -153,7 +156,7 @@ private fun FolderRow(title: String, selected: Boolean, enabled: Boolean = true,
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(shape).background(background)
         .selectable(selected, enabled = enabled, role = Role.Tab, onClick = onClick).padding(horizontal = 12.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(painterResource(R.drawable.ic_vault_folder), null, Modifier.size(18.dp), tint = color ?: tint)
+        Icon(painterResource(icon), null, Modifier.size(18.dp), tint = color ?: tint)
         Text(title, style = MaterialTheme.typography.bodyMedium, color = tint, maxLines = 2, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f))
     }

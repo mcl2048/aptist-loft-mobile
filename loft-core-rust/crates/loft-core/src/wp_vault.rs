@@ -255,6 +255,7 @@ struct PageReply {
     revision: String,
     items: Vec<WpVaultSummary>,
     total: u64,
+    status: Option<String>,
     next_cursor: Option<String>,
     session_expires_at: Option<u64>,
     #[serde(default = "all_folder")]
@@ -321,8 +322,9 @@ impl Operation {
                 ..
             } => {
                 let mut url = format!(
-                    "{PREFIX}/list&limit={PAGE_SIZE}&folder={}",
-                    query_value(folder)
+                    "{PREFIX}/list&limit={PAGE_SIZE}&folder={}&status={}",
+                    query_value(folder),
+                    archive_status(folder),
                 );
                 if let Some(revision) = revision {
                     url.push_str("&revision=");
@@ -770,7 +772,9 @@ impl State {
                     reply.next_cursor.as_deref(),
                     cursor.as_deref(),
                 )?;
-                if reply.folder != folder {
+                if reply.folder != folder
+                    || reply.status.as_deref() != Some(archive_status(&folder))
+                {
                     return Err(HubError::InvalidResponse);
                 }
                 let mut ids = BTreeSet::new();
@@ -779,6 +783,7 @@ impl State {
                         || !valid_text(&item.title, 1024, true)
                         || !valid_text(&item.item_type, 128, true)
                         || !valid_text(&item.updated_at, 128, true)
+                        || item.archived != (folder == "archived")
                         || !ids.insert(item.id.clone())
                     {
                         return Err(HubError::InvalidResponse);
@@ -1035,7 +1040,15 @@ fn valid_folder_key(value: &str) -> bool {
 }
 
 fn valid_filter(value: &str) -> bool {
-    matches!(value, "all" | "unfiled") || valid_folder_key(value)
+    matches!(value, "all" | "unfiled" | "archived") || valid_folder_key(value)
+}
+
+fn archive_status(folder: &str) -> &'static str {
+    if folder == "archived" {
+        "archived"
+    } else {
+        "active"
+    }
 }
 
 #[allow(clippy::too_many_arguments)]

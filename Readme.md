@@ -1,5 +1,13 @@
-# LOFT mobile · 0.1.13-LYNX
+# LOFT mobile · 0.1.14-LYNX
 
+
+## 0.1.14-LYNX · My Vault archived records
+
+My Vault now has a separate **Archived** view. All records, Unfiled and named folders show active records according to WordPress's existing archive rules. Filtering happens before server pagination; signed cursors bind archive status, folder, owner and source revision. Rust rejects an older unscoped response instead of silently mixing records. Deploy LOFTOS 5.0.17-LYNX before upgrading the APP.
+
+Existing protected grouped details, bounded scrolling, default-on Read-only sync and explicit revision-checked writes remain intact. [Release report](report/loftmobile-1201-editorial-archive.md)
+
+Signed ARM64 Release: `bin/loft.apk`, versionCode15, SHA256 `513a7a8266fd6ea1c1aa0fb99d2f81d2628dfaeadbb5270fde16494c18d6428d`. [Exact APK verification](docs/validation/apk-0.1.14-release.json) · [Build evidence](docs/validation/build-0.1.14.json)
 
 ## 0.1.13-LYNX · My Vault folders and scrolling workspace
 
@@ -23,7 +31,7 @@ LOFT is a native Android application framework with Rust-owned business state an
 
 WordPress login now opens a PVS dialog when the IDP requests verification and keeps it open after a rejected code so the user can retry. The optional **Trust unverified certificates** switch applies to the selected WordPress site. [Release report](report/loftmobile-0.1.10.md)
 
-The signed ARM64 Release is `bin/loft.apk`, versionCode 14, SHA-256 `22a577f5e4616c2d477cb37812abb3c6cfccc6fb9b5bdf51ef1731d7c29fd22c`. [APK verification](docs/validation/apk-0.1.13-release.json)
+The previous0.1.13 signed ARM64 Release used versionCode14 and SHA-256 `22a577f5e4616c2d477cb37812abb3c6cfccc6fb9b5bdf51ef1731d7c29fd22c`. [Previous verification](docs/validation/apk-0.1.13-release.json)
 
 Task `loftphp-1130-08` pairs LOFT mobile with WordPress LOFTOS 5.0.12. Settings provides WordPress IDP login and Workspace palettes for system, light and dark appearance. The Mail module reads the signed-in owner's Inbox, Trash and HTML or plain text. The same session renews during successful mail reads and is restored from encrypted storage. VPN recovery reauthenticates the same node after a temporary failure. [Release report](report/loftmobile-1130-08.md)
 

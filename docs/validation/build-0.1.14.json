@@ -1,0 +1,172 @@
+{
+  "version": "0.1.14-LYNX",
+  "version_code": 15,
+  "checked_at_utc": "2026-12-01T07:50:21.128404+00:00",
+  "source_index_tree_sha256": {
+    "loft-core-rust/": "7613a9b58851c5ed2a1f59ffc48b6fc68667df04a959697a4fead9e443e2d3b6",
+    "loft-android/": "b78a4d47f26ef50d2a4b8da6e2500a83a514b37d06f6cb0f08e2f06548638ef1",
+    "loft-vpn-engine-go/": "301b3bd99cb94f1b495067ff5a7e912a229523ce7e658e38f41e3f9014224c37",
+    "scripts/": "466a5ce775606304e312b0bf434b1b0bb4b3ce192c513743f84703000ca17c47"
+  },
+  "native_inputs": {
+    "VERSION": {
+      "sha256": "b8d332a1a05c30cb7b9585f80d81fd7783028ba545f1f4e0f16ed63d1c3bdd30",
+      "bytes": 12
+    },
+    "loft-android/app/build/generated/jniLibs/arm64-v8a/libloft_ffi.so": {
+      "sha256": "86ef547733a9e8525e492794043c48ab209a09f86041252216ce75bc16217647",
+      "bytes": 10062280
+    },
+    "loft-android/app/build/generated/gomobile/loft-engine.aar": {
+      "sha256": "6c97ace8f10d8b1bb6f7a146892937bf48cbd2c1c7caecae6dcd8669ca29e75e",
+      "bytes": 11225289
+    },
+    "loft-android/app/build/generated/uniffi/net/aptist/loft/core/generated/loft_ffi.kt": {
+      "sha256": "84c4d6a969a48ee96968d9c7968446a2809ee8e76ca9be537350de7c33f71d18",
+      "bytes": 274894
+    }
+  },
+  "artifact_sha256": "513a7a8266fd6ea1c1aa0fb99d2f81d2628dfaeadbb5270fde16494c18d6428d",
+  "checks": {
+    "rust_tests": 160,
+    "rust_fmt": "PASS",
+    "rust_clippy": "PASS",
+    "python_tests": 44,
+    "architecture": "PASS",
+    "jvm": {
+      "app": {
+        "tests": 152,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "foundation": {
+        "tests": 123,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      }
+    },
+    "android_lint": {
+      "Warning": 63,
+      "Hint": 1
+    },
+    "go_normal_race_vet_modules": "PASS; pinned1.27.4 with_gvisor",
+    "php_archive_http_wp69": 68,
+    "php_archive_http_wp60": 68,
+    "actual_php_to_rust_http": 7,
+    "android_build": {
+      "exit": 0,
+      "checked_at": "2026-12-01T07:48:02.460175+00:00"
+    }
+  },
+  "log_sha256": {
+    "rust-clippy.log": "fcb3de21223c0ce5c1437fa9e2de80ec40215227eb5f4261bb5056fb54d8e6a9",
+    "android-interrupted-143.log": "71e90d725344a5e9a9272a19d5ef93b9588e212217d7051269c00e2f5aa535b6",
+    "go-vet.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "candidate-manifest.log": "81c3e65fd4a321a730fbe30bff1469c80ef7313532432ffa6c0ea381de6da9cd",
+    "candidate-v3-signature.log": "750e0391e9313f5f4bc5a395663aa8544d4f9797c49fdabfbdbbcac69c572842",
+    "android-second-interrupted-143.log": "033c838d1fe679f5dc7d3e481fdf34f4006d088495f07613a143ace281d977f6",
+    "candidate-staged-secrets.log": "dc51322b1f545f15ae6cf99f61a7e77e99a0a2ddc2991941cd62d4f2480b45ea",
+    "go-version.log": "a29205bd83967c2f70e6768fae009600038d6056499fa289de9d5f9b79beaef4",
+    "rust-tests.log": "b2c9de78616564c28af2ae85736dc42002c35657e113c91329b50dfba82e8e33",
+    "canonical-extraction-rules.log": "e6d3a37a18eb3ac437c2bad69718ab0abce3a70d1e9832d4c785d1c7e56ad14a",
+    "candidate-resources.log": "0cf29ba16d18f740eec296f075810390d23bdbe03a923131e86d6f428d908303",
+    "candidate-v2-signature.log": "fa285f64e93c526c4b9f3d2ed7a8098bf871c892a225149afb4e03d069be55ba",
+    "canonical-manifest.log": "81c3e65fd4a321a730fbe30bff1469c80ef7313532432ffa6c0ea381de6da9cd",
+    "canonical-secrets.log": "dc51322b1f545f15ae6cf99f61a7e77e99a0a2ddc2991941cd62d4f2480b45ea",
+    "canonical-zipalign.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "canonical-resources.log": "0cf29ba16d18f740eec296f075810390d23bdbe03a923131e86d6f428d908303",
+    "canonical-badging.log": "a10baa907341f09601dbd5c7b7eafd90232fc06ad45a99b0e2aa4ea2deb47fd3",
+    "candidate-zipalign.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "architecture.log": "08cf6124ce674ae905277822b3264e7a62625aac17d44f96257308c1a36ac616",
+    "go-race.log": "ffa784a1a39bb79454630754f9d0313bea4b2af6cb9ccbad5649cf09de3effd8",
+    "candidate-extraction-rules.log": "e6d3a37a18eb3ac437c2bad69718ab0abce3a70d1e9832d4c785d1c7e56ad14a",
+    "go-tests.log": "ffa784a1a39bb79454630754f9d0313bea4b2af6cb9ccbad5649cf09de3effd8",
+    "canonical-v2-signature.log": "fa285f64e93c526c4b9f3d2ed7a8098bf871c892a225149afb4e03d069be55ba",
+    "android-final.log": "89e3dbc36f613167a57b089b1e8664edaaa6d2c959667f9adc80e239604ddd66",
+    "rust-version.log": "56625f11cb9e645f8e638a6bcdf0565a20a8724585b537b8548886789b9f77be",
+    "native.log": "528d97de48f9dd4fc826881a89d5d7ed4a2022fee21dc39defe0d06fcb696c27",
+    "python-tests.log": "7af99f6f119be31104088b9116d7c81fdb620b1e6bb69a9f97d9ced0aec1fb48",
+    "sign-candidate.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "android.log": "033c838d1fe679f5dc7d3e481fdf34f4006d088495f07613a143ace281d977f6",
+    "adb-devices.log": "36f15c2fe32964a6fbe902e914a47739d4e6304b0d3e812bf08096ff0419b7ae",
+    "candidate-badging.log": "a10baa907341f09601dbd5c7b7eafd90232fc06ad45a99b0e2aa4ea2deb47fd3",
+    "rust-fmt.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "go-modules.log": "b4537ed75f533f993f371954de47e42a793b8e5b0587577de7e27fb3e50696bd",
+    "canonical-v3-signature.log": "750e0391e9313f5f4bc5a395663aa8544d4f9797c49fdabfbdbbcac69c572842",
+    "candidate-secrets.log": "c98ab8a4fd94fc09b818aed63e3caf9ca1c2a50703138169c7a67a128aab91e0",
+    "php-version.log": "bca61b2e10ecee2840592d1e9ac4cbe63f8c40de146277ec8350a06477a73573"
+  },
+  "cloudflare": {
+    "worker": "7a9b996e-b211-4c88-ad50-3db5ee93eca7",
+    "pages": "6671cda2",
+    "public": {
+      "descriptor": {
+        "status": 200,
+        "body": {
+          "authMode": "portal_bff",
+          "issuer": "https://portal.aptist.net/api/idp",
+          "modules": [
+            "mail",
+            "notes_sync",
+            "notes_reset"
+          ],
+          "product": "loft",
+          "version": 1
+        }
+      },
+      "notes": {
+        "status": 401,
+        "body": {
+          "error": "session_expired"
+        }
+      }
+    }
+  },
+  "host_ffi": {
+    "passed": [
+      "Synthetic login and protected folder directory verified",
+      "Live all view returns 35 records with scoped totals and cursor offsets",
+      "Live unfiled view returns 3 records with scoped totals and cursor offsets",
+      "Live folder:0 view returns 31 records with scoped totals and cursor offsets",
+      "Live archived view returns 31 records with scoped totals and cursor offsets",
+      "Rust rejects cross-view cursors and unadmitted detail IDs, and opens retained archived detail with real folder names",
+      "Rust rejects an otherwise valid unscoped server reply"
+    ],
+    "library": "/home/coder/LOFT-mobile/loft-core-rust/target/debug/build/loft-ffi/7b2acb525b3f8552/out/libloft_ffi.so",
+    "library_sha256": "f5d3edb639cfad0d3eeec4bc662cef5274f0b8c637a982f1ae4c3b9335f7807e"
+  },
+  "production_authenticated_test_writes": 0,
+  "device_scope": "No connected device; physical ARM64/Fold/TalkBack/enterpriseVPN/power/Doze/72h unexecuted",
+  "signing_identity": "Existing local development certificate",
+  "build_interruptions": "Two foreground Gradle invocations exited143 without a final lint receipt; detached identical script completed all70 tasks with exit0. No policy/test/lint gates relaxed. Earlier Go env relative path corrected; rerun pinned.",
+  "cleanup": {
+    "services": [
+      {
+        "name": "http-18173",
+        "pid": 1072510,
+        "state": "already stopped"
+      },
+      {
+        "name": "http-18174",
+        "pid": 1072511,
+        "state": "already stopped"
+      },
+      {
+        "name": "redis",
+        "pid": 1072509,
+        "state": "stopped"
+      },
+      {
+        "name": "mysql",
+        "pid": 1072508,
+        "state": "stopped"
+      }
+    ],
+    "retained": "MariaDB fixture data, Redis saved RDB, local settings/content, test/build logs, native outputs, canonical and rollback APKs, production recovery and rollback directories",
+    "removed_incremental_bytes": 899435518,
+    "redis_rdb_sha256": "b4d5920e8e59ffff0e220bce7d70e6015ed9a138568f482ca0bf9134ba72e621",
+    "temporary_credential_derivative_removed": true
+  }
+}

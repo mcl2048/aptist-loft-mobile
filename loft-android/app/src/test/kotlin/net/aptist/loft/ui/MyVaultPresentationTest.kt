@@ -164,6 +164,31 @@ class MyVaultPresentationTest {
         assertEquals("stale_request", model.state.value.problem)
     }
 
+    @Test fun archivedSelectionFencesAnActiveContinuationAndRestoresTheActiveList() {
+        val (model, transport) = fixture()
+        model.refresh()
+        transport.calls.last().reply("ok", HubResult(snapshot(), vaultFolders = folders()))
+        transport.calls.last().reply("ok", HubResult(snapshot(), vaultPage = feedPage(0)))
+        model.loadNextPage()
+        val activeContinuation = transport.calls.last()
+        model.selectFolder("archived")
+        val archive = transport.calls.last()
+        assertEquals("archived", org.json.JSONObject(archive.input).getString("folder"))
+        assertFalse(org.json.JSONObject(archive.input).has("cursor"))
+        assertTrue(model.state.value.records.isEmpty())
+        activeContinuation.reply("ok", HubResult(snapshot(), vaultPage = feedPage(20)))
+        assertTrue(model.state.value.records.isEmpty())
+        val page = page().copy(folder = "archived", total = 1uL,
+            items = listOf(WpVaultSummary("record:2", "Archived record", "password", "123", false, true)))
+        archive.reply("ok", HubResult(snapshot(), vaultPage = page))
+        assertEquals(page.items, model.state.value.records)
+        model.selectFolder("all")
+        val active = transport.calls.last()
+        assertEquals("all", org.json.JSONObject(active.input).getString("folder"))
+        active.reply("ok", HubResult(snapshot(), vaultPage = feedPage(0)))
+        assertTrue(model.state.value.records.none { it.archived })
+    }
+
     @Test fun folderSelectionCannotCancelAnInFlightWriteAuthorityChange() {
         val (model, transport) = fixture()
         model.setReadOnly(false)

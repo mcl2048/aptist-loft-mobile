@@ -43,7 +43,7 @@ fn input(lease: &str, extra: Value) -> Option<String> {
 }
 fn page() -> Vec<u8> {
     serde_json::to_vec(&json!({
-    "schema_version":1,"revision":"a".repeat(64),"items":[{"id":"record:0","title":"Fixture credential","type":"login","updated_at":"2026-12-01","has_totp":true,"archived":false}],"total":10001,"next_cursor":null,"session_expires_at":now()+3600
+    "schema_version":1,"revision":"a".repeat(64),"items":[{"id":"record:0","title":"Fixture credential","type":"login","updated_at":"2026-12-01","has_totp":true,"archived":false}],"total":10001,"next_cursor":null,"session_expires_at":now()+3600,"status":"active"
 })).unwrap()
 }
 fn list(core: &AppCore, lease: &str) {
@@ -624,7 +624,11 @@ fn folder_directory_and_item_names_require_exact_lease_and_fence_old_ids_on_refr
             false,
         )
         .unwrap();
-    assert!(request.url.contains("folder=folder%3A0&revision="));
+    assert!(
+        request
+            .url
+            .contains("folder=folder%3A0&status=active&revision=")
+    );
     let mut value: Value = serde_json::from_slice(&page()).unwrap();
     value["folder"] = json!("folder:0");
     core.hub_finish(

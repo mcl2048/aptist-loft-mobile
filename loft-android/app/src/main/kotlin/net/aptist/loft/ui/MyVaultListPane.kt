@@ -28,6 +28,7 @@ internal fun MyVaultListPane(state: MyVaultDisplay, model: MyVaultPresentation, 
     val selectedTitle = when (state.selectedFolder) {
         "all" -> stringResource(R.string.my_vault_all_records)
         "unfiled" -> stringResource(R.string.my_vault_unfiled)
+        "archived" -> stringResource(R.string.my_vault_archived)
         else -> state.selectedFolderName?.takeIf(String::isNotBlank) ?: stringResource(R.string.my_vault_folder_untitled)
     }
     val metadataTitle = stringResource(R.string.my_vault_metadata)

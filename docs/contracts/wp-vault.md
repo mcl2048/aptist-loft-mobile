@@ -33,3 +33,9 @@ Rust retains up to ten record page descriptors/200 IDs, ten directory page descr
 Account, protection lease, folder and source revision fence both visible state and pending replies. Reading directory/continuation pages does not grant writes; default read-only, exact patch bounds, If-Match and idempotent operation receipts retain their prior rules. PHP's workspace/rendering and write handlers are unchanged in this release.
 
 Design references checked for this task: [Compose lazy lists and stable keys](https://developer.android.com/develop/ui/compose/lists), [Android paging](https://developer.android.com/topic/libraries/architecture/paging/v3-overview), [Material navigation drawer](https://m3.material.io/components/navigation-drawer/overview). The current implementation uses the existing single private Rust/IPC owner rather than a second data-state owner.
+
+## Archive separation in0.1.14
+
+The independent Archived filter uses `folder=archived&status=archived`. All, Unfiled and named folder requests send `status=active`; only the selected status contributes to server totals and offsets. Record IDs retain their original source positions. Archived details still resolve the record's actual folder names. The existing four locales supply the archive label.
+
+The additive PHP API preserves missing-status behavior and cursor compatibility for older applications. New scoped cursors also bind archive status; mixing an active, archived or legacy cursor fails. Rust requires the matching echoed status and checks every summary's archive flag before admitting a page. It never downloads the entire vault to filter locally and never changes a stored archive flag during reads. Upgrade the PHP server first: an older server that ignores the new status produces a typed response error, not a mixed view. Default read-only authority, write grants, source CAS, If-Match, operation receipts and all window/lease bounds are preserved.

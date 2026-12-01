@@ -31,3 +31,7 @@ The 0.1.8-LYNX task adds Secure Notes pairing-key reset, ordinary Hub sign-in re
 | Dependency notices | exact Rust/Go graph and available texts | Evidence-backed inventories and original notices retained; uncached graph/helper license gaps are explicit, not inferred legal approval |
 
 The 0.1.2 release report preserves the eight API29 checks on its matching APK and the seven earlier native, cancellation and sensitive interaction checks. The current release records its own matched inputs and executed scenarios. Physical ARM64, Fold, Doze, PSS, battery and 72-hour tests have separate acceptance criteria. [0.1.2 task report](../report/loftmobile-1125-01-progress.md) · [0.1.2 runtime receipt](validation/android-0.1.2-runtime.json) · [0.1.3 task report](../report/loftmobile-1125-02-progress.md)
+
+## 0.1.14 archive delivery
+
+My Vault archive separation is implemented through authoritative pre-pagination filtering and the native directory's Archived entry. Current/WordPress6.0 HTTP fixtures and compiled PHP→Rust FFI cover active and archived views, continuation scope, retained details and old-server rejection. The release's exact checks and signed artifact are recorded in [the report](../report/loftmobile-1201-editorial-archive.md). Physical ARM64/Fold, enterpriseVPN and battery/Doze interaction remain unexecuted in this release.

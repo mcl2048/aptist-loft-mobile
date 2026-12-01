@@ -129,7 +129,7 @@ internal class MyVaultPresentation(
         val current = mutable.value
         if (activation == null || editorOpen || current.creating || key == current.selectedFolder || folderWindow.revision == null) return
         val row = current.folders.find { it.key == key }
-        if (key !in setOf("all", "unfiled") && row?.filterable != true) return
+        if (key !in setOf("all", "unfiled", "archived") && row?.filterable != true) return
         if (pending != null) {
             // A deliberate filter selection replaces only outstanding reads. Edits/toggles
             // disable their navigation controls; they cannot be retargeted to another folder.

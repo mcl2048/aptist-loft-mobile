@@ -17,7 +17,7 @@ fn row(id: &str) -> serde_json::Value {
 }
 fn page(items: Vec<serde_json::Value>, next: Option<&str>) -> Vec<u8> {
     let total = if items.is_empty() { 0 } else { 10001 };
-    serde_json::to_vec(&json!({"schema_version":1,"revision":revision(),"items":items,"total":total,"next_cursor":next})).unwrap()
+    serde_json::to_vec(&json!({"schema_version":1,"revision":revision(),"items":items,"total":total,"next_cursor":next,"status":"active"})).unwrap()
 }
 fn accept_page(state: &mut State, rows: Vec<serde_json::Value>, next: Option<&str>) -> WpVaultPage {
     let op = state
@@ -500,8 +500,15 @@ fn private_lease_overhead_does_not_reduce_exact_http_patch_limit() {
 
 fn record_page(offset: u64, total: u64, folder: &str) -> Vec<u8> {
     let length = PAGE_SIZE.min((total - offset) as usize);
-    serde_json::to_vec(&json!({"schema_version":1,"revision":revision(),"items":(offset..offset+length as u64).map(|id|row(&format!("record:{id}"))).collect::<Vec<_>>(),"total":total,"folder":folder,"offset":offset,
-        "previous_cursor":offset.checked_sub(20).map(|previous|format!("records:{previous}")),"next_cursor":(offset+(length as u64)<total).then(||format!("records:{}",offset+length as u64))})).unwrap()
+    let items = (offset..offset + length as u64)
+        .map(|id| {
+            let mut value = row(&format!("record:{id}"));
+            value["archived"] = json!(folder == "archived");
+            value
+        })
+        .collect::<Vec<_>>();
+    serde_json::to_vec(&json!({"schema_version":1,"revision":revision(),"items":items,"total":total,"folder":folder,"status":archive_status(folder),"offset":offset,
+        "previous_cursor":offset.checked_sub(20).map(|previous|format!("records:previous:{previous}")),"next_cursor":(offset+(length as u64)<total).then(||format!("records:{}",offset+length as u64))})).unwrap()
 }
 fn directory_page(offset: u64, total: u64, id: Option<&str>) -> Vec<u8> {
     let length = PAGE_SIZE.min((total - offset) as usize);
@@ -515,10 +522,10 @@ fn load_records(
     folder: &str,
     direction: &str,
 ) -> WpVaultPage {
-    let extra = if direction == "first" {
-        json!({"folder":folder})
-    } else {
-        json!({"folder":folder,"cursor":format!("records:{offset}")})
+    let extra = match direction {
+        "first" => json!({"folder":folder}),
+        "previous" => json!({"folder":folder,"cursor":format!("records:previous:{offset}")}),
+        _ => json!({"folder":folder,"cursor":format!("records:{offset}")}),
     };
     let operation = state
         .operation(HubAction::WpVaultList, Some(&input(extra)))
@@ -682,6 +689,71 @@ fn real_folder_directory_and_filtered_records_are_revision_bound_and_bounded() {
     load_records(&mut state, 0, 5, "unfiled", "first");
     assert!(!state.admitted_id("record:20"));
     assert!(state.selected.is_none());
+}
+
+#[test]
+fn archive_rejects_mixed_rows_unscoped_replies_and_cursors_from_active_views() {
+    let mut state = State::default();
+    load_directory(&mut state, 0, 1);
+    let active = load_records(&mut state, 0, 61, "all", "first");
+    assert!(active.items.iter().all(|item| !item.archived));
+    assert!(matches!(
+        state.operation(
+            HubAction::WpVaultList,
+            Some(&input(json!({"folder":"archived","cursor":active.cursor}))),
+        ),
+        Err(HubError::StaleRequest)
+    ));
+
+    let archive_input = input(json!({"folder":"archived"}));
+    let request = state
+        .operation(HubAction::WpVaultList, Some(&archive_input))
+        .unwrap();
+    assert!(
+        request
+            .url_suffix()
+            .contains("folder=archived&status=archived&revision=")
+    );
+    let mut reply: serde_json::Value =
+        serde_json::from_slice(&record_page(0, 21, "archived")).unwrap();
+    reply["items"][0]["archived"] = json!(false);
+    assert!(matches!(
+        state.finish(request, &serde_json::to_vec(&reply).unwrap()),
+        Err(HubError::InvalidResponse)
+    ));
+    let request = state
+        .operation(HubAction::WpVaultList, Some(&archive_input))
+        .unwrap();
+    reply["items"][0]["archived"] = json!(true);
+    reply.as_object_mut().unwrap().remove("status");
+    assert!(matches!(
+        state.finish(request, &serde_json::to_vec(&reply).unwrap()),
+        Err(HubError::InvalidResponse)
+    ));
+
+    let archive = load_records(&mut state, 0, 221, "archived", "first");
+    assert_eq!(archive.total, 221);
+    assert!(archive.items.iter().all(|item| item.archived));
+    assert!(matches!(
+        state.operation(
+            HubAction::WpVaultList,
+            Some(&input(json!({"folder":"all","cursor":archive.cursor}))),
+        ),
+        Err(HubError::StaleRequest)
+    ));
+    for offset in (20..220).step_by(20) {
+        load_records(&mut state, offset, 221, "archived", "next");
+    }
+    assert_eq!(
+        load_records(&mut state, 220, 221, "archived", "next")
+            .items
+            .len(),
+        1
+    );
+    assert_eq!(
+        load_records(&mut state, 20, 221, "archived", "previous").offset,
+        20
+    );
 }
 
 #[test]
