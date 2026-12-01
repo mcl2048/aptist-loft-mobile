@@ -316,7 +316,12 @@ class LoftRuntimeOwner private constructor(context: Context) {
     fun executeHub(requestId: Long, name: String, input: String?, mailAccess: Boolean,
         destination: ParcelFileDescriptor?, observer: ILoftHubEvents) {
         val action = HubAction.entries.firstOrNull { it.name == name }
-        val work = HubControl.Work(requestId, action, input, mailAccess, destination, observer)
+        val vaultAction = name in setOf("WP_VAULT_LIST", "WP_VAULT_ITEM", "WP_VAULT_METADATA")
+        val session = if (vaultAction) protection.captureCurrent(uiController.get(), ProtectedArea.MY_VAULT) else null
+        val work = HubControl.Work(requestId, action, input, mailAccess, destination, observer) {
+            !vaultAction || (session != null && protection.isCurrent(session))
+        }
+        if (vaultAction && session == null) { hub.reject(work, "access_denied"); return }
         val savesFile = action == HubAction.MAIL_CONTENT || action == HubAction.MAIL_ATTACHMENT
         if (requestId <= 0 || (name.isNotEmpty() && action == null) || (input?.length ?: 0) > 4096 ||
             savesFile != (destination != null)) {
@@ -327,6 +332,13 @@ class LoftRuntimeOwner private constructor(context: Context) {
             val core = try { retainCoreOnWorker() }
             catch (_: Exception) { hub.reject(work, "unavailable"); return@submitCommand }
             catch (_: LinkageError) { hub.reject(work, "unavailable"); return@submitCommand }
+            if (vaultAction) {
+                try {
+                    val payload = org.json.JSONObject(input ?: "{}")
+                    payload.put("lease", protection.wordpressVaultLease(core, requireNotNull(session)))
+                    work.protectedInput = payload.toString()
+                } catch (_: Exception) { resources.releaseUi(); hub.reject(work, "access_denied"); return@submitCommand }
+            }
             hub.execute(core, work) { resources.releaseUi() }
         }) hub.reject(work, "busy")
     }

@@ -1,7 +1,7 @@
 //! Direct WordPress IDP account, independent of the Portal Hub account.
 use crate::{
     CoreError, CoreState, HubAction, HubError, HubReceipt, HubRequest, PrivateRecord,
-    normalize_server_origin, wp_mail,
+    ProtectionScope, normalize_server_origin, wp_mail, wp_vault,
 };
 use serde::{Deserialize, Serialize};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
@@ -81,6 +81,7 @@ enum Operation {
     Login(Profile),
     Logout,
     Mail(wp_mail::Operation),
+    Vault(wp_vault::Operation),
 }
 
 #[derive(Default)]
@@ -90,6 +91,7 @@ pub(crate) struct State {
     sequence: u64,
     pending: Option<(u64, Instant, Operation)>,
     mail: wp_mail::State,
+    vault: wp_vault::State,
 }
 
 fn unix_time() -> u64 {
@@ -186,6 +188,7 @@ impl State {
     fn publish(&mut self, profile: Profile) {
         self.profile = Some(profile);
         self.mail = wp_mail::State::default();
+        self.vault = wp_vault::State::default();
         self.generation = self.generation.saturating_add(1);
     }
 
@@ -198,26 +201,36 @@ impl State {
         {
             profile.session = None;
             self.mail = wp_mail::State::default();
+            self.vault = wp_vault::State::default();
             self.pending = None;
             self.generation = self.generation.saturating_add(1);
         }
     }
 
     pub(crate) fn handles(&self, action: HubAction) -> bool {
-        matches!(action, HubAction::WpSignIn | HubAction::WpLogout)
-            || (self
-                .profile
-                .as_ref()
-                .and_then(|p| p.session.as_ref())
-                .is_some()
-                && matches!(
-                    action,
-                    HubAction::MailInbox
-                        | HubAction::MailTrash
-                        | HubAction::MailMessage
-                        | HubAction::MailContent
-                        | HubAction::MailAttachment
-                ))
+        matches!(
+            action,
+            HubAction::WpSignIn
+                | HubAction::WpLogout
+                | HubAction::WpVaultList
+                | HubAction::WpVaultItem
+                | HubAction::WpVaultMetadata
+                | HubAction::WpMailInbox
+                | HubAction::WpMailTrash
+                | HubAction::WpMailMessage
+        ) || (self
+            .profile
+            .as_ref()
+            .and_then(|p| p.session.as_ref())
+            .is_some()
+            && matches!(
+                action,
+                HubAction::MailInbox
+                    | HubAction::MailTrash
+                    | HubAction::MailMessage
+                    | HubAction::MailContent
+                    | HubAction::MailAttachment
+            ))
     }
 
     pub(crate) fn abandon(&mut self, id: u64) {
@@ -332,8 +345,29 @@ impl CoreState {
                 signed_out.session = None;
                 self.store_wp_profile(signed_out)?;
                 Operation::Logout
+            } else if matches!(
+                action,
+                HubAction::WpVaultList | HubAction::WpVaultItem | HubAction::WpVaultMetadata
+            ) {
+                let vault = self.wp_account.vault.operation(action, input)?;
+                self.protection_require(ProtectionScope::Vault, vault.lease())
+                    .map_err(|_| HubError::AccessDenied)?;
+                request.method = "GET".into();
+                request.url = format!(
+                    "{}/{}",
+                    profile.base_url,
+                    vault.url_suffix().trim_start_matches('/')
+                );
+                request.max_response_bytes = vault.response_limit();
+                Operation::Vault(vault)
             } else {
-                let mail = self.wp_account.mail.operation(action, input)?;
+                let mail_action = match action {
+                    HubAction::WpMailInbox => HubAction::MailInbox,
+                    HubAction::WpMailTrash => HubAction::MailTrash,
+                    HubAction::WpMailMessage => HubAction::MailMessage,
+                    action => action,
+                };
+                let mail = self.wp_account.mail.operation(mail_action, input)?;
                 request.method = "GET".into();
                 request.url = format!(
                     "{}/{}",
@@ -371,7 +405,7 @@ impl CoreState {
         if started.elapsed().as_secs() > 30 {
             return Err(HubError::StaleRequest);
         }
-        if matches!(&operation, Operation::Mail(_))
+        if matches!(&operation, Operation::Mail(_) | Operation::Vault(_))
             && (status == 401
                 || self
                     .wp_account
@@ -395,6 +429,8 @@ impl CoreState {
             });
         let mut page = None;
         let mut message = None;
+        let mut vault_page = None;
+        let mut vault_chunk = None;
         match operation {
             Operation::Logout if matches!(status, 200 | 401) => {}
             Operation::Login(_) if status != 200 => {
@@ -458,6 +494,32 @@ impl CoreState {
                     wp_mail::Receipt::Message(value) => message = Some(value),
                 }
             }
+            Operation::Vault(vault) => {
+                self.protection_require(ProtectionScope::Vault, vault.lease())
+                    .map_err(|_| HubError::AccessDenied)?;
+                if status != 200 || !is_json || body.len() > vault.response_limit() as usize {
+                    if status == 409 {
+                        self.wp_account.vault = wp_vault::State::default();
+                    }
+                    return Err(match status {
+                        403 => HubError::AccessDenied,
+                        404 => HubError::NotFound,
+                        409 => HubError::StaleRequest,
+                        413 => HubError::TooLarge,
+                        429 => HubError::RateLimited,
+                        503 => HubError::NetworkUnavailable,
+                        _ => HubError::InvalidResponse,
+                    });
+                }
+                let (receipt, renewal) = self.wp_account.vault.finish(vault, body)?;
+                if let Some(expiry) = renewal {
+                    self.renew_wp_session(expiry)?;
+                }
+                match receipt {
+                    wp_vault::Receipt::Page(value) => vault_page = Some(value),
+                    wp_vault::Receipt::Chunk(value) => vault_chunk = Some(value),
+                }
+            }
             _ => return Err(HubError::InvalidResponse),
         }
         Ok(HubReceipt {
@@ -467,6 +529,8 @@ impl CoreState {
             page,
             message,
             file: None,
+            vault_page,
+            vault_chunk,
         })
     }
 

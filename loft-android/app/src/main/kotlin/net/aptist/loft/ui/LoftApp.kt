@@ -31,7 +31,6 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.IntOffset
@@ -108,7 +107,12 @@ fun LoftApp(model: LoftViewModel, onExit: () -> Unit, onTheme: (ThemeChoice) -> 
                             }
                         }
                         layout.secondary?.let { secondary ->
-                            Pane(secondary) { SupportingContent(state, model, onTheme, onLocale) }
+                            Pane(secondary) {
+                                val message = state.hubMessage
+                                if (state.presentation.navigation.page == Page.MAIL && message != null) {
+                                    MailboxReadingPane(message, state, model)
+                                } else SupportingContent(state, model, onTheme, onLocale)
+                            }
                         }
                     }
                     if (state.presentation.navigation.menuOpen) SecondaryMenu(state, model, layout.primary)
@@ -290,7 +294,7 @@ private fun PrimaryContent(state: LoftUiState, model: LoftViewModel, dual: Boole
             Explanation(R.string.software_checks, R.string.software_unknown)
             if (!dual) { Explanation(R.string.device_trust, R.string.device_unknown); Text(stringResource(R.string.shield_scope)) }
         }
-        Page.MAIL -> ScrollPage(modifier) { PageTitle(R.string.mail_title); HubMail(state, model) }
+        Page.MAIL -> MailboxScreen(state, model, dual, modifier)
         Page.TOTP -> {
             val protection by model.protection.state.collectAsStateWithLifecycle()
             ScrollPage(modifier) {
@@ -301,6 +305,15 @@ private fun PrimaryContent(state: LoftUiState, model: LoftViewModel, dual: Boole
                     }
                     else ProtectionGate(protection, model.protection)
                 }
+            }
+        }
+        Page.MY_VAULT -> {
+            val protection by model.protection.state.collectAsStateWithLifecycle()
+            if (protection.area == ProtectedArea.MY_VAULT && protection.unlocked) {
+                PrivateEditorInput { MyVaultScreen(state, model.myVault, protection.epoch, modifier) { model.navigate(Page.ACCOUNT) } }
+            } else ScrollPage(modifier) {
+                PageTitle(R.string.my_vault_title)
+                if (protection.area == ProtectedArea.MY_VAULT) ProtectionGate(protection, model.protection)
             }
         }
         Page.NOTES -> {
@@ -357,6 +370,7 @@ private fun PrimaryContent(state: LoftUiState, model: LoftViewModel, dual: Boole
             Page.IMPORT_NODE -> { Explanation(R.string.storage_title, R.string.storage_body); Text(stringResource(R.string.import_limit)); Text(stringResource(R.string.camera_unavailable)) }
             Page.ACCOUNT -> Text(stringResource(R.string.account_guest_body))
             Page.MAIL -> Explanation(R.string.privacy, R.string.hub_mail_privacy)
+            Page.MY_VAULT -> Text(stringResource(R.string.my_vault_scope))
             Page.TOTP -> Text(stringResource(R.string.vault_offline))
             Page.NOTES, Page.APP_PROTECTION -> Unit
             Page.SHIELD -> { Explanation(R.string.device_trust, R.string.device_unknown); Text(stringResource(R.string.shield_scope)) }
@@ -523,77 +537,6 @@ private fun VpnDirectory(
         } else LinkButton(onClick = { model.navigate(Page.MAIL) }, enabled = enabled) { Text(stringResource(R.string.mail_title)) }
     }
 }
-
-@Composable private fun HubMail(state: LoftUiState, model: LoftViewModel) {
-    val activity = LocalActivity.current as? MainActivity
-    HubStatus(state)
-    val wordpress = state.hub?.wpAccount?.takeIf { it.username != null }
-    if (wordpress == null && state.hub?.session?.mailAvailable != true) {
-        Text(stringResource(if (state.hub?.mailSupported == true) R.string.hub_mail_consent else R.string.hub_mail_choose_server))
-        LinkButton(onClick = { model.navigate(Page.ACCOUNT) }) { Text(stringResource(R.string.account_title)) }
-        LinkButton(onClick = { model.navigate(Page.SETTINGS) }) { Text(stringResource(R.string.settings_title)) }
-        return
-    }
-    wordpress?.let { Text(it.baseUrl, style = MaterialTheme.typography.bodySmall) }
-    val enabled = !state.hubBusy
-    val page = state.hubMail
-    val message = state.hubMessage
-    if (message != null) {
-        LinkButton(onClick = model::closeMailMessage, enabled = enabled) { Text(stringResource(R.string.hub_mail_back)) }
-        Text(message.summary.subject.ifBlank { stringResource(R.string.hub_no_subject) }, style = MaterialTheme.typography.titleLarge)
-        InfoRow(R.string.hub_mail_from, message.summary.from)
-        if (message.summary.to.isNotBlank()) InfoRow(R.string.hub_mail_to, message.summary.to)
-        Text(mailDate(message.summary.receivedAt, state.locale), style = MaterialTheme.typography.bodySmall)
-        Text(stringResource(if (message.summary.read) R.string.hub_mail_read else R.string.hub_mail_unread), style = MaterialTheme.typography.bodySmall)
-        HorizontalDivider(color = LocalLoftColors.current.divider)
-        val body = remember(message.html, message.text) { formatMailBody(message.html, message.text) }
-        if (body.text.isBlank()) Text(stringResource(R.string.hub_no_body)) else Text(body)
-        if (message.truncated) {
-            Text(stringResource(R.string.hub_mail_truncated), style = MaterialTheme.typography.bodySmall)
-            if (wordpress == null) {
-                LinkButton(onClick = { model.startHubExport(null) { media, name -> activity?.launchHubExport(media, name) == true } },
-                    enabled = enabled) { Text(stringResource(R.string.hub_save_text)) }
-            }
-        }
-        if (message.attachments.isNotEmpty()) {
-            SectionTitle(R.string.hub_attachments)
-            message.attachments.forEach { attachment ->
-                LinkButton(onClick = { model.startHubExport(attachment.id) { media, name -> activity?.launchHubExport(media, name) == true } },
-                    enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                    Text(stringResource(R.string.hub_save_attachment, attachment.filename))
-                }
-            }
-        }
-        return
-    }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterChip(selected = page?.folder == "inbox", enabled = enabled, onClick = { model.loadHubMail("inbox") },
-            label = { Text(stringResource(R.string.hub_inbox)) })
-        FilterChip(selected = page?.folder == "trash", enabled = enabled, onClick = { model.loadHubMail("trash") },
-            label = { Text(stringResource(R.string.hub_trash)) })
-    }
-    Text(stringResource(R.string.hub_mail_privacy), style = MaterialTheme.typography.bodySmall)
-    if (page == null) return
-    if (page.messages.isEmpty()) Text(stringResource(R.string.hub_mail_empty))
-    page.messages.forEach { row ->
-        Column(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(enabled = enabled, role = Role.Button) { model.readHubMail(row.id) }
-            .padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(row.subject.ifBlank { stringResource(R.string.hub_no_subject) }, style = MaterialTheme.typography.titleMedium,
-                fontWeight = if (row.read) FontWeight.Normal else FontWeight.SemiBold)
-            Text(row.from, style = MaterialTheme.typography.bodyMedium)
-            Text(mailDate(row.receivedAt, state.locale), style = MaterialTheme.typography.bodySmall, color = LocalLoftColors.current.secondaryText)
-            Text(stringResource(if (row.read) R.string.hub_mail_read else R.string.hub_mail_unread), style = MaterialTheme.typography.bodySmall)
-        }
-        HorizontalDivider(color = LocalLoftColors.current.divider)
-    }
-    if (page.cursor != null) PrimaryButton(R.string.hub_mail_next, { model.loadHubMail(page.folder, next = true) }, enabled)
-}
-
-private fun mailDate(value: String, locale: String): String = runCatching {
-    val instant = value.toLongOrNull()?.let(java.time.Instant::ofEpochSecond) ?: java.time.Instant.parse(value)
-    DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, Locale.forLanguageTag(locale))
-        .format(Date.from(instant))
-}.getOrDefault(value)
 
 @Composable internal fun HubStatus(state: LoftUiState) {
     val status = if (state.hubBusy) R.string.hub_working else when (state.hubStatus) {
@@ -797,11 +740,11 @@ internal fun protocolName(node: NodeSummary): String = when (node.protocol) {
 }
 internal fun moduleIcon(module: ModuleId): Int = when (module) {
     ModuleId.WELCOME -> R.drawable.ic_home; ModuleId.VPN -> R.drawable.ic_network; ModuleId.SHIELD -> R.drawable.ic_shield
-    ModuleId.MAIL -> R.drawable.ic_mail; ModuleId.TOTP -> R.drawable.ic_vault; ModuleId.NOTES -> R.drawable.ic_secure_notes; ModuleId.AUDIT -> R.drawable.ic_log; ModuleId.SETTING -> R.drawable.ic_settings; ModuleId.ACCOUNT -> R.drawable.ic_account
+    ModuleId.MAIL -> R.drawable.ic_mail; ModuleId.TOTP, ModuleId.MY_VAULT -> R.drawable.ic_vault; ModuleId.NOTES -> R.drawable.ic_secure_notes; ModuleId.AUDIT -> R.drawable.ic_log; ModuleId.SETTING -> R.drawable.ic_settings; ModuleId.ACCOUNT -> R.drawable.ic_account
 }
 internal fun moduleTitle(module: ModuleId): Int = when (module) {
     ModuleId.WELCOME -> R.string.module_welcome; ModuleId.VPN -> R.string.module_vpn; ModuleId.SHIELD -> R.string.module_shield
-    ModuleId.MAIL -> R.string.module_mail; ModuleId.TOTP -> R.string.vault_title; ModuleId.NOTES -> R.string.notes_title; ModuleId.AUDIT -> R.string.module_audit; ModuleId.SETTING -> R.string.module_setting; ModuleId.ACCOUNT -> R.string.module_account
+    ModuleId.MAIL -> R.string.module_mail; ModuleId.TOTP -> R.string.vault_title; ModuleId.MY_VAULT -> R.string.my_vault_title; ModuleId.NOTES -> R.string.notes_title; ModuleId.AUDIT -> R.string.module_audit; ModuleId.SETTING -> R.string.module_setting; ModuleId.ACCOUNT -> R.string.module_account
 }
 private fun pageTitle(page: Page): Int = when (page) {
     Page.NODES -> R.string.node_list; Page.NODE_DETAILS -> R.string.node_details; Page.IMPORT_NODE -> R.string.import_link

@@ -61,7 +61,7 @@ class NavigationTest {
     // Catches index-based preferences reordering the wrong compiled module.
     @Test fun moduleOrderUsesStableIdsAndIgnoresUnknownDuplicates() {
         assertEquals(
-            listOf("shield", "vpn", "welcome", "totp", "notes", "audit", "setting"),
+            listOf("shield", "vpn", "welcome", "totp", "my_vault", "notes", "audit", "setting"),
             ModuleCatalog.rail(mailAvailable = false, savedOrder = listOf("shield", "vpn", "shield", "remote")).map { it.stableId },
         )
     }
@@ -86,4 +86,10 @@ class NavigationTest {
         assertTrue(ModuleCatalog.rail(mailAvailable = false).contains(notes.module))
         assertEquals(Page.WELCOME, NavigationState(page = notes).back(dirty = false).page)
     }
+    @Test fun wordpressVaultIsIndependentOfOfflineAuthenticatorAndMailCapability() {
+        assertEquals(Page.MY_VAULT, ModuleCatalog.resolve("my_vault", "home"))
+        assertNotEquals(ModuleId.TOTP, Page.MY_VAULT.module)
+        assertTrue(ModuleId.MY_VAULT in ModuleCatalog.rail(mailAvailable = false))
+    }
+
 }

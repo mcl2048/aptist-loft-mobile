@@ -23,6 +23,13 @@ class TaskContextTests(unittest.TestCase):
         self.assertIn("[REDACTED]", result)
         self.assertIn("loftmobile-1125-01", result)
 
+    def test_redaction_removes_inline_chinese_and_english_passwords(self):
+        private = "SyntheticPassword_Only_123"
+        value = f"VPS root@host:10022，密码: {private}\npassword={private}\nSafe task description\n"
+        redacted = task_context.redact_text(value)
+        self.assertNotIn(private, redacted)
+        self.assertIn("Safe task description", redacted)
+
     def test_public_context_preserves_task_and_repository_without_secret(self):
         result = task_context.public_context(TASK)
         self.assertEqual(result["task_no"], "loftmobile-1125-01")

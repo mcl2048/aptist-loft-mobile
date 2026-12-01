@@ -306,6 +306,12 @@
     <string name="hub_inbox">收件箱</string>
     <string name="hub_trash">废纸篓</string>
     <string name="hub_mail_empty">此页没有邮件。</string>
+    <string name="hub_mail_refresh">刷新邮件</string>
+    <string name="hub_mail_first">第一页</string>
+    <string name="hub_mail_header_value">%1$s：%2$s</string>
+    <plurals name="hub_mail_attachment_count">
+        <item quantity="other">%d 个附件</item>
+    </plurals>
     <string name="hub_mail_next">下一页</string>
     <string name="vault_title">TOTP 与密码</string>
     <string name="vault_offline">退出登录或离线时，条目仍保存在此设备上。</string>
@@ -389,4 +395,19 @@
     <string name="wp_trust_certificate">信任不安全证书</string>
     <string name="wp_certificate_help">跳过此 WordPress 站点的 HTTPS 证书验证。</string>
     <string name="wp_route_unavailable">VPN 路由当前不可用。如果 VPN 仅代理指定应用，请将 LOFT 加入列表。</string>
+    <string name="my_vault_title">My Vault</string>
+    <string name="my_vault_scope">从 WordPress 只读同步。刷新会读取服务器最新版本，所有原始字段均可查看。</string>
+    <string name="my_vault_sign_in">请先登录 WordPress 账号，再打开 My Vault。</string>
+    <string name="my_vault_back">返回</string>
+    <string name="my_vault_refresh">同步最新数据</string>
+    <string name="my_vault_progress">%1$d / %2$d 字节</string>
+    <string name="my_vault_error">无法读取此版本。请刷新重试，并检查账号、网络或应用锁。</string>
+    <string name="my_vault_reveal">显示内容</string>
+    <string name="my_vault_hide">隐藏内容</string>
+    <string name="my_vault_raw">原始 JSON，完整内容可翻页查看</string>
+    <string name="my_vault_all_json">查看完整原始 JSON</string>
+    <string name="my_vault_open_group">查看字段</string>
+    <string name="my_vault_open_value">查看受保护内容</string>
+    <string name="my_vault_count">%1$s 条记录</string>
+    <string name="my_vault_metadata">文件夹与保险库元数据</string>
 </resources>

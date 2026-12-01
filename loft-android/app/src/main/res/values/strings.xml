@@ -306,6 +306,13 @@
     <string name="hub_inbox">Inbox</string>
     <string name="hub_trash">Trash</string>
     <string name="hub_mail_empty">No messages on this page.</string>
+    <string name="hub_mail_refresh">Refresh mail</string>
+    <string name="hub_mail_first">First page</string>
+    <string name="hub_mail_header_value">%1$s: %2$s</string>
+    <plurals name="hub_mail_attachment_count">
+        <item quantity="one">%d attachment</item>
+        <item quantity="other">%d attachments</item>
+    </plurals>
     <string name="hub_mail_next">Next page</string>
     <string name="vault_title">TOTP and passwords</string>
     <string name="vault_offline">Entries stay on this device when you sign out or go offline.</string>
@@ -389,4 +396,19 @@
     <string name="wp_trust_certificate">Trust unverified certificates</string>
     <string name="wp_certificate_help">Skip HTTPS certificate verification for this WordPress site.</string>
     <string name="wp_route_unavailable">The VPN route is unavailable. If VPN is limited to selected apps, include LOFT in that list.</string>
+    <string name="my_vault_title">My Vault</string>
+    <string name="my_vault_scope">Read-only sync from WordPress. Refresh loads the latest server version; every original field remains accessible.</string>
+    <string name="my_vault_sign_in">Sign in to your WordPress account to open My Vault.</string>
+    <string name="my_vault_back">Back</string>
+    <string name="my_vault_refresh">Sync latest</string>
+    <string name="my_vault_progress">%1$d / %2$d bytes</string>
+    <string name="my_vault_error">Unable to load this version. Refresh and retry; check your account, connection or application lock.</string>
+    <string name="my_vault_reveal">Reveal value</string>
+    <string name="my_vault_hide">Hide value</string>
+    <string name="my_vault_raw">Original JSON, continued across pages</string>
+    <string name="my_vault_all_json">View complete original JSON</string>
+    <string name="my_vault_open_group">Open fields</string>
+    <string name="my_vault_open_value">Open protected value</string>
+    <string name="my_vault_count">%1$s records</string>
+    <string name="my_vault_metadata">Folders and vault metadata</string>
 </resources>

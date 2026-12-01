@@ -13,6 +13,9 @@ REPOSITORY = re.compile(r"https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+\.g
 
 def redact_text(text: str) -> str:
     text = re.sub(r"^.*\[\s*Github\s+Token\s*\].*$", "[Github Token] [REDACTED]", text, flags=re.I | re.M)
+    # Cross-project task inputs can also embed VPS/WordPress credentials inline.
+    # Redact the complete credential line; a safe context reader never needs these values.
+    text = re.sub(r"^.*(?:(?:root@|VPS).*密码|密码\s*(?:[:：=]|是|为)|(?:password|passwd|client[_ -]?secret|api[_ -]?token)\s*[:：=]).*$", "[PRIVATE CREDENTIAL REDACTED]", text, flags=re.I | re.M)
     return TOKEN.sub("[REDACTED]", text)
 
 

@@ -306,6 +306,12 @@
     <string name="hub_inbox">受信トレイ</string>
     <string name="hub_trash">ごみ箱</string>
     <string name="hub_mail_empty">このページにメッセージはありません。</string>
+    <string name="hub_mail_refresh">メールを更新</string>
+    <string name="hub_mail_first">最初のページ</string>
+    <string name="hub_mail_header_value">%1$s：%2$s</string>
+    <plurals name="hub_mail_attachment_count">
+        <item quantity="other">添付ファイル %d 件</item>
+    </plurals>
     <string name="hub_mail_next">次のページ</string>
     <string name="vault_title">TOTP とパスワード</string>
     <string name="vault_offline">ログアウト中やオフラインでも、項目はこの端末に残ります。</string>
@@ -389,4 +395,19 @@
     <string name="wp_trust_certificate">未検証の証明書を信頼する</string>
     <string name="wp_certificate_help">この WordPress サイトの HTTPS 証明書検証を省略します。</string>
     <string name="wp_route_unavailable">VPN 経路を利用できません。選択したアプリのみに VPN を適用する場合は、LOFT を一覧に追加してください。</string>
+    <string name="my_vault_title">My Vault</string>
+    <string name="my_vault_scope">WordPress から読み取り専用で同期します。更新すると最新のサーバーバージョンを取得し、元の全フィールドを表示できます。</string>
+    <string name="my_vault_sign_in">WordPress アカウントにサインインして My Vault を開きます。</string>
+    <string name="my_vault_back">戻る</string>
+    <string name="my_vault_refresh">最新データを同期</string>
+    <string name="my_vault_progress">%1$d / %2$d バイト</string>
+    <string name="my_vault_error">このバージョンを読み込めません。更新して再試行し、アカウント、接続、アプリロックを確認してください。</string>
+    <string name="my_vault_reveal">値を表示</string>
+    <string name="my_vault_hide">値を隠す</string>
+    <string name="my_vault_raw">元の JSON。続きは次のページに表示されます</string>
+    <string name="my_vault_all_json">元の JSON をすべて表示</string>
+    <string name="my_vault_open_group">フィールドを開く</string>
+    <string name="my_vault_open_value">保護された値を開く</string>
+    <string name="my_vault_count">%1$s 件のレコード</string>
+    <string name="my_vault_metadata">フォルダーと保管庫のメタデータ</string>
 </resources>

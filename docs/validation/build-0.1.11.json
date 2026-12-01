@@ -1,0 +1,63 @@
+{
+  "version": "0.1.11-LYNX",
+  "version_code": 12,
+  "checked_at_utc": "2026-12-01T02:37:22.169476+00:00",
+  "source_index_tree_sha256": {
+    "loft-core-rust/": "b795d0a8e332b7681bb058ba360de89833353cb41554a0bc31f7af9ec38a14f2",
+    "loft-android/": "03603d72f4996403ccd739693dcb7379a30723e301dbb8da0145c8a881c7f61a",
+    "loft-vpn-engine-go/": "f533bfbd05cfdaa9272e379a3fc584c48394f2fc6904104abd77bdb115186db5",
+    "scripts/": "0e1f16164e956c21390fdddee29eb6c1d65094f15fae6051b942652eff2fb9ab"
+  },
+  "native_inputs": {
+    "VERSION": {
+      "sha256": "3387194b026ee2fb7afd9c79cb028fc82faabe969944935b368fe7b8deec1d85",
+      "bytes": 12
+    },
+    "loft-android/app/build/generated/jniLibs/arm64-v8a/libloft_ffi.so": {
+      "sha256": "5f0b1fe92488768d6f40e87ac07d44247381f513823c6f55eafb2620540d221b",
+      "bytes": 9909008
+    },
+    "loft-android/app/build/generated/gomobile/loft-engine.aar": {
+      "sha256": "7a9e7dcce58d6c592347f44ba6b7dfa26bf674fc2ae9fd4fc780a997e67674bc",
+      "bytes": 11225397
+    },
+    "loft-android/app/build/generated/uniffi/net/aptist/loft/core/generated/loft_ffi.kt": {
+      "sha256": "83d93fcf7468b4b203e0d8cee6711ae9baa9c026a935e97ab9e2eb6e59db8894",
+      "bytes": 264964
+    }
+  },
+  "artifact_sha256": "1b6c6a49bbf5686aeb2e606972f4b481995a8069641c57273a47fa59c9cb3705",
+  "checks": {
+    "rust_tests": 145,
+    "rust_fmt": "PASS",
+    "rust_clippy": "PASS",
+    "app_release_jvm": 120,
+    "foundation_jvm": 123,
+    "python": 44,
+    "architecture": "PASS",
+    "go_normal_race_vet_modules": "PASS",
+    "php_to_rust_http": 7,
+    "android_lint_errors": 0,
+    "android_lint_warnings": 60
+  },
+  "local_log_sha256": {
+    "my-vault-android-release.log": "2af43dd2884203c7540129d255bda220cacdff5a934c908e2acb6b217bed7249",
+    "my-vault-native-final.log": "26865fa5d1ff81c7df57f75a7bf7df5d12a77d38af1bf2ab3ab5080d0424e894",
+    "my-vault-rust-final.log": "1d479c336a6b3660ffd1ecffc0e95d28d50b4a643159e67600cb6f6ffb7aae30",
+    "my-vault-clippy-final.log": "dc7425b72fd4a51cbbe635636a1eb26f9cd73e56507dc8cc0611c8af454970d3",
+    "my-vault-python-final.log": "36918e97318c07016c8036f725d001131bba501db4ab2c6648796372a201d83c",
+    "my-vault-go-tests.log": "8b1ddbf72f64834faaa7c6f867f8bf4de97efbea0ea55c826ed55d6e02b372c4",
+    "my-vault-go-race.log": "ead4ffb6f67dccbd087466dfc2ed52f4dab0aa11e2288e9e05993634b13e2bc5",
+    "my-vault-go-vet.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "my-vault-go-modules.log": "b4537ed75f533f993f371954de47e42a793b8e5b0587577de7e27fb3e50696bd",
+    "my-vault-cloudflare-deploy.log": "a5c744fe456eb2880516fdf95e3057882a418b520dbd7d51fc08ed8a1bf31fbb"
+  },
+  "cloudflare": {
+    "worker": "65283c8e-0801-4a95-ab15-630d1fd64f00",
+    "pages": "cbc95a97",
+    "descriptor_status": 200,
+    "unauthenticated_notes_status": 401
+  },
+  "device_scope": "No connected handset; no physical ARM64/VPN/Fold/power/Doze acceptance",
+  "signing": "Existing local development certificate; not a new production signing identity"
+}

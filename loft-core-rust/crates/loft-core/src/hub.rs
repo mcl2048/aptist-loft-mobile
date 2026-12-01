@@ -27,6 +27,12 @@ pub enum HubAction {
     MailAttachment,
     WpSignIn,
     WpLogout,
+    WpVaultList,
+    WpVaultItem,
+    WpVaultMetadata,
+    WpMailInbox,
+    WpMailTrash,
+    WpMailMessage,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -95,6 +101,8 @@ pub struct HubReceipt {
     pub page: Option<HubMailPage>,
     pub message: Option<HubMailMessage>,
     pub file: Option<Vec<u8>>,
+    pub vault_page: Option<crate::WpVaultPage>,
+    pub vault_chunk: Option<crate::WpVaultChunk>,
 }
 
 pub struct HubMailPage {
@@ -524,7 +532,14 @@ impl HubState {
             trust_unverified_certificate: false,
         };
         let operation = match action {
-            HubAction::WpSignIn | HubAction::WpLogout => return Err(HubError::InvalidInput),
+            HubAction::WpSignIn
+            | HubAction::WpLogout
+            | HubAction::WpVaultList
+            | HubAction::WpVaultItem
+            | HubAction::WpVaultMetadata
+            | HubAction::WpMailInbox
+            | HubAction::WpMailTrash
+            | HubAction::WpMailMessage => return Err(HubError::InvalidInput),
             HubAction::Discover => {
                 request.url.push_str(DISCOVERY);
                 request.requested_capabilities = Some("notes-sync/2".into());
@@ -841,6 +856,8 @@ impl HubState {
             page,
             message,
             file,
+            vault_page: None,
+            vault_chunk: None,
         })
     }
 

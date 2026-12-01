@@ -14,7 +14,7 @@ import java.io.DataOutputStream
 import java.io.IOException
 import java.nio.ByteBuffer
 
-internal enum class ProtectedArea { SETTINGS, VAULT, NOTES }
+internal enum class ProtectedArea { SETTINGS, VAULT, NOTES, MY_VAULT }
 
 internal sealed interface ProtectedCommand {
     data object Open : ProtectedCommand

@@ -42,7 +42,7 @@ class HubWireTest {
             mailAccess = false, mailAvailable = false, expiresInSeconds = 0u,
         ), notesDiscoveryRequired = true)
         val encoded = HubWire.encode(HubResult(identityOnly))
-        assertEquals(6, encoded.first().toInt())
+        assertEquals(7, encoded.first().toInt())
         val projected = HubWire.decode(encoded).snapshot
         assertTrue(projected.notesDiscoveryRequired)
         val restored = checkNotNull(projected.session)
@@ -67,4 +67,16 @@ class HubWireTest {
         assertTrue(encoded.size <= HubWire.MAX_BYTES)
         assertEquals(message, HubWire.decode(encoded).message)
     }
+    @Test fun vaultChunkCrossesPrivateWireWithoutLossAndNeverExceedsBinderBudget() {
+        val data = ByteArray(32768) { (it % 251).toByte() }
+        val chunk = net.aptist.loft.core.generated.WpVaultChunk("record:0", "a".repeat(64), 0uL, 33554432uL, data, 32768uL)
+        val encoded = HubWire.encode(HubResult(profile, vaultChunk = chunk))
+        assertTrue(encoded.size < HubWire.MAX_BYTES)
+        val decoded = HubWire.decode(encoded).vaultChunk!!
+        assertArrayEquals(data, decoded.data)
+        assertEquals(chunk.totalBytes, decoded.totalBytes)
+        assertEquals(chunk.nextOffset, decoded.nextOffset)
+        assertThrows(IOException::class.java) { HubWire.decode(encoded + byteArrayOf(0)) }
+    }
+
 }

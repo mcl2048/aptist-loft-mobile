@@ -1,0 +1,230 @@
+use base64::{Engine, engine::general_purpose::STANDARD};
+use loft_ffi::{AppCore, HubAction, HubError, ProtectionScope};
+use serde_json::{Value, json};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+fn now() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_secs()
+}
+fn sign_in(core: &AppCore, username: &str) {
+    let request = core.hub_begin(HubAction::WpSignIn, Some(json!({
+        "base_url":"https://wordpress.example/site", "token":"fixture-idp-app",
+        "username":username,"password":"fixture-only-password", "trust_unverified_certificate":true
+    }).to_string()), false).unwrap();
+    core.hub_finish(
+        request.request_id,
+        200,
+        Some("application/json".into()),
+        serde_json::to_vec(&json!({
+            "success":true,"access_token":format!("fixture-owner-{username}"),
+            "expires_at":now()+60,"user":{"username":username}
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+}
+fn core() -> (tempfile::TempDir, std::sync::Arc<AppCore>) {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("my-vault.db");
+    let core = AppCore::open_persistent(path.to_str().unwrap().into(), vec![76; 32], true).unwrap();
+    sign_in(&core, "first");
+    (dir, core)
+}
+fn input(lease: &str, extra: Value) -> Option<String> {
+    let mut input = json!({"lease":lease});
+    input
+        .as_object_mut()
+        .unwrap()
+        .extend(extra.as_object().unwrap().clone());
+    Some(input.to_string())
+}
+fn page() -> Vec<u8> {
+    serde_json::to_vec(&json!({
+    "schema_version":1,"revision":"a".repeat(64),"items":[{"id":"record:0","title":"Fixture credential","type":"login","updated_at":"2026-12-01","has_totp":true,"archived":false}],"total":10001,"next_cursor":null,"session_expires_at":now()+3600
+})).unwrap()
+}
+fn list(core: &AppCore, lease: &str) {
+    let request = core
+        .hub_begin(HubAction::WpVaultList, input(lease, json!({})), false)
+        .unwrap();
+    assert_eq!(request.bearer.as_deref(), Some("fixture-owner-first"));
+    assert!(request.trust_unverified_certificate);
+    assert!(!request.url.contains(lease));
+    assert!(request.body.is_empty());
+    assert_eq!(request.max_response_bytes, 65536);
+    let receipt = core
+        .hub_finish(
+            request.request_id,
+            200,
+            Some("application/json".into()),
+            page(),
+        )
+        .unwrap();
+    assert_eq!(receipt.vault_page.unwrap().total, 10001);
+    assert!(receipt.snapshot.wp_account.unwrap().expires_in_seconds > 3500);
+    assert!(receipt.page.is_none());
+}
+
+#[test]
+fn private_lease_required_before_send_and_after_receipt_and_account_reset() {
+    let (_dir, core) = core();
+    assert!(matches!(
+        core.hub_begin(HubAction::WpVaultList, input("forged", json!({})), false),
+        Err(HubError::AccessDenied)
+    ));
+    let lease = core
+        .protection_begin(ProtectionScope::Vault, now())
+        .unwrap()
+        .challenge;
+    list(&core, &lease);
+    let request = core
+        .hub_begin(
+            HubAction::WpVaultItem,
+            input(&lease, json!({"id":"record:0","offset":0})),
+            false,
+        )
+        .unwrap();
+    core.protection_end(lease.clone()).unwrap();
+    let raw=br#"{"id":"original-id","notes":"fixture-only","unknown":{"keep":true},"totp":{"secret":"JBSWY3DPEHPK3PXP"}}"#;
+    let response=serde_json::to_vec(&json!({"schema_version":1,"id":"record:0","revision":"a".repeat(64),"offset":0,"total_bytes":raw.len(),"data":STANDARD.encode(raw),"next_offset":null})).unwrap();
+    assert!(matches!(
+        core.hub_finish(
+            request.request_id,
+            200,
+            Some("application/json".into()),
+            response.clone()
+        ),
+        Err(HubError::AccessDenied)
+    ));
+    let second_lease = core
+        .protection_begin(ProtectionScope::Vault, now())
+        .unwrap()
+        .challenge;
+    let request = core
+        .hub_begin(
+            HubAction::WpVaultItem,
+            input(&second_lease, json!({"id":"record:0","offset":0})),
+            false,
+        )
+        .unwrap();
+    let receipt = core
+        .hub_finish(
+            request.request_id,
+            200,
+            Some("application/json".into()),
+            response,
+        )
+        .unwrap();
+    assert_eq!(receipt.vault_chunk.unwrap().data, raw);
+    // A source account transition invalidates all remembered item references.
+    sign_in(&core, "second");
+    assert!(matches!(
+        core.hub_begin(
+            HubAction::WpVaultItem,
+            input(&second_lease, json!({"id":"record:0","offset":0})),
+            false
+        ),
+        Err(HubError::StaleRequest)
+    ));
+    // This read-only module has never imported anything into the local TOTP store.
+    assert!(core.vault_list(false, 0, None).unwrap().entries.is_empty());
+}
+
+#[test]
+fn changed_source_expired_bearer_and_late_receipts_never_cross_accounts() {
+    let (_dir, core) = core();
+    let lease = core
+        .protection_begin(ProtectionScope::Vault, now())
+        .unwrap()
+        .challenge;
+    list(&core, &lease);
+    let old = core
+        .hub_begin(
+            HubAction::WpVaultItem,
+            input(&lease, json!({"id":"record:0","offset":0})),
+            false,
+        )
+        .unwrap();
+    core.hub_abandon(old.request_id).unwrap();
+    let fresh = core
+        .hub_begin(HubAction::WpVaultList, input(&lease, json!({})), false)
+        .unwrap();
+    assert!(matches!(
+        core.hub_finish(old.request_id, 200, Some("application/json".into()), page()),
+        Err(HubError::StaleRequest)
+    ));
+    assert!(matches!(
+        core.hub_finish(
+            fresh.request_id,
+            409,
+            Some("application/json".into()),
+            br#"{"code":"vault_changed"}"#.to_vec()
+        ),
+        Err(HubError::StaleRequest)
+    ));
+    assert!(matches!(
+        core.hub_begin(
+            HubAction::WpVaultItem,
+            input(&lease, json!({"id":"record:0","offset":0})),
+            false
+        ),
+        Err(HubError::StaleRequest)
+    ));
+    list(&core, &lease);
+    let expired = core
+        .hub_begin(HubAction::WpVaultList, input(&lease, json!({})), false)
+        .unwrap();
+    assert!(matches!(
+        core.hub_finish(
+            expired.request_id,
+            401,
+            Some("application/json".into()),
+            br#"{"code":"session_expired"}"#.to_vec()
+        ),
+        Err(HubError::SessionExpired)
+    ));
+    assert!(
+        core.hub_snapshot()
+            .unwrap()
+            .wp_account
+            .unwrap()
+            .username
+            .is_none()
+    );
+    for action in [
+        HubAction::WpVaultList,
+        HubAction::WpMailInbox,
+        HubAction::WpMailTrash,
+        HubAction::WpMailMessage,
+    ] {
+        assert!(matches!(
+            core.hub_begin(action, None, false),
+            Err(HubError::NotSignedIn)
+        ));
+    }
+}
+
+#[test]
+fn wp_mail_source_is_explicit_before_enrollment_and_after_logout() {
+    let (_dir, core) = core();
+    let mail = core.hub_begin(HubAction::WpMailInbox, None, false).unwrap();
+    assert!(mail.url.contains("/loft-io/v1/mailbox/list"));
+    assert_eq!(mail.bearer.as_deref(), Some("fixture-owner-first"));
+    core.hub_abandon(mail.request_id).unwrap();
+    let logout = core.hub_begin(HubAction::WpLogout, None, false).unwrap();
+    core.hub_abandon(logout.request_id).unwrap();
+    core.stage_server("https://portal-hub.example".into())
+        .unwrap();
+    assert!(matches!(
+        core.hub_begin(HubAction::WpMailInbox, None, false),
+        Err(HubError::NotSignedIn)
+    ));
+    let never = AppCore::new();
+    assert!(matches!(
+        never.hub_begin(HubAction::WpMailInbox, None, false),
+        Err(HubError::NotSignedIn)
+    ));
+}

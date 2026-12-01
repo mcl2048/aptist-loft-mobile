@@ -6,6 +6,9 @@ import net.aptist.loft.core.generated.HubMailPage
 import net.aptist.loft.core.generated.HubMailSummary
 import net.aptist.loft.core.generated.HubSession
 import net.aptist.loft.core.generated.HubSnapshot
+import net.aptist.loft.core.generated.WpVaultPage
+import net.aptist.loft.core.generated.WpVaultSummary
+import net.aptist.loft.core.generated.WpVaultChunk
 import net.aptist.loft.core.generated.WpAccount
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -20,6 +23,8 @@ internal class HubResult(
     val page: HubMailPage? = null,
     val message: HubMailMessage? = null,
     val notesSyncEligible: Boolean = false,
+    val vaultPage: WpVaultPage? = null,
+    val vaultChunk: WpVaultChunk? = null,
 )
 
 internal object HubWire {
@@ -29,7 +34,7 @@ internal object HubWire {
     internal fun encode(result: HubResult): ByteArray {
         val bytes = ByteArrayOutputStream()
         DataOutputStream(bytes).use { out ->
-            out.writeByte(6)
+            out.writeByte(7)
             with(result.snapshot) {
                 out.writeLong(generation.toLong())
                 out.optional(origin); out.optional(issuer)
@@ -61,6 +66,23 @@ internal object HubWire {
                 out.writeInt(page.messages.size)
                 page.messages.forEach { out.summary(it) }
             }
+            out.writeBoolean(result.vaultPage != null)
+            result.vaultPage?.let { page ->
+                out.text(page.revision); out.writeLong(page.total.toLong()); out.optional(page.cursor)
+                if (page.items.size > 20) throw IOException()
+                out.writeInt(page.items.size)
+                page.items.forEach { row ->
+                    out.text(row.id); out.text(row.title); out.text(row.itemType); out.text(row.updatedAt)
+                    out.writeBoolean(row.hasTotp); out.writeBoolean(row.archived)
+                }
+            }
+            out.writeBoolean(result.vaultChunk != null)
+            result.vaultChunk?.let { chunk ->
+                out.optional(chunk.id); out.text(chunk.revision); out.writeLong(chunk.offset.toLong()); out.writeLong(chunk.totalBytes.toLong())
+                if (chunk.data.size > 32768) throw IOException()
+                out.writeInt(chunk.data.size); out.write(chunk.data)
+                out.writeBoolean(chunk.nextOffset != null); chunk.nextOffset?.let { out.writeLong(it.toLong()) }
+            }
             out.writeBoolean(result.message != null)
             result.message?.let { message ->
                 out.summary(message.summary); out.text(message.text); out.writeBoolean(message.truncated)
@@ -76,7 +98,7 @@ internal object HubWire {
     internal fun decode(bytes: ByteArray): HubResult {
         if (bytes.size !in 1..MAX_BYTES) throw IOException()
         val input = DataInputStream(ByteArrayInputStream(bytes))
-        if (input.readUnsignedByte() != 6) throw IOException()
+        if (input.readUnsignedByte() != 7) throw IOException()
         val generation = input.readLong().toULong()
         val origin = input.optional(); val issuer = input.optional()
         val mailSupported = input.flag(); val transactionPending = input.flag()
@@ -107,6 +129,19 @@ internal object HubWire {
             val folder = input.text(); val cursor = input.optional()
             HubMailPage(folder, List(input.count(20)) { input.summary() }, cursor)
         } else null
+        val vaultPage = if (input.flag()) {
+            val revision = input.text(); val total = input.readLong().toULong(); val cursor = input.optional()
+            WpVaultPage(revision, List(input.count(20)) {
+                WpVaultSummary(input.text(), input.text(), input.text(), input.text(), input.flag(), input.flag())
+            }, total, cursor)
+        } else null
+        val vaultChunk = if (input.flag()) {
+            val id = input.optional(); val revision = input.text(); val offset = input.readLong().toULong(); val total = input.readLong().toULong()
+            val data = ByteArray(input.count(minOf(32768, input.available() - 4)))
+            input.readFully(data)
+            val next = if (input.flag()) input.readLong().toULong() else null
+            WpVaultChunk(id, revision, offset, total, data, next)
+        } else null
         val message = if (input.flag()) {
             val summary = input.summary(); val text = input.text(); val truncated = input.flag()
             val attachments = List(input.count(100)) {
@@ -115,7 +150,7 @@ internal object HubWire {
             HubMailMessage(summary = summary, text = text, html = input.optional(), truncated = truncated, attachments = attachments)
         } else null
         if (input.available() != 0) throw IOException()
-        return HubResult(snapshot, browser, page, message, notesSyncEligible)
+        return HubResult(snapshot, browser, page, message, notesSyncEligible, vaultPage, vaultChunk)
     }
 
     private fun DataOutputStream.summary(row: HubMailSummary) {

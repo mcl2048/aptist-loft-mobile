@@ -26,6 +26,7 @@ mod vpn;
 mod wp_account;
 pub use wp_account::WpAccount;
 pub(crate) mod wp_mail;
+pub(crate) mod wp_vault;
 pub use hub::{
     HubAction, HubError, HubMailAttachment, HubMailMessage, HubMailPage, HubMailSummary,
     HubReceipt, HubRequest, HubSession, HubSnapshot,
@@ -55,6 +56,7 @@ pub use vpn::{
     AppliedRouting, Ipv6Policy, VpnBlockedReceipt, VpnFailure, VpnReadyReceipt, VpnStartTicket,
     VpnStoppedReceipt,
 };
+pub use wp_vault::{WpVaultChunk, WpVaultPage, WpVaultSummary};
 
 pub const MAX_NODES: usize = 200;
 pub const MAX_SNAPSHOT_NODES: usize = 50;

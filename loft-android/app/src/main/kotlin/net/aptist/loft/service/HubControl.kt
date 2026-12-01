@@ -23,7 +23,8 @@ internal class HubControl(
     private val active = AtomicReference<Work?>(null)
 
     class Work(val id: Long, val action: HubAction?, val input: String?, val mailAccess: Boolean,
-        val destination: ParcelFileDescriptor?, val observer: ILoftHubEvents) {
+        val destination: ParcelFileDescriptor?, val observer: ILoftHubEvents, val stillCurrent: () -> Boolean = { true }) {
+        var protectedInput: String? = input
         val cancelled = AtomicBoolean(false)
     }
 
@@ -45,7 +46,7 @@ internal class HubControl(
                 var result: HubResult? = null
                 var code = "ok"
                 try {
-                    if (!work.cancelled.get()) result = exchange(core, work)
+                    if (!work.cancelled.get() && work.stillCurrent()) result = exchange(core, work)
                 } catch (failure: HubException) {
                     if (failure is HubException.StateUnavailable) publishCoreAvailability(core)
                     code = problem(failure)
@@ -78,7 +79,9 @@ internal class HubControl(
                     active.compareAndSet(work, null)
                     closeCoreLease()
                 }
-                if (!work.cancelled.get()) reply(work.id, work.observer, code, result)
+                try {
+                    if (!work.cancelled.get() && work.stillCurrent()) reply(work.id, work.observer, code, result)
+                } finally { result?.vaultChunk?.data?.fill(0) }
             }
         } catch (_: RejectedExecutionException) {
             closeCoreLease()
@@ -88,13 +91,14 @@ internal class HubControl(
 
     private fun exchange(core: AppCore, work: Work): HubResult {
         val action = work.action ?: return HubResult(core.hubSnapshot(), notesSyncEligible = notesEligible(core))
-        var request = core.hubBegin(action, work.input, work.mailAccess)
+        if (!work.stillCurrent()) throw IOException()
+        var request = core.hubBegin(action, work.protectedInput, work.mailAccess)
         repeat(2) {
             val receipt = try {
                 val route = if ((request.requestId shr 63) == 1uL) {
                     wordpressRoute() ?: throw WordPressRouteUnavailable()
                 } else null
-                val valid = { !work.cancelled.get() && route?.stillCurrent?.invoke() != false }
+                val valid = { !work.cancelled.get() && work.stillCurrent() && route?.stillCurrent?.invoke() != false }
                 val response = exchangeHub(request, route?.network, valid)
                 try {
                     if (!valid()) throw IOException()
@@ -107,7 +111,7 @@ internal class HubControl(
             val next = receipt.nextRequest
             if (next == null) {
                 receipt.file?.let { file -> saveFile(work, file) }
-                return HubResult(receipt.snapshot, receipt.browserUrl, receipt.page, receipt.message, notesEligible(core))
+                return HubResult(receipt.snapshot, receipt.browserUrl, receipt.page, receipt.message, notesEligible(core), receipt.vaultPage, receipt.vaultChunk)
             }
             receipt.file?.fill(0)
             request = next

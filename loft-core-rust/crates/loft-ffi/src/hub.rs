@@ -17,6 +17,12 @@ pub enum HubAction {
     MailAttachment,
     WpSignIn,
     WpLogout,
+    WpVaultList,
+    WpVaultItem,
+    WpVaultMetadata,
+    WpMailInbox,
+    WpMailTrash,
+    WpMailMessage,
 }
 
 impl From<HubAction> for loft_core::HubAction {
@@ -35,6 +41,12 @@ impl From<HubAction> for loft_core::HubAction {
             HubAction::MailAttachment => Self::MailAttachment,
             HubAction::WpSignIn => Self::WpSignIn,
             HubAction::WpLogout => Self::WpLogout,
+            HubAction::WpVaultList => Self::WpVaultList,
+            HubAction::WpVaultItem => Self::WpVaultItem,
+            HubAction::WpVaultMetadata => Self::WpVaultMetadata,
+            HubAction::WpMailInbox => Self::WpMailInbox,
+            HubAction::WpMailTrash => Self::WpMailTrash,
+            HubAction::WpMailMessage => Self::WpMailMessage,
         }
     }
 }
@@ -206,6 +218,8 @@ pub struct HubReceipt {
     pub page: Option<HubMailPage>,
     pub message: Option<HubMailMessage>,
     pub file: Option<Vec<u8>>,
+    pub vault_page: Option<WpVaultPage>,
+    pub vault_chunk: Option<WpVaultChunk>,
 }
 
 impl From<loft_core::HubReceipt> for HubReceipt {
@@ -217,6 +231,73 @@ impl From<loft_core::HubReceipt> for HubReceipt {
             page: value.page.map(Into::into),
             message: value.message.map(Into::into),
             file: value.file,
+            vault_page: value.vault_page.map(Into::into),
+            vault_chunk: value.vault_chunk.map(Into::into),
+        }
+    }
+}
+
+#[derive(uniffi::Record)]
+pub struct WpVaultSummary {
+    pub id: String,
+    pub title: String,
+    pub item_type: String,
+    pub updated_at: String,
+    pub has_totp: bool,
+    pub archived: bool,
+}
+
+impl From<loft_core::WpVaultSummary> for WpVaultSummary {
+    fn from(value: loft_core::WpVaultSummary) -> Self {
+        Self {
+            id: value.id,
+            title: value.title,
+            item_type: value.item_type,
+            updated_at: value.updated_at,
+            has_totp: value.has_totp,
+            archived: value.archived,
+        }
+    }
+}
+
+#[derive(uniffi::Record)]
+pub struct WpVaultPage {
+    pub revision: String,
+    pub items: Vec<WpVaultSummary>,
+    pub total: u64,
+    pub cursor: Option<String>,
+}
+
+impl From<loft_core::WpVaultPage> for WpVaultPage {
+    fn from(value: loft_core::WpVaultPage) -> Self {
+        Self {
+            revision: value.revision,
+            items: value.items.into_iter().map(Into::into).collect(),
+            total: value.total,
+            cursor: value.cursor,
+        }
+    }
+}
+
+#[derive(uniffi::Record)]
+pub struct WpVaultChunk {
+    pub id: Option<String>,
+    pub revision: String,
+    pub offset: u64,
+    pub total_bytes: u64,
+    pub data: Vec<u8>,
+    pub next_offset: Option<u64>,
+}
+
+impl From<loft_core::WpVaultChunk> for WpVaultChunk {
+    fn from(value: loft_core::WpVaultChunk) -> Self {
+        Self {
+            id: value.id,
+            revision: value.revision,
+            offset: value.offset,
+            total_bytes: value.total_bytes,
+            data: value.data,
+            next_offset: value.next_offset,
         }
     }
 }

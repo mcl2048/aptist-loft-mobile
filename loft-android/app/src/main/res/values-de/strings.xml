@@ -306,6 +306,13 @@
     <string name="hub_inbox">Posteingang</string>
     <string name="hub_trash">Papierkorb</string>
     <string name="hub_mail_empty">Auf dieser Seite gibt es keine Nachrichten.</string>
+    <string name="hub_mail_refresh">E-Mails aktualisieren</string>
+    <string name="hub_mail_first">Erste Seite</string>
+    <string name="hub_mail_header_value">%1$s: %2$s</string>
+    <plurals name="hub_mail_attachment_count">
+        <item quantity="one">%d Anlage</item>
+        <item quantity="other">%d Anlagen</item>
+    </plurals>
     <string name="hub_mail_next">Nächste Seite</string>
     <string name="vault_title">TOTP und Passwörter</string>
     <string name="vault_offline">Die Einträge bleiben bei Abmeldung und offline auf diesem Gerät.</string>
@@ -389,4 +396,19 @@
     <string name="wp_trust_certificate">Nicht verifizierten Zertifikaten vertrauen</string>
     <string name="wp_certificate_help">Die HTTPS-Zertifikatsprüfung für diese WordPress-Website überspringen.</string>
     <string name="wp_route_unavailable">Die VPN-Route ist nicht verfügbar. Wenn das VPN nur für ausgewählte Apps aktiv ist, LOFT zur Liste hinzufügen.</string>
+    <string name="my_vault_title">My Vault</string>
+    <string name="my_vault_scope">Schreibgeschützte Synchronisierung mit WordPress. Aktualisieren lädt die neueste Serverversion; alle Originalfelder bleiben zugänglich.</string>
+    <string name="my_vault_sign_in">Melden Sie sich bei Ihrem WordPress-Konto an, um My Vault zu öffnen.</string>
+    <string name="my_vault_back">Zurück</string>
+    <string name="my_vault_refresh">Neueste Daten laden</string>
+    <string name="my_vault_progress">%1$d / %2$d Bytes</string>
+    <string name="my_vault_error">Diese Version kann nicht geladen werden. Aktualisieren Sie und prüfen Sie Konto, Verbindung oder App-Sperre.</string>
+    <string name="my_vault_reveal">Wert anzeigen</string>
+    <string name="my_vault_hide">Wert verbergen</string>
+    <string name="my_vault_raw">Original-JSON, auf mehrere Seiten verteilt</string>
+    <string name="my_vault_all_json">Vollständiges Original-JSON anzeigen</string>
+    <string name="my_vault_open_group">Felder öffnen</string>
+    <string name="my_vault_open_value">Geschützten Wert öffnen</string>
+    <string name="my_vault_count">%1$s Einträge</string>
+    <string name="my_vault_metadata">Ordner und Tresormetadaten</string>
 </resources>

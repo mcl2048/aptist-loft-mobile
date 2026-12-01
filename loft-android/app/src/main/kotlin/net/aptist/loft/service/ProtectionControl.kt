@@ -31,6 +31,16 @@ internal class ProtectionControl {
     fun capture(controller: Any, epoch: Long): Session? =
         visible.get()?.takeIf { it.controller === controller && it.epoch == epoch }
 
+    fun captureCurrent(controller: Any?, area: ProtectedArea): Session? =
+        visible.get()?.takeIf { it.controller === controller && it.area == area }
+
+    fun wordpressVaultLease(core: AppCore, session: Session): String {
+        val lease = session.challenge?.takeIf { isCurrent(session) && session.area == ProtectedArea.MY_VAULT }
+            ?: throw ProtectedPageClosed()
+        core.protectionRequire(ProtectionScope.VAULT, lease)
+        return lease
+    }
+
     fun isCurrent(session: Session): Boolean = visible.get() === session
 
     fun retire(core: AppCore?) {
@@ -127,7 +137,7 @@ internal class ProtectionControl {
 
     private fun scope(area: ProtectedArea): ProtectionScope? = when (area) {
         ProtectedArea.SETTINGS -> null
-        ProtectedArea.VAULT -> ProtectionScope.VAULT
+        ProtectedArea.VAULT, ProtectedArea.MY_VAULT -> ProtectionScope.VAULT
         ProtectedArea.NOTES -> ProtectionScope.NOTES
     }
 

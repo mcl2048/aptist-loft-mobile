@@ -1,10 +1,17 @@
-# LOFT mobile · 0.1.10-LYNX
+# LOFT mobile · 0.1.11-LYNX
+
+
+## 0.1.11-LYNX · WordPress My Vault and Mail
+
+My Vault is a separate protected module for the signed-in WordPress user's loft-key records. It reads server-authoritative, revision-pinned pages and complete records, including notes, TOTP, card/profile fields, folders and unknown extensions. It never writes a mobile copy over WordPress. All fields have a nested viewer and a complete original JSON view; large values continue across pages. One visible record is held in memory and cleared when its page, protection lease or account closes. The existing offline TOTP/password vault and Hub sync remain separate. [My Vault contract](docs/contracts/wp-vault.md)
+
+Mail opens Inbox and checks it automatically, with a 60-second refresh only while its first page is visible. Its native reading pane adapts to available width. Explicit WordPress actions prevent expired WordPress sessions from falling through to a Portal mailbox. [Release report](report/loftmobile-1201-vault.md)
 
 LOFT is a native Android application framework with Rust-owned business state and source-pinned Go VPN adapters. Task `loftmobile-1125-01` builds the foundation against local `guide/guide.md` v3.6 and `guide/ui-design.md`. The complete P0–P5 product roadmap has separate implementation and device gates.
 
 WordPress login now opens a PVS dialog when the IDP requests verification and keeps it open after a rejected code so the user can retry. The optional **Trust unverified certificates** switch applies to the selected WordPress site. [Release report](report/loftmobile-0.1.10.md)
 
-The signed ARM64 Release is `bin/loft.apk`, versionCode 11, SHA-256 `4c5826148669b550bc6a0bdfde2d2e249c9f86fab7f94c5fcc4fc2a87924cd7a`. [APK verification](docs/validation/apk-0.1.10-release.json)
+The signed ARM64 Release is `bin/loft.apk`, versionCode 12, SHA-256 `1b6c6a49bbf5686aeb2e606972f4b481995a8069641c57273a47fa59c9cb3705`. [APK verification](docs/validation/apk-0.1.11-release.json)
 
 Task `loftphp-1130-08` pairs LOFT mobile with WordPress LOFTOS 5.0.12. Settings provides WordPress IDP login and Workspace palettes for system, light and dark appearance. The Mail module reads the signed-in owner's Inbox, Trash and HTML or plain text. The same session renews during successful mail reads and is restored from encrypted storage. VPN recovery reauthenticates the same node after a temporary failure. [Release report](report/loftmobile-1130-08.md)
 
@@ -58,7 +65,7 @@ The added-memory ledger is 8 MiB, including a fixed 528 KiB non-domain address q
 
 QR, the 512 KiB Android FD-import path, live TUN replacement, automatic reconnect, Shield/attestation and Gateway policy integration remain roadmap items. Portal confidential OAuth keeps the administrator client secret and upstream user bearer in the Worker. The APP confirms compatibility over HTTPS and stores a durable Hub-only session after user consent. Portal mail access retains its own short deadline.
 
-Portal `notifyUnread` writes a database marker, not a mobile event. Real new-mail push still needs a successful-publication event source, Rust subscription authority and an actual configured provider. The framework does not poll mail or initialize an unconfigured push service. API29 passed actual Blocked/Connected foreground notifications, four-language text, hidden-UI continuity and notification PendingIntent Stop/removal; API33+ denial, status-bar rendering and physical background survival remain separate acceptance.
+Portal `notifyUnread` writes a database marker, not a mobile event. Real new-mail push still needs a successful-publication event source, Rust subscription authority and an actual configured provider. Mail now checks the first Inbox page every 60 seconds while the Mail screen is visible and authenticated. It stops on backgrounding, account change, message detail, Trash and later pages; it does not initialize an unconfigured push service. API29 passed actual Blocked/Connected foreground notifications, four-language text, hidden-UI continuity and notification PendingIntent Stop/removal; API33+ denial, status-bar rendering and physical background survival remain separate acceptance.
 
 ## Build and development
 
