@@ -33,6 +33,37 @@ internal class MyVaultDocument(private val bytes: ByteArray) {
     fun clear() = bytes.fill(0)
     fun container(span: Span) = span.kind == '{' || span.kind == '['
 
+    fun namedFields(span: Span, names: Set<String>): Map<String, Span> {
+        if (span.kind != '{') return emptyMap()
+        val matches = LinkedHashMap<String, Span>()
+        var position = space(span.start + 1)
+        while (char(position) != '}') {
+            val nameEnd = stringEnd(position)
+            val name = if (nameEnd - position <= 1024) decode(position, nameEnd, 1024) else null
+            position = space(nameEnd)
+            if (char(position) != ':') throw IOException()
+            val start = space(position + 1)
+            val end = scan(start, 0)
+            if (name != null && name in names) matches.putIfAbsent(name, Span(start, end, char(start)))
+            if (matches.size == names.size) break
+            position = space(end)
+            if (char(position) == '}') break
+            if (char(position) != ',') throw IOException()
+            position = space(position + 1)
+        }
+        return matches
+    }
+
+    fun hasValue(span: Span): Boolean = span.kind != 'n' &&
+        (span.kind != '"' || span.end - span.start > 2)
+
+    fun isLong(span: Span): Boolean = span.end - span.start > VALUE_PAGE_BYTES
+
+    fun scalarValue(span: Span, maxBytes: Int): String? {
+        if (container(span) || span.end - span.start > maxBytes) return null
+        return decode(span.start, span.end, maxBytes)
+    }
+
     /** Cursor is a child ordinal, keeping UI state bounded even with millions of scalar fields. */
     fun children(span: Span, cursor: Int? = null): Children {
         if (!container(span)) throw IOException()
@@ -63,13 +94,13 @@ internal class MyVaultDocument(private val bytes: ByteArray) {
         return Children(rows, null)
     }
 
-    fun value(span: Span, offset: Int): Value {
+    fun value(span: Span, offset: Int, original: Boolean = false): Value {
         if (offset < 0 || offset > span.end - span.start) throw IOException()
-        if (offset == 0 && span.end - span.start <= 8192) {
-            return Value(decode(span.start, span.end, 8192), null, false)
+        if (!original && offset == 0 && !isLong(span)) {
+            return Value(decode(span.start, span.end, VALUE_PAGE_BYTES), null, false)
         }
         val start = span.start + offset
-        var end = minOf(span.end, start + 8192)
+        var end = minOf(span.end, start + VALUE_PAGE_BYTES)
         // Boundaries always begin at a UTF-8 code point, including subsequent pages.
         while (end < span.end && (bytes[end].toInt() and 0xc0) == 0x80) end--
         val text = Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes, start, end - start)).toString()
@@ -155,4 +186,6 @@ internal class MyVaultDocument(private val bytes: ByteArray) {
     }
     private fun char(position: Int) = if (position in bytes.indices) (bytes[position].toInt() and 255).toChar() else '\u0000'
     private fun space(start: Int): Int { var p = start; while (char(p) in " \t\r\n") p++; return p }
+
+    private companion object { const val VALUE_PAGE_BYTES = 8192 }
 }

@@ -65,7 +65,7 @@ enum Phase {
 }
 
 pub enum VaultSyncReceipt {
-    Complete(VaultSyncStep),
+    Complete(Box<VaultSyncStep>),
     Compute(Box<VaultSyncWork>),
 }
 
@@ -164,7 +164,7 @@ impl CoreState {
         body: Vec<u8>,
     ) -> Result<VaultSyncStep, VaultError> {
         match self.vault_sync_accept(request_id, status, media_type, body)? {
-            VaultSyncReceipt::Complete(step) => Ok(step),
+            VaultSyncReceipt::Complete(step) => Ok(*step),
             VaultSyncReceipt::Compute(work) => self.vault_sync_commit(work.compute()),
         }
     }
@@ -234,7 +234,9 @@ impl CoreState {
                     };
                     let request = active.request("GET", Vec::new());
                     self.vault_sync.active = Some(active);
-                    return Ok(VaultSyncReceipt::Complete(self.sync_step(Some(request))));
+                    return Ok(VaultSyncReceipt::Complete(Box::new(
+                        self.sync_step(Some(request)),
+                    )));
                 }
                 let applied: Applied =
                     serde_json::from_slice(&body).map_err(|_| VaultError::NetworkUnavailable)?;
@@ -242,7 +244,7 @@ impl CoreState {
                     return Err(VaultError::NetworkUnavailable);
                 }
                 self.commit_vault(next)?;
-                Ok(VaultSyncReceipt::Complete(self.sync_step(None)))
+                Ok(VaultSyncReceipt::Complete(Box::new(self.sync_step(None))))
             }
         }
     }
@@ -431,6 +433,7 @@ impl Active {
             body,
             max_response_bytes: WIRE_LIMIT as u32,
             if_none_match: None,
+            if_match: None,
             requested_capabilities: None,
             certificate_pin: None,
             trust_unverified_certificate: false,

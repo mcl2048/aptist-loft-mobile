@@ -282,7 +282,7 @@ pub struct NotesSyncUpdate {
 }
 
 pub enum NotesSyncReceipt {
-    Complete(NotesSyncStep),
+    Complete(Box<NotesSyncStep>),
     Compute(Box<NotesSyncWork>),
 }
 
@@ -618,7 +618,9 @@ impl CoreState {
                     && !profile.dirty
                     && !profile.pairing
                 {
-                    return Ok(NotesSyncReceipt::Complete(self.notes_sync_step(None)));
+                    return Ok(NotesSyncReceipt::Complete(Box::new(
+                        self.notes_sync_step(None),
+                    )));
                 }
                 let profile = profile.clone();
                 self.notes_sync.computing = Some(active.id);
@@ -655,10 +657,10 @@ impl CoreState {
                 profile.code_ready = true;
                 profile.finish_revision(receipt.revision);
                 self.commit_notes(next)?;
-                Ok(NotesSyncReceipt::Complete(NotesSyncStep {
+                Ok(NotesSyncReceipt::Complete(Box::new(NotesSyncStep {
                     reset_completed: true,
                     ..self.notes_sync_step(None)
-                }))
+                })))
             }
             Phase::Reset if status == 409 => {
                 let mut next = self.notes.clone();
@@ -678,7 +680,9 @@ impl CoreState {
                     return Err(SecureError::StaleGeneration);
                 }
                 self.commit_sync_profile(active.scope, profile)?;
-                Ok(NotesSyncReceipt::Complete(self.notes_sync_step(None)))
+                Ok(NotesSyncReceipt::Complete(Box::new(
+                    self.notes_sync_step(None),
+                )))
             }
             _ => Err(SecureError::InvalidInput),
         }
@@ -808,6 +812,7 @@ impl Active {
             body,
             max_response_bytes: WIRE_LIMIT as u32,
             if_none_match,
+            if_match: None,
             requested_capabilities: None,
             certificate_pin: None,
             trust_unverified_certificate: false,

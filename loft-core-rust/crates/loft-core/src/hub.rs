@@ -33,6 +33,8 @@ pub enum HubAction {
     WpMailInbox,
     WpMailTrash,
     WpMailMessage,
+    WpVaultAccess,
+    WpVaultUpdate,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -67,6 +69,7 @@ pub struct HubRequest {
     pub body: Vec<u8>,
     pub max_response_bytes: u32,
     pub if_none_match: Option<String>,
+    pub if_match: Option<String>,
     pub requested_capabilities: Option<String>,
     pub certificate_pin: Option<String>,
     pub trust_unverified_certificate: bool,
@@ -103,6 +106,7 @@ pub struct HubReceipt {
     pub file: Option<Vec<u8>>,
     pub vault_page: Option<crate::WpVaultPage>,
     pub vault_chunk: Option<crate::WpVaultChunk>,
+    pub vault_saved: Option<crate::WpVaultSaved>,
 }
 
 pub struct HubMailPage {
@@ -156,9 +160,10 @@ impl CoreState {
         input: Option<String>,
         mail_access: bool,
     ) -> Result<HubRequest, HubError> {
+        let input = input.map(Zeroizing::new);
         self.wp_account.expire();
         if self.wp_account.handles(action) {
-            return self.wp_begin(action, input.as_deref());
+            return self.wp_begin(action, input.as_deref().map(String::as_str));
         }
         if action == HubAction::Logout && self.hub.durable_session().is_some() {
             self.commit_private(PrivateRecord::Hub, None)
@@ -169,8 +174,12 @@ impl CoreState {
             .server_candidate
             .as_deref()
             .ok_or(HubError::NoServer)?;
-        self.hub
-            .begin(origin, action, input.as_deref(), mail_access)
+        self.hub.begin(
+            origin,
+            action,
+            input.as_deref().map(String::as_str),
+            mail_access,
+        )
     }
 
     pub fn hub_finish(
@@ -527,6 +536,7 @@ impl HubState {
             body: Vec::new(),
             max_response_bytes: MAX_AUTH_BYTES,
             if_none_match: None,
+            if_match: None,
             requested_capabilities: None,
             certificate_pin: None,
             trust_unverified_certificate: false,
@@ -539,7 +549,9 @@ impl HubState {
             | HubAction::WpVaultMetadata
             | HubAction::WpMailInbox
             | HubAction::WpMailTrash
-            | HubAction::WpMailMessage => return Err(HubError::InvalidInput),
+            | HubAction::WpMailMessage
+            | HubAction::WpVaultAccess
+            | HubAction::WpVaultUpdate => return Err(HubError::InvalidInput),
             HubAction::Discover => {
                 request.url.push_str(DISCOVERY);
                 request.requested_capabilities = Some("notes-sync/2".into());
@@ -700,6 +712,7 @@ impl HubState {
                         body: Vec::new(),
                         max_response_bytes: MAX_AUTH_BYTES,
                         if_none_match: None,
+                        if_match: None,
                         requested_capabilities: Some("notes-sync/1".into()),
                         certificate_pin: None,
                         trust_unverified_certificate: false,
@@ -858,6 +871,7 @@ impl HubState {
             file,
             vault_page: None,
             vault_chunk: None,
+            vault_saved: None,
         })
     }
 

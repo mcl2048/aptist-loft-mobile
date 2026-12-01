@@ -254,7 +254,7 @@ impl AppCore {
             state.vault_sync_accept(request_id, status, media_type.as_deref(), body)?
         };
         let step = match receipt {
-            loft_core::VaultSyncReceipt::Complete(step) => step,
+            loft_core::VaultSyncReceipt::Complete(step) => *step,
             loft_core::VaultSyncReceipt::Compute(work) => {
                 let result = work.compute();
                 let mut state = self.state.lock().map_err(|_| VaultError::Unavailable)?;

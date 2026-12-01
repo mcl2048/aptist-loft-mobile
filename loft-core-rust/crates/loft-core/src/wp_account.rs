@@ -18,6 +18,7 @@ pub struct WpAccount {
     pub username: Option<String>,
     pub generation: u64,
     pub expires_in_seconds: u32,
+    pub vault_write_enabled: bool,
 }
 
 #[derive(Deserialize)]
@@ -57,6 +58,8 @@ struct Session {
     username: String,
     bearer: String,
     expires_at: u64,
+    #[serde(default)]
+    vault_write_enabled: bool,
 }
 impl Drop for Session {
     fn drop(&mut self) {
@@ -179,6 +182,7 @@ impl State {
             trust_unverified_certificate: profile.trust_unverified_certificate,
             username: session.map(|session| session.username.clone()),
             generation: self.generation,
+            vault_write_enabled: session.is_some_and(|session| session.vault_write_enabled),
             expires_in_seconds: session.map_or(0, |session| {
                 session.expires_at.saturating_sub(unix_time()) as u32
             }),
@@ -218,6 +222,8 @@ impl State {
                 | HubAction::WpMailInbox
                 | HubAction::WpMailTrash
                 | HubAction::WpMailMessage
+                | HubAction::WpVaultAccess
+                | HubAction::WpVaultUpdate
         ) || (self
             .profile
             .as_ref()
@@ -259,6 +265,13 @@ impl CoreState {
         action: HubAction,
         input: Option<&str>,
     ) -> Result<HubRequest, HubError> {
+        // Read-only is a local safety decision even while a previous network operation drains.
+        if action == HubAction::WpVaultAccess {
+            let operation = self.wp_account.vault.operation(action, input)?;
+            if operation.access_enabled() == Some(false) {
+                self.wp_vault_read_only(operation.lease())?;
+            }
+        }
         if self.wp_account.pending.is_some() {
             return Err(HubError::Busy);
         }
@@ -278,6 +291,7 @@ impl CoreState {
             body: vec![],
             max_response_bytes: MAX_REPLY,
             if_none_match: None,
+            if_match: None,
             requested_capabilities: None,
             certificate_pin: None,
             trust_unverified_certificate: false,
@@ -347,18 +361,28 @@ impl CoreState {
                 Operation::Logout
             } else if matches!(
                 action,
-                HubAction::WpVaultList | HubAction::WpVaultItem | HubAction::WpVaultMetadata
+                HubAction::WpVaultList
+                    | HubAction::WpVaultItem
+                    | HubAction::WpVaultMetadata
+                    | HubAction::WpVaultAccess
+                    | HubAction::WpVaultUpdate
             ) {
-                let vault = self.wp_account.vault.operation(action, input)?;
+                let mut vault = self.wp_account.vault.operation(action, input)?;
                 self.protection_require(ProtectionScope::Vault, vault.lease())
                     .map_err(|_| HubError::AccessDenied)?;
-                request.method = "GET".into();
+                if vault.is_update() && !session.vault_write_enabled {
+                    return Err(HubError::AccessDenied);
+                }
+                request.method = vault.method().into();
                 request.url = format!(
                     "{}/{}",
                     profile.base_url,
                     vault.url_suffix().trim_start_matches('/')
                 );
                 request.max_response_bytes = vault.response_limit();
+                request.if_match = vault.if_match();
+                request.body = vault.take_body();
+                self.wp_account.vault.admit(&vault);
                 Operation::Vault(vault)
             } else {
                 let mail_action = match action {
@@ -431,6 +455,7 @@ impl CoreState {
         let mut message = None;
         let mut vault_page = None;
         let mut vault_chunk = None;
+        let mut vault_saved = None;
         match operation {
             Operation::Logout if matches!(status, 200 | 401) => {}
             Operation::Login(_) if status != 200 => {
@@ -473,6 +498,7 @@ impl CoreState {
                     username: login.user.username,
                     bearer: login.access_token,
                     expires_at: login.expires_at,
+                    vault_write_enabled: false,
                 });
                 self.store_wp_profile(profile)?;
             }
@@ -497,9 +523,22 @@ impl CoreState {
             Operation::Vault(vault) => {
                 self.protection_require(ProtectionScope::Vault, vault.lease())
                     .map_err(|_| HubError::AccessDenied)?;
+                if vault.is_update()
+                    && !self
+                        .wp_account
+                        .profile
+                        .as_ref()
+                        .and_then(|profile| profile.session.as_ref())
+                        .is_some_and(|session| session.vault_write_enabled)
+                {
+                    return Err(HubError::AccessDenied);
+                }
                 if status != 200 || !is_json || body.len() > vault.response_limit() as usize {
                     if status == 409 {
                         self.wp_account.vault = wp_vault::State::default();
+                    }
+                    if status == 403 && vault.is_update() {
+                        self.set_wp_vault_write_enabled(false)?;
                     }
                     return Err(match status {
                         403 => HubError::AccessDenied,
@@ -518,6 +557,10 @@ impl CoreState {
                 match receipt {
                     wp_vault::Receipt::Page(value) => vault_page = Some(value),
                     wp_vault::Receipt::Chunk(value) => vault_chunk = Some(value),
+                    wp_vault::Receipt::Access(enabled) => {
+                        self.set_wp_vault_write_enabled(enabled)?
+                    }
+                    wp_vault::Receipt::Saved(value) => vault_saved = Some(value),
                 }
             }
             _ => return Err(HubError::InvalidResponse),
@@ -531,11 +574,48 @@ impl CoreState {
             file: None,
             vault_page,
             vault_chunk,
+            vault_saved,
         })
     }
 
     pub(crate) fn is_wp_request(id: u64) -> bool {
         id & REQUEST_SCOPE != 0
+    }
+
+    pub fn wp_vault_read_only(&mut self, lease: &str) -> Result<(), HubError> {
+        self.protection_require(ProtectionScope::Vault, lease)
+            .map_err(|_| HubError::AccessDenied)?;
+        // A grant receipt already in flight must not re-enable writes after this local decision.
+        self.wp_account.pending = None;
+        self.set_wp_vault_write_enabled(false)
+    }
+
+    fn set_wp_vault_write_enabled(&mut self, enabled: bool) -> Result<(), HubError> {
+        let mut profile = self
+            .wp_account
+            .profile
+            .clone()
+            .ok_or(HubError::NotSignedIn)?;
+        let session = profile.session.as_mut().ok_or(HubError::NotSignedIn)?;
+        if session.vault_write_enabled == enabled {
+            return Ok(());
+        }
+        session.vault_write_enabled = enabled;
+        let data =
+            Zeroizing::new(serde_json::to_vec(&profile).map_err(|_| HubError::InvalidResponse)?);
+        if self
+            .commit_private(PrivateRecord::WordPress, Some(data.as_slice()))
+            .is_err()
+        {
+            // Failure to record a local revocation must never leave live write authority.
+            if !enabled {
+                self.wp_account.profile = Some(profile);
+            }
+            self.local_storage_failed = true;
+            return Err(HubError::StateUnavailable);
+        }
+        self.wp_account.profile = Some(profile);
+        Ok(())
     }
 
     fn renew_wp_session(&mut self, expiry: u64) -> Result<(), HubError> {

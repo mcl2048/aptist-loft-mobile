@@ -23,6 +23,8 @@ pub enum HubAction {
     WpMailInbox,
     WpMailTrash,
     WpMailMessage,
+    WpVaultAccess,
+    WpVaultUpdate,
 }
 
 impl From<HubAction> for loft_core::HubAction {
@@ -47,6 +49,8 @@ impl From<HubAction> for loft_core::HubAction {
             HubAction::WpMailInbox => Self::WpMailInbox,
             HubAction::WpMailTrash => Self::WpMailTrash,
             HubAction::WpMailMessage => Self::WpMailMessage,
+            HubAction::WpVaultAccess => Self::WpVaultAccess,
+            HubAction::WpVaultUpdate => Self::WpVaultUpdate,
         }
     }
 }
@@ -117,6 +121,7 @@ pub struct HubRequest {
     pub body: Vec<u8>,
     pub max_response_bytes: u32,
     pub if_none_match: Option<String>,
+    pub if_match: Option<String>,
     pub requested_capabilities: Option<String>,
     pub certificate_pin: Option<String>,
     pub trust_unverified_certificate: bool,
@@ -133,6 +138,7 @@ impl From<loft_core::HubRequest> for HubRequest {
             body: value.body,
             max_response_bytes: value.max_response_bytes,
             if_none_match: value.if_none_match,
+            if_match: value.if_match,
             requested_capabilities: value.requested_capabilities,
             certificate_pin: value.certificate_pin,
             trust_unverified_certificate: value.trust_unverified_certificate,
@@ -174,12 +180,14 @@ pub struct WpAccount {
     pub username: Option<String>,
     pub generation: u64,
     pub expires_in_seconds: u32,
+    pub vault_write_enabled: bool,
 }
 impl From<loft_core::WpAccount> for WpAccount {
     fn from(value: loft_core::WpAccount) -> Self {
         Self {
             base_url: value.base_url,
             trust_unverified_certificate: value.trust_unverified_certificate,
+            vault_write_enabled: value.vault_write_enabled,
             username: value.username,
             generation: value.generation,
             expires_in_seconds: value.expires_in_seconds,
@@ -220,6 +228,7 @@ pub struct HubReceipt {
     pub file: Option<Vec<u8>>,
     pub vault_page: Option<WpVaultPage>,
     pub vault_chunk: Option<WpVaultChunk>,
+    pub vault_saved: Option<WpVaultSaved>,
 }
 
 impl From<loft_core::HubReceipt> for HubReceipt {
@@ -233,6 +242,26 @@ impl From<loft_core::HubReceipt> for HubReceipt {
             file: value.file,
             vault_page: value.vault_page.map(Into::into),
             vault_chunk: value.vault_chunk.map(Into::into),
+            vault_saved: value.vault_saved.map(Into::into),
+        }
+    }
+}
+
+#[derive(uniffi::Record)]
+pub struct WpVaultSaved {
+    pub operation_id: String,
+    pub id: String,
+    pub revision: String,
+    pub applied: bool,
+}
+
+impl From<loft_core::WpVaultSaved> for WpVaultSaved {
+    fn from(value: loft_core::WpVaultSaved) -> Self {
+        Self {
+            operation_id: value.operation_id,
+            id: value.id,
+            revision: value.revision,
+            applied: value.applied,
         }
     }
 }
@@ -390,6 +419,11 @@ impl From<loft_core::HubMailAttachment> for HubMailAttachment {
 
 #[uniffi::export]
 impl AppCore {
+    pub fn wp_vault_read_only(&self, lease: String) -> Result<(), HubError> {
+        let mut state = self.state.lock().map_err(|_| HubError::StateUnavailable)?;
+        Ok(state.wp_vault_read_only(&zeroize::Zeroizing::new(lease))?)
+    }
+
     pub fn hub_begin(
         &self,
         action: HubAction,

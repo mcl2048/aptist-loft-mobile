@@ -8,6 +8,7 @@ import net.aptist.loft.core.generated.HubSession
 import net.aptist.loft.core.generated.HubSnapshot
 import net.aptist.loft.core.generated.WpVaultPage
 import net.aptist.loft.core.generated.WpVaultSummary
+import net.aptist.loft.core.generated.WpVaultSaved
 import net.aptist.loft.core.generated.WpVaultChunk
 import net.aptist.loft.core.generated.WpAccount
 import java.io.ByteArrayInputStream
@@ -25,6 +26,7 @@ internal class HubResult(
     val notesSyncEligible: Boolean = false,
     val vaultPage: WpVaultPage? = null,
     val vaultChunk: WpVaultChunk? = null,
+    val vaultSaved: WpVaultSaved? = null,
 )
 
 internal object HubWire {
@@ -34,7 +36,7 @@ internal object HubWire {
     internal fun encode(result: HubResult): ByteArray {
         val bytes = ByteArrayOutputStream()
         DataOutputStream(bytes).use { out ->
-            out.writeByte(7)
+            out.writeByte(8)
             with(result.snapshot) {
                 out.writeLong(generation.toLong())
                 out.optional(origin); out.optional(issuer)
@@ -56,6 +58,7 @@ internal object HubWire {
                     out.optional(it.username)
                     out.writeLong(it.generation.toLong())
                     out.writeInt(it.expiresInSeconds.toInt())
+                    out.writeBoolean(it.vaultWriteEnabled)
                 }
             }
             out.writeBoolean(result.notesSyncEligible)
@@ -83,6 +86,10 @@ internal object HubWire {
                 out.writeInt(chunk.data.size); out.write(chunk.data)
                 out.writeBoolean(chunk.nextOffset != null); chunk.nextOffset?.let { out.writeLong(it.toLong()) }
             }
+            out.writeBoolean(result.vaultSaved != null)
+            result.vaultSaved?.let { saved ->
+                out.text(saved.operationId); out.text(saved.id); out.text(saved.revision); out.writeBoolean(saved.applied)
+            }
             out.writeBoolean(result.message != null)
             result.message?.let { message ->
                 out.summary(message.summary); out.text(message.text); out.writeBoolean(message.truncated)
@@ -98,7 +105,7 @@ internal object HubWire {
     internal fun decode(bytes: ByteArray): HubResult {
         if (bytes.size !in 1..MAX_BYTES) throw IOException()
         val input = DataInputStream(ByteArrayInputStream(bytes))
-        if (input.readUnsignedByte() != 7) throw IOException()
+        if (input.readUnsignedByte() != 8) throw IOException()
         val generation = input.readLong().toULong()
         val origin = input.optional(); val issuer = input.optional()
         val mailSupported = input.flag(); val transactionPending = input.flag()
@@ -111,7 +118,7 @@ internal object HubWire {
         } else null
         val notesDiscoveryRequired = input.flag()
         val wpAccount = if (input.flag()) {
-            WpAccount(input.text(), input.flag(), input.optional(), input.readLong().toULong(), input.readInt().toUInt())
+            WpAccount(input.text(), input.flag(), input.optional(), input.readLong().toULong(), input.readInt().toUInt(), input.flag())
         } else null
         val snapshot = HubSnapshot(
             generation = generation,
@@ -142,6 +149,7 @@ internal object HubWire {
             val next = if (input.flag()) input.readLong().toULong() else null
             WpVaultChunk(id, revision, offset, total, data, next)
         } else null
+        val vaultSaved = if (input.flag()) WpVaultSaved(input.text(), input.text(), input.text(), input.flag()) else null
         val message = if (input.flag()) {
             val summary = input.summary(); val text = input.text(); val truncated = input.flag()
             val attachments = List(input.count(100)) {
@@ -150,7 +158,7 @@ internal object HubWire {
             HubMailMessage(summary = summary, text = text, html = input.optional(), truncated = truncated, attachments = attachments)
         } else null
         if (input.available() != 0) throw IOException()
-        return HubResult(snapshot, browser, page, message, notesSyncEligible, vaultPage, vaultChunk)
+        return HubResult(snapshot, browser, page, message, notesSyncEligible, vaultPage, vaultChunk, vaultSaved)
     }
 
     private fun DataOutputStream.summary(row: HubMailSummary) {

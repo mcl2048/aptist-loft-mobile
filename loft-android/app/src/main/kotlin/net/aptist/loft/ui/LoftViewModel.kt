@@ -275,6 +275,7 @@ class LoftViewModel(application: Application) : AndroidViewModel(application) {
         mutable.value = state.copy(presentation = state.presentation.copy(navigation = state.presentation.navigation.keepEditing()))
     }
     private fun dirty(state: LoftUiState): Boolean = when (state.presentation.navigation.page) {
+        Page.MY_VAULT -> myVault.editorOpen
         Page.IMPORT_NODE -> state.importText.isNotBlank()
         Page.ROUTING -> state.presentation.routingDraft?.dirty == true
         Page.ACCOUNT -> state.serverText != state.native?.core?.serverAddress.orEmpty()

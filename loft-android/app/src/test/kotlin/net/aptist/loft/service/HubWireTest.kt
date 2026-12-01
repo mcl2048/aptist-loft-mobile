@@ -42,7 +42,7 @@ class HubWireTest {
             mailAccess = false, mailAvailable = false, expiresInSeconds = 0u,
         ), notesDiscoveryRequired = true)
         val encoded = HubWire.encode(HubResult(identityOnly))
-        assertEquals(7, encoded.first().toInt())
+        assertEquals(8, encoded.first().toInt())
         val projected = HubWire.decode(encoded).snapshot
         assertTrue(projected.notesDiscoveryRequired)
         val restored = checkNotNull(projected.session)
@@ -77,6 +77,16 @@ class HubWireTest {
         assertEquals(chunk.totalBytes, decoded.totalBytes)
         assertEquals(chunk.nextOffset, decoded.nextOffset)
         assertThrows(IOException::class.java) { HubWire.decode(encoded + byteArrayOf(0)) }
+    }
+
+    @Test fun vaultWriteAuthorityAndAppliedReceiptCrossThePrivateBoundary() {
+        val account = net.aptist.loft.core.generated.WpAccount("https://wp.invalid", false, "owner", 7uL, 3600u, true)
+        val saved = net.aptist.loft.core.generated.WpVaultSaved("b".repeat(32), "record:3", "a".repeat(64), true)
+        val value = HubWire.decode(HubWire.encode(HubResult(profile.copy(wpAccount = account), vaultSaved = saved)))
+        assertTrue(value.snapshot.wpAccount!!.vaultWriteEnabled)
+        assertEquals(saved, value.vaultSaved)
+        val readOnly = HubWire.decode(HubWire.encode(HubResult(profile.copy(wpAccount = account.copy(vaultWriteEnabled = false)))))
+        assertFalse(readOnly.snapshot.wpAccount!!.vaultWriteEnabled)
     }
 
 }

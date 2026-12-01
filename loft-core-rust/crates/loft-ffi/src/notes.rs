@@ -394,7 +394,7 @@ impl AppCore {
             state.notes_sync_accept(request_id, status, media_type.as_deref(), body)?
         };
         let step = match receipt {
-            loft_core::NotesSyncReceipt::Complete(step) => step,
+            loft_core::NotesSyncReceipt::Complete(step) => *step,
             loft_core::NotesSyncReceipt::Compute(work) => {
                 let update = work.compute();
                 let mut state = self.state.lock().map_err(|_| SecureError::Unavailable)?;

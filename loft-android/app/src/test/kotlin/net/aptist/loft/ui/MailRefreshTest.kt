@@ -18,7 +18,7 @@ import org.junit.Test
 
 class MailRefreshTest {
     private val portal = HubSession("portal-reader", "reader@example.invalid", true, true, 60u, durable = true)
-    private val wordpress = WpAccount("https://wordpress.invalid", false, "wp-reader", 7u, 60u)
+    private val wordpress = WpAccount("https://wordpress.invalid", false, "wp-reader", 7u, 60u, false)
     private val snapshot = HubSnapshot(
         generation = 1u,
         origin = "https://hub.invalid",

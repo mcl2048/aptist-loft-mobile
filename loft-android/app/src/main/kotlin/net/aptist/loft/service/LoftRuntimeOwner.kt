@@ -316,27 +316,39 @@ class LoftRuntimeOwner private constructor(context: Context) {
     fun executeHub(requestId: Long, name: String, input: String?, mailAccess: Boolean,
         destination: ParcelFileDescriptor?, observer: ILoftHubEvents) {
         val action = HubAction.entries.firstOrNull { it.name == name }
-        val vaultAction = name in setOf("WP_VAULT_LIST", "WP_VAULT_ITEM", "WP_VAULT_METADATA")
+        val vaultAction = name in setOf("WP_VAULT_LIST", "WP_VAULT_ITEM", "WP_VAULT_METADATA", "WP_VAULT_ACCESS", "WP_VAULT_UPDATE")
         val session = if (vaultAction) protection.captureCurrent(uiController.get(), ProtectedArea.MY_VAULT) else null
         val work = HubControl.Work(requestId, action, input, mailAccess, destination, observer) {
             !vaultAction || (session != null && protection.isCurrent(session))
         }
         if (vaultAction && session == null) { hub.reject(work, "access_denied"); return }
+        val readOnlyIngress = name == "WP_VAULT_ACCESS" && runCatching {
+            org.json.JSONObject(input ?: "{}").getBoolean("write_enabled") == false
+        }.getOrDefault(false)
         val savesFile = action == HubAction.MAIL_CONTENT || action == HubAction.MAIL_ATTACHMENT
-        if (requestId <= 0 || (name.isNotEmpty() && action == null) || (input?.length ?: 0) > 4096 ||
+        if (requestId <= 0 || (name.isNotEmpty() && action == null) || !HubInputAdmission.valid(name, input) ||
             savesFile != (destination != null)) {
             hub.reject(work, "invalid_request"); return
         }
-        if (!hub.reserve(work)) { hub.reject(work, "busy"); return }
+        // Revoking local write authority must run even while a previous network call drains.
+        if (readOnlyIngress) hub.cancel()
+        else if (!hub.reserve(work)) { hub.reject(work, "busy"); return }
         if (!submitCommand {
             val core = try { retainCoreOnWorker() }
             catch (_: Exception) { hub.reject(work, "unavailable"); return@submitCommand }
             catch (_: LinkageError) { hub.reject(work, "unavailable"); return@submitCommand }
             if (vaultAction) {
                 try {
-                    val payload = org.json.JSONObject(input ?: "{}")
-                    payload.put("lease", protection.wordpressVaultLease(core, requireNotNull(session)))
-                    work.protectedInput = payload.toString()
+                    val lease = protection.wordpressVaultLease(core, requireNotNull(session))
+                    if (readOnlyIngress) {
+                        core.wpVaultReadOnly(lease)
+                        if (!hub.reserve(work)) {
+                            resources.releaseUi(); hub.reject(work, "busy"); return@submitCommand
+                        }
+                    }
+                    // Preserve the exact patch JSON number/object syntax while adding only the
+                    // service-owned lease. Re-encoding through JSONObject can round large values.
+                    work.protectedInput = HubInputAdmission.withLease(input, lease)
                 } catch (_: Exception) { resources.releaseUi(); hub.reject(work, "access_denied"); return@submitCommand }
             }
             hub.execute(core, work) { resources.releaseUi() }

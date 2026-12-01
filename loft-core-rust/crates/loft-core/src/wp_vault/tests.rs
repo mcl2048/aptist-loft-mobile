@@ -277,3 +277,222 @@ fn malformed_lists_duplicate_ids_trailing_data_and_oversize_chunks_fail_atomical
             .is_err()
     );
 }
+
+#[test]
+fn access_is_an_explicit_post_without_granting_a_read_request() {
+    let state = State::default();
+    let operation = state
+        .operation(
+            HubAction::WpVaultAccess,
+            Some(&input(json!({"write_enabled":true}))),
+        )
+        .unwrap();
+    assert!(operation.url_suffix().ends_with("/access"));
+}
+
+fn write_input(extra: serde_json::Value) -> String {
+    let mut value = json!({"operation_id":"1".repeat(32),"revision":revision(),"id":"record:0", "changes":[{"path":"/notes","value":"fixture-only"}]});
+    value
+        .as_object_mut()
+        .unwrap()
+        .extend(extra.as_object().unwrap().clone());
+    input(value)
+}
+fn write_state() -> State {
+    let mut state = State::default();
+    accept_page(&mut state, vec![row("record:0")], None);
+    state
+}
+
+#[test]
+fn patch_preserves_raw_big_numbers_objects_and_bound_revision_if_match() {
+    let mut state = write_state();
+    let raw = format!(
+        r#"{{"lease":"synthetic-page-lease","operation_id":"{}","revision":"{}","id":"record:0","changes":[{{"path":"/profile/number","value":1234567890123456789012345678901234567890}},{{"path":"/custom_fields/-","value":{{"empty":{{}},"array":[],"raw":1e999}}}},{{"path":"/custom_fields/-","value":{{"name":"second"}}}}]}}"#,
+        "1".repeat(32),
+        revision()
+    );
+    let mut operation = state
+        .operation(HubAction::WpVaultUpdate, Some(&raw))
+        .unwrap();
+    assert_eq!(operation.method(), "POST");
+    assert_eq!(operation.if_match(), Some(revision()));
+    let body = String::from_utf8(operation.take_body()).unwrap();
+    assert!(body.contains("1234567890123456789012345678901234567890"));
+    assert!(body.contains(r#""empty":{},"array":[],"raw":1e999"#));
+    assert!(!body.contains("lease"));
+    state.admit(&operation);
+    assert!(
+        state
+            .operation(HubAction::WpVaultUpdate, Some(&raw))
+            .is_ok()
+    );
+    let changed = raw.replace("second", "changed");
+    assert!(matches!(
+        state.operation(HubAction::WpVaultUpdate, Some(&changed)),
+        Err(HubError::InvalidInput)
+    ));
+}
+
+#[test]
+fn rejects_destructive_overlapping_duplicate_and_oversize_patch_inputs() {
+    let state = write_state();
+    for changes in [
+        json!([{"path":"/id","value":"forged"}]),
+        json!([{"path":"","value":{}}]),
+        json!([{"path":"/updated","value":999}]),
+        json!([{"path":"/profile","value":{}}]),
+        json!([{"path":"/notes","value":true}]),
+        json!([{"path":"/is_archived","value":"true"}]),
+        json!([{"path":"/tags","value":[2]}]),
+        json!([{"path":"/card/number","value":"one"},{"path":"/card/number","value":"two"}]),
+        json!([{"path":"/profile/contact","value":"one"},{"path":"/profile/contact/name","value":"two"}]),
+        json!([{"path":"/notes~2invalid","value":"two"}]),
+    ] {
+        assert!(
+            state
+                .operation(
+                    HubAction::WpVaultUpdate,
+                    Some(&write_input(json!({"changes":changes})))
+                )
+                .is_err()
+        );
+    }
+    assert!(matches!(
+        state.operation(
+            HubAction::WpVaultUpdate,
+            Some(&write_input(
+                json!({"changes":[{"path":"/notes","value":"x".repeat(32768)}]})
+            ))
+        ),
+        Err(HubError::TooLarge)
+    ));
+    assert!(
+        state
+            .operation(
+                HubAction::WpVaultUpdate,
+                Some(&write_input(json!({"operation_id":"not-hex"})))
+            )
+            .is_err()
+    );
+    assert!(
+        state
+            .operation(
+                HubAction::WpVaultUpdate,
+                Some(&write_input(json!({"revision":"b".repeat(64)})))
+            )
+            .is_err()
+    );
+    assert!(
+        state
+            .operation(
+                HubAction::WpVaultUpdate,
+                Some(&write_input(json!({"id":"record:1"})))
+            )
+            .is_err()
+    );
+    assert!(
+        state
+            .operation(
+                HubAction::WpVaultUpdate,
+                Some(&write_input(json!({"id":null})))
+            )
+            .is_err()
+    );
+    assert!(
+        state
+            .operation(
+                HubAction::WpVaultUpdate,
+                Some(&write_input(
+                    json!({"id":null,"changes":[{"path":"/label","value":"New record"}]})
+                ))
+            )
+            .is_ok()
+    );
+}
+
+#[test]
+fn successful_ack_is_exact_bound_and_retry_is_explicit_without_trusting_old_page() {
+    let mut state = write_state();
+    let raw = write_input(json!({}));
+    let operation = state
+        .operation(HubAction::WpVaultUpdate, Some(&raw))
+        .unwrap();
+    state.admit(&operation);
+    let reply = json!({"schema_version":1,"operation_id":"1".repeat(32),"id":"record:0","revision":"b".repeat(64),"applied":true});
+    let (Receipt::Saved(saved), _) = state
+        .finish(operation, &serde_json::to_vec(&reply).unwrap())
+        .unwrap()
+    else {
+        panic!()
+    };
+    assert_eq!(saved.id, "record:0");
+    assert!(
+        state
+            .operation(
+                HubAction::WpVaultItem,
+                Some(&input(json!({"id":"record:0","offset":0})))
+            )
+            .is_err()
+    );
+    // Only the exact admitted write can be replayed until a fresh source page is read.
+    assert!(
+        state
+            .operation(HubAction::WpVaultUpdate, Some(&raw))
+            .is_ok()
+    );
+    assert!(
+        state
+            .operation(
+                HubAction::WpVaultUpdate,
+                Some(&write_input(json!({"operation_id":"2".repeat(32)})))
+            )
+            .is_err()
+    );
+    let operation = state
+        .operation(HubAction::WpVaultUpdate, Some(&raw))
+        .unwrap();
+    let mut bad = reply;
+    bad["operation_id"] = json!("2".repeat(32));
+    assert!(
+        state
+            .finish(operation, &serde_json::to_vec(&bad).unwrap())
+            .is_err()
+    );
+    let operation = state
+        .operation(
+            HubAction::WpVaultAccess,
+            Some(&input(json!({"write_enabled":true}))),
+        )
+        .unwrap();
+    assert!(
+        state
+            .finish(operation, br#"{"schema_version":1,"write_enabled":false}"#)
+            .is_err()
+    );
+}
+
+#[test]
+fn private_lease_overhead_does_not_reduce_exact_http_patch_limit() {
+    let state = write_state();
+    let raw = write_input(json!({"changes":[{"path":"/notes","value":""}]}));
+    let mut operation = state
+        .operation(HubAction::WpVaultUpdate, Some(&raw))
+        .unwrap();
+    let empty_body_length = operation.take_body().len();
+    let full = write_input(
+        json!({"changes":[{"path":"/notes","value":"x".repeat(WRITE_LIMIT-empty_body_length)}]}),
+    );
+    assert!(full.len() > WRITE_LIMIT);
+    let mut operation = state
+        .operation(HubAction::WpVaultUpdate, Some(&full))
+        .unwrap();
+    assert_eq!(operation.take_body().len(), WRITE_LIMIT);
+    let oversized = write_input(
+        json!({"changes":[{"path":"/notes","value":"x".repeat(WRITE_LIMIT-empty_body_length+1)}]}),
+    );
+    assert!(matches!(
+        state.operation(HubAction::WpVaultUpdate, Some(&oversized)),
+        Err(HubError::TooLarge)
+    ));
+}

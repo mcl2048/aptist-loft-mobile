@@ -41,6 +41,7 @@ internal fun exchangeHub(request: HubRequest, network: Network? = null, stillAct
         connection.setRequestProperty("Cache-Control", "no-store")
         request.requestedCapabilities?.let { connection.setRequestProperty("X-Loft-Capabilities", it) }
         request.ifNoneMatch?.let { connection.setRequestProperty("If-None-Match", it) }
+        request.ifMatch?.let { connection.setRequestProperty("If-Match", it) }
         request.bearer?.let { connection.setRequestProperty("Authorization", "Bearer $it") }
         if (request.body.isNotEmpty()) {
             connection.doOutput = true
