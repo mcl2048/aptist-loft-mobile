@@ -478,6 +478,47 @@ fn attachment_only_pdf_uses_the_provider_file_payload_without_a_required_prompt(
 }
 
 #[test]
+fn malformed_unicode_in_stream_json_retires_only_the_bad_request() {
+    let (_directory, core) = fixture();
+    install(&core);
+    let start = || {
+        begin(&core, json!({"action":"chat","text":"Unicode"}))
+            .request
+            .unwrap()
+            .request_id
+    };
+    let feed = |request_id, bytes: &[u8], eof| {
+        core.workspace_feed(
+            request_id,
+            200,
+            "text/event-stream".into(),
+            bytes.to_vec(),
+            eof,
+        )
+    };
+    let request = start();
+    let prefix = br#"data: {"type":"response.output_text.delta","delta":"\uD83D"#;
+    feed(request, prefix, false).unwrap();
+    assert!(matches!(
+        feed(request, b"\"}\n\n", false),
+        Err(HubError::InvalidResponse)
+    ));
+    let retry = start();
+    assert!(matches!(
+        feed(request, b"", true),
+        Err(HubError::StaleRequest)
+    ));
+    feed(retry, prefix, false).unwrap();
+    let progress = value(feed(retry, b"\\uDE03\"}\n\n", false).unwrap());
+    assert_eq!(progress["delta"], "😃");
+    let terminal = b"data: {\"type\":\"response.completed\"}\n\n";
+    assert_eq!(
+        value(feed(retry, terminal, true).unwrap())["complete"],
+        true
+    );
+}
+
+#[test]
 fn responses_final_event_preserves_a_complete_answer_larger_than_half_megabyte() {
     let (_directory, core) = fixture();
     install(&core);

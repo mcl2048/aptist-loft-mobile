@@ -18,6 +18,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	nw "loft.local/hyrakennw"
 )
 
 var errInvalidNode = errors.New("loft.vpn.invalid_node")
@@ -26,16 +28,17 @@ var hostName = regexp.MustCompile(`(?i)\A[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:
 
 // Config is private transport material. Every field is omitted from JSON.
 type Config struct {
-	Protocol                                                                string      `json:"-"`
-	Address                                                                 string      `json:"-"`
-	Username                                                                string      `json:"-"`
-	Password                                                                string      `json:"-"`
-	Seed                                                                    []byte      `json:"-"`
-	TLS                                                                     *tls.Config `json:"-"`
-	Pin, Path, Transport, Suite, Congestion, PacketEncoding, TrafficProfile string      `json:"-"`
-	Mode, Scenario                                                          string      `json:"-"`
-	RateMbps, Connections                                                   int         `json:"-"`
-	ElasticMux                                                              bool        `json:"-"`
+	Protocol                                                                string          `json:"-"`
+	Address                                                                 string          `json:"-"`
+	Username                                                                string          `json:"-"`
+	Password                                                                string          `json:"-"`
+	Seed                                                                    []byte          `json:"-"`
+	TLS                                                                     *tls.Config     `json:"-"`
+	Pin, Path, Transport, Suite, Congestion, PacketEncoding, TrafficProfile string          `json:"-"`
+	Mode, Scenario                                                          string          `json:"-"`
+	RateMbps, Connections                                                   int             `json:"-"`
+	ElasticMux                                                              bool            `json:"-"`
+	NW                                                                      nw.ClientConfig `json:"-"`
 }
 
 // Parse validates bounded input for the compiled adapters.
@@ -49,7 +52,7 @@ func Parse(raw string) (*Config, error) {
 		return nil, errInvalidNode
 	}
 	scheme := strings.ToLower(u.Scheme)
-	if scheme != "hyrakenx" && scheme != "hyraken-pro" && scheme != "socks5" && scheme != "socks" {
+	if scheme != "hyrakenx" && scheme != "hyraken-pro" && scheme != "hyraken-nw" && scheme != "socks5" && scheme != "socks" {
 		return nil, errInvalidNode
 	}
 	port := u.Port()
@@ -96,6 +99,9 @@ func Parse(raw string) (*Config, error) {
 		return nil, errInvalidNode
 	}
 	c.Seed = []byte(seed)
+	if scheme == "hyraken-nw" {
+		return parseNW(c, u, q)
+	}
 	allowed := map[string]bool{"sni": true, "pin": true}
 	if scheme == "hyrakenx" {
 		for _, key := range []string{"server_cert", "ca", "cert", "key", "mode", "scenario", "rate"} {

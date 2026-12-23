@@ -6,6 +6,16 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SnapshotWireTest {
+    @Test fun directNwRetainsItsDistinctNameAndFullDatagramRange() {
+        val initial = frame()
+        val node = initial.core.nodes.single().copy(protocol = ProtocolKind.HYRAKEN_NW, endpoint = "direct.invalid:443")
+        val original = initial.copy(core = initial.core.copy(nodes = listOf(node)))
+        val decoded = SnapshotWire.decode(SnapshotWire.encode(original))
+        assertEquals("HYRAKEN_NW", decoded.core.nodes.single().protocol.name)
+        assertEquals(65507u, decoded.core.nodes.single().udpMax)
+        assertEquals(original, decoded)
+    }
+
     private fun activeFrame(): SnapshotFrame = frame().let { initial ->
         initial.copy(core = initial.core.copy(connectionState = ConnectionState.CONNECTED, connectionAttemptId = 3uL,
             activeNodeId = "n-17", appliedRouting = AppliedRouting(true, listOf("net.example.alpha"), Ipv6Policy.BLOCKED_IN_VPN),

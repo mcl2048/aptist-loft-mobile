@@ -20,6 +20,7 @@ import (
 	socks "github.com/sagernet/sing/protocol/socks"
 	"loft.local/ghostx-core/transport/beastprofile"
 	"loft.local/hydra"
+	nw "loft.local/hyrakennw"
 	pro "loft.local/hyrakenpro"
 	x "loft.local/hyrakenx"
 	"loft.local/trafficprofile"
@@ -45,7 +46,10 @@ type Statistics struct {
 
 // ClientOptions are immutable sender choices, independent from packet privacy.
 // The zero value keeps Hydra disabled on every transport.
-type ClientOptions struct{ Hydra hydra.Config }
+type ClientOptions struct {
+	Hydra  hydra.Config
+	Budget networkprivacy.Budget
+}
 
 // Client owns one selected protocol and all its physical and business resources.
 type Client struct {
@@ -66,6 +70,9 @@ type Client struct {
 	addresses         []netip.Addr
 	peer              *x.Peer
 	proClient         *pro.Client
+	nwClient          *nw.Client
+	nwOwners, nwBytes int
+	nwCarriers        int
 	socksClient       *socks.Client
 	ready             bool
 	closed            bool
@@ -132,7 +139,11 @@ func NewClientWithOptions(ctx context.Context, cfg *nodeconfig.Config, policy So
 	if ctx == nil || cfg == nil || policy == nil {
 		return nil, fail("invalid_platform_or_node", nil)
 	}
-	if cfg.Protocol != "socks5" && (cfg.TLS == nil || cfg.TLS.InsecureSkipVerify || len(cfg.Seed) < 32) {
+	if cfg.Protocol == "hyraken-nw" {
+		if len(cfg.Seed) < 32 || cfg.NW.WebSocket.AllowInsecure || cfg.NW.HTTP2.AllowInsecure || cfg.NW.ECH.Enabled && cfg.NW.ECH.Config == "" || cfg.NW.Connections < 1 || cfg.NW.Connections > 8 {
+			return nil, fail("invalid_node", nil)
+		}
+	} else if cfg.Protocol != "socks5" && (cfg.TLS == nil || cfg.TLS.InsecureSkipVerify || len(cfg.Seed) < 32) {
 		return nil, fail("invalid_node", nil)
 	}
 	normalized, err := hydra.Normalize(options.Hydra)
@@ -140,7 +151,7 @@ func NewClientWithOptions(ctx context.Context, cfg *nodeconfig.Config, policy So
 		return nil, fail("invalid_network_policy", err)
 	}
 	options.Hydra = normalized
-	if cfg.Protocol == "socks5" && options.Hydra.Enabled {
+	if (cfg.Protocol == "socks5" || cfg.Protocol == "hyraken-nw") && options.Hydra.Enabled {
 		return nil, fail("hydra_unsupported_transport", nil)
 	}
 	copyCfg := *cfg
@@ -171,7 +182,11 @@ func (c *Client) Ready(ctx context.Context) error {
 		return fail("closed", net.ErrClosed)
 	}
 	if c.ready {
+		live := c.nwLiveLocked()
 		c.mu.Unlock()
+		if !live {
+			return fail("closed", net.ErrClosed)
+		}
 		return nil
 	}
 	c.mu.Unlock()
@@ -202,6 +217,10 @@ func (c *Client) Ready(ctx context.Context) error {
 	}
 	c.addresses = append([]netip.Addr(nil), addresses...)
 	switch c.cfg.Protocol {
+	case "hyraken-nw":
+		if err := c.prepareNW(ctx); err != nil {
+			return fail("node_authentication_failed", err)
+		}
 	case "hyrakenx":
 		_, port, _ := net.SplitHostPort(c.cfg.Address)
 		peer, err := tryNodeAddresses(ctx, c.addresses, 15*time.Second, func(attempt context.Context, ip netip.Addr) (*x.Peer, error) {
@@ -277,6 +296,9 @@ func (c *Client) Ready(ctx context.Context) error {
 	if c.closed {
 		return fail("closed", net.ErrClosed)
 	}
+	if !c.nwLiveLocked() || c.ctx.Err() != nil {
+		return fail("closed", net.ErrClosed)
+	}
 	c.ready = true
 	c.hydraInstalled = c.options.Hydra.Enabled && (c.peer != nil || c.proClient != nil)
 	return nil
@@ -320,6 +342,8 @@ func (c *Client) reservePhysical() (func(), error) {
 	defer c.mu.Unlock()
 	limit := 2
 	switch c.cfg.Protocol {
+	case "hyraken-nw":
+		limit = nwOwnerLimit
 	case "hyrakenx":
 		limit = 1
 	case "socks5":
@@ -481,7 +505,7 @@ func (c *physicalConn) CloseWrite() error {
 func (c *Client) admitFlow() (func(), error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.closed || c.ctx.Err() != nil || !c.ready {
+	if c.closed || c.ctx.Err() != nil || !c.ready || !c.nwLiveLocked() {
 		return nil, fail("not_ready", nil)
 	}
 	if c.pendingFlows+len(c.flows)+len(c.packetFlows) >= 64 {
@@ -520,6 +544,8 @@ func (c *Client) DialTCP(ctx context.Context, target string) (net.Conn, error) {
 	defer cancel()
 	var conn net.Conn
 	switch c.cfg.Protocol {
+	case "hyraken-nw":
+		conn, err = c.nwClient.DialContext(ctx, "tcp", target)
 	case "hyrakenx":
 		conn, err = c.peer.OpenStream(ctx, "tcp", target)
 	case "hyraken-pro":
@@ -560,6 +586,12 @@ func (c *Client) DialPacket(ctx context.Context, target string) (net.PacketConn,
 	var packet net.PacketConn
 	destination := M.ParseSocksaddr(target)
 	switch c.cfg.Protocol {
+	case "hyraken-nw":
+		var conn net.Conn
+		conn, err = c.nwClient.DialContext(ctx, "udp", target)
+		if err == nil {
+			packet = &fixedPacket{Conn: conn, target: destination}
+		}
 	case "hyrakenx":
 		var conn net.Conn
 		conn, err = c.peer.OpenStream(ctx, "udp", target)
@@ -595,6 +627,8 @@ func (c *Client) DialPacket(ctx context.Context, target string) (net.PacketConn,
 	owned := &ownedPacket{PacketConn: packet, owner: c, min: 0, max: 65507}
 	if c.cfg.Protocol == "hyrakenx" {
 		owned.min, owned.max = 1, 1024
+	} else if c.cfg.Protocol == "hyraken-nw" && c.cfg.NW.UDPTransport != "native" {
+		owned.max = nw.MaxPacket
 	}
 	c.mu.Lock()
 	if c.closed {
@@ -613,7 +647,7 @@ func (c *Client) Close() error {
 		c.mu.Lock()
 		c.closed = true
 		c.ready = false
-		peer, proClient := c.peer, c.proClient
+		peer, proClient, nwClient := c.peer, c.proClient, c.nwClient
 		var streams []*ownedConn
 		for stream := range c.flows {
 			streams = append(streams, stream)
@@ -643,6 +677,9 @@ func (c *Client) Close() error {
 		if proClient != nil {
 			_ = proClient.Close()
 		}
+		if nwClient != nil {
+			_ = nwClient.Close()
+		}
 		c.closeXSocket()
 		// Closed/canceled fences prevent new resources, but platform resolution
 		// and authentication may still be using the private configuration. Join
@@ -650,7 +687,10 @@ func (c *Client) Close() error {
 		c.readyMu.Lock()
 		c.flowWG.Wait()
 		c.monitorWG.Wait()
+		c.mu.Lock()
+		c.nwClient = nil
 		clear(c.cfg.Seed)
+		c.mu.Unlock()
 		c.readyMu.Unlock()
 	})
 	return c.closeErr
@@ -660,7 +700,7 @@ func (c *Client) Close() error {
 func (c *Client) Stats() Statistics {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return Statistics{PhysicalOpen: c.physical, PhysicalPeak: c.peak, ProtectedSockets: c.protected, Ready: c.ready && !c.closed && c.ctx.Err() == nil}
+	return Statistics{PhysicalOpen: c.physical, PhysicalPeak: c.peak, ProtectedSockets: c.protected, Ready: c.ready && !c.closed && c.ctx.Err() == nil && c.nwLiveLocked()}
 }
 
 // PrivacyReady and PrivacyDone are tied to this authenticated current client.

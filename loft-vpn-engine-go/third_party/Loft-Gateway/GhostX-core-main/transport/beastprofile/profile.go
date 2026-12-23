@@ -40,6 +40,7 @@ type Profile struct {
 	resilient        bool                 // Protected targets: moderate loss is not itself queue evidence.
 	freshRounds      bool                 // Consume fresh outcomes once, without changing this profile's loss thresholds.
 	respondECN       bool                 // The pinned QUIC reports validated CE through its zero-loss single callback.
+	edgeStartup      bool                 // N(W) installs after handshake; RTT alone cannot grant its first DATA flight.
 }
 
 func HyrakenProfile(scenario string) Profile {
@@ -188,6 +189,9 @@ type Sender struct {
 	roundGood, roundBad   uint64          // Fresh outcomes, consumed once per protected decision round.
 	roundSamples          uint64
 	lastSentPacket        congestion.PacketNumber
+	startupFirstPacket    congestion.PacketNumber
+	startupPacketValid    bool
+	startupConfirmed      bool
 	ceRecoveryEnd         congestion.PacketNumber // Only ACKs beyond the marked flight can restore growth.
 	ceBoundaryValid       bool
 	cePending, ceRecovery bool
@@ -277,7 +281,7 @@ func (s *Sender) CanSend(inFlight congestion.ByteCount) bool {
 }
 func (s *Sender) GetCongestionWindow() congestion.ByteCount {
 	minimum := 10 * s.mss
-	if s.rtt == nil || s.rtt.SmoothedRTT() <= 0 {
+	if s.profile.edgeStartup && !s.startupConfirmed || s.rtt == nil || s.rtt.SmoothedRTT() <= 0 {
 		return minimum
 	}
 	// Clamp in floating point before converting to signed ByteCount (extreme RTT).
@@ -347,11 +351,15 @@ func (s *Sender) expire(at monotime.Time) {
 			s.rate = s.congestionFloor()
 			s.demand = false
 			s.lastRateChange, s.lastRateChangeValid = 0, false
+			s.startupConfirmed, s.startupPacketValid = false, false
 		}
 	}
 }
 func (s *Sender) OnPacketSent(at monotime.Time, _ congestion.ByteCount, number congestion.PacketNumber, size congestion.ByteCount, ackEliciting bool) {
 	s.expire(at)
+	if s.profile.edgeStartup && !s.startupPacketValid && ackEliciting && size > 0 {
+		s.startupFirstPacket, s.startupPacketValid = number, true
+	}
 	if s.profile.respondECN && ackEliciting && size > 0 {
 		s.lastSentPacket = max(s.lastSentPacket, number)
 	}
@@ -390,6 +398,12 @@ func (s *Sender) OnCongestionEventEx(_ congestion.ByteCount, at monotime.Time, a
 	var good, bad, samples uint64
 	for _, p := range acked {
 		if p.BytesAcked > 0 {
+			// The installed RTT provider already contains the QUIC handshake's
+			// samples. Only ACKs for this sender's own post-installation flight
+			// release its ten-datagram startup window, including after idle.
+			if s.profile.edgeStartup && s.startupPacketValid && p.PacketNumber >= s.startupFirstPacket && p.PacketNumber <= s.lastSentPacket {
+				s.startupConfirmed = true
+			}
 			if !marked && p.PacketNumber > s.ceRecoveryEnd {
 				s.ceRecovery = false
 			}
@@ -583,6 +597,7 @@ func (s *Sender) OnAppLimited(congestion.ByteCount) {
 }
 
 func (s *Sender) resetAdaptive() {
+	s.startupConfirmed, s.startupPacketValid = false, false
 	s.cePending, s.ceRecovery = false, false
 	s.demand, s.appLimited, s.lastSend = false, false, 0
 	if s.profile.congestedMinRate > 0 {

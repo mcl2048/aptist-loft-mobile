@@ -387,7 +387,9 @@ impl VpnStartTicket {
             match self.protocol {
                 ProtocolKind::HyrakenX => HydraScope::LogicalStreams,
                 ProtocolKind::HyrakenPro => HydraScope::TcpOnly,
-                ProtocolKind::Socks5 => return Err(CoreError::UnsupportedNetworkPrivacyPolicy),
+                ProtocolKind::Socks5 | ProtocolKind::HyrakenNw => {
+                    return Err(CoreError::UnsupportedNetworkPrivacyPolicy);
+                }
             }
         };
         if receipt.scope_id != scope
@@ -486,7 +488,10 @@ impl CoreState {
             .find(|node| node.summary.id == node_id)
             .ok_or(CoreError::NodeNotFound)?;
         if self.local.network_privacy_policy.hydra.enabled
-            && node.summary.protocol == ProtocolKind::Socks5
+            && matches!(
+                node.summary.protocol,
+                ProtocolKind::Socks5 | ProtocolKind::HyrakenNw
+            )
         {
             return Err(CoreError::UnsupportedNetworkPrivacyPolicy);
         }

@@ -116,13 +116,18 @@ func (s *Sampler) Next(now time.Time, size int, backlogged bool) Decision {
 	if !s.config.Enabled || size <= 0 {
 		return Decision{}
 	}
-	if !s.last.IsZero() {
+	// 只让时钟高水位补充额度。回拨后的调用仍可消耗已有预算并推进 burst/RNG，
+	// 但不能把 last 回退，否则再次到达旧时刻会重复计入已经补充过的时间。
+	// 正常 time.Now 的单调分量路径保持原决定；外部/序列化时钟同样不会造出额度。
+	if s.last.IsZero() {
+		s.last = now
+	} else if !now.Before(s.last) {
 		elapsed := min(max(now.Sub(s.last), 0), time.Second)
 		s.delayTokens = min(4*time.Millisecond, s.delayTokens+elapsed/100)
 		s.pauseTokens = min(time.Second/8, s.pauseTokens+elapsed)
 		s.padTokens = min(time.Second, s.padTokens+elapsed)
+		s.last = now
 	}
-	s.last = now
 	s.average = (7*s.average + min(size, 1<<20)) / 8
 	if backlogged || size >= 8192 || s.average >= 4096 {
 		return Decision{}

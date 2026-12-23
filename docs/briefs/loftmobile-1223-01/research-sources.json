@@ -1,0 +1,114 @@
+{
+  "checked_at_utc": "2026-12-23T10:09:16.831449+00:00",
+  "purpose": "Authoritative public sources read before business code changes",
+  "sources": [
+    {
+      "name": "compose-gestures",
+      "url": "https://developer.android.com/develop/ui/compose/touch-input/pointer-input/understand-gestures",
+      "status": 200,
+      "final_url": "https://developer.android.com/develop/ui/compose/touch-input/pointer-input/understand-gestures",
+      "bytes": 431602,
+      "sha256": "bd2cba936b2152dc34fb551bb890812be206d64b9af100c14582823ed6b063d4",
+      "excerpts": [
+        "ut ( onClick ) { awaitEachGesture { awaitFirstDown (). also { it . consume () } val up = waitForUpOrCancellation () if ( up != null ) { up . consume () onClick () } } } ) } UnderstandGesturesSnippets . kt In practice, you almost always want to use awaitEachGesture unless you&#39;re responding to pointer events without identifying gestures. An example of this is hoverable , which does not respond to pointer do",
+        "ut ( onClick ) { awaitEachGesture { awaitFirstDown (). also { it . consume () } val up = waitForUpOrCancellation () if ( up != null ) { up . consume () onClick () } } } ) } UnderstandGesturesSnippets . kt In practice, you almost always want to use awaitEachGesture unless you&#39;re responding to pointer events without identifying gestures. An example of this is hoverable , which does not respond to poin",
+        " ( log ) Box ( Modifier . size ( 100. dp ) . background ( Color . Red ) . pointerInput ( filter ) { awaitPointerEventScope { while ( true ) { val event = awaitPointerEvent () // handle pointer event if ( filter == null || event . type == filter ) { log = \" ${ event . type } , ${ event . changes . first (). position } \" } } } } ) } } UnderstandGesturesSnippets . kt If you break this snippet up, the core",
+        "tion and awaitDragOrCancellation . The gesture handler first suspends until the pointer reaches the touch slop and then suspends until a first drag event comes through. If you&#39;re only interested in drags along a single axis, use awaitHorizontalTouchSlopOrCancellation plus awaitHorizontalDragOrCancellation , or awaitVerticalTouchSlopOrCancellation plus awaitVerticalDragOrCancellation instead. Suspend unt"
+      ]
+    },
+    {
+      "name": "compose-graphics",
+      "url": "https://developer.android.com/develop/ui/compose/graphics/draw/modifiers",
+      "status": 200,
+      "final_url": "https://developer.android.com/develop/ui/compose/graphics/draw/modifiers",
+      "bytes": 512839,
+      "sha256": "1d32e48c0f12b32c7ffe03be2ea3f85be2a231022b9ac32a49c6aa5d0189e6a1",
+      "excerpts": [
+        "ersSnippets . kt Figure 3 : Caching the Brush object with drawWithCache Graphics modifiers Modifier.graphicsLayer : Apply transformations to composables Modifier.graphicsLayer is a modifier that makes the content of the composable draw into a draw layer. A layer provides a few different functions, such as: Isolation for its drawing instructions (similar to RenderNode ). Drawing instructions captured as part of",
+        "e 3 : Caching the Brush object with drawWithCache Graphics modifiers Modifier.graphicsLayer : Apply transformations to composables Modifier.graphicsLayer is a modifier that makes the content of the composable draw into a draw layer. A layer provides a few different functions, such as: Isolation for its drawing instructions (similar to RenderNode ). Drawing instructions captured as part of a layer can be re",
+        "lity Plan for app quality and align with Play store guidelines. Overview Core value User experience Accessibility Technical quality Excellent Experiences Security Safeguard users against threats and ensure a secure Android experience. Overview Privacy Permissions Identity Fraud prevention Develop Build more with agents in Android Turn prompts into real Android experiences using your favorite agents. Learn more",
+        "App Stores Optimize by form factor Build apps that optimize the user experience on phones, tablets, foldables, cars, XR, and more. Phones, tablets, foldables Android for Cars Android TV Android XR Googlebook ChromeOS Wear OS Build by category Learn to build for your use case by following Google&#39;s prescriptive and opinionated guidance. Games Camera & media Social & messaging Health & fitness Produc"
+      ]
+    },
+    {
+      "name": "compose-accessibility",
+      "url": "https://developer.android.com/develop/ui/compose/accessibility/semantics",
+      "status": 200,
+      "final_url": "https://developer.android.com/develop/ui/compose/accessibility/semantics",
+      "bytes": 423382,
+      "sha256": "9f38c4a4476a1ea40ceed13776dbfd8136cd45b3619c5d14e303e36afbfe3448",
+      "excerpts": [
+        "lity Plan for app quality and align with Play store guidelines. Overview Core value User experience Accessibility Technical quality Excellent Experiences Security Safeguard users against threats and ensure a secure Android experience. Overview Privacy Permissions Identity Fraud prevention Develop Build more with agents in Android Turn prompts into real Android experiences using your favorite agents. Learn more",
+        "App Stores Optimize by form factor Build apps that optimize the user experience on phones, tablets, foldables, cars, XR, and more. Phones, tablets, foldables Android for Cars Android TV Android XR Googlebook ChromeOS Wear OS Build by category Learn to build for your use case by following Google&#39;s prescriptive and opinionated guidance. Games Camera & media Social & messaging Health & fitness Produc"
+      ]
+    },
+    {
+      "name": "fold-layout",
+      "url": "https://developer.android.com/develop/ui/compose/layouts/adaptive/foldables/make-your-app-fold-aware",
+      "status": 200,
+      "final_url": "https://developer.android.com/develop/ui/compose/layouts/adaptive/foldables/make-your-app-fold-aware",
+      "bytes": 378938,
+      "sha256": "f7e3c334bf80cc2ee3398f6c69400e1d2e4d6d9b8189eecd76f839d8c6014895",
+      "excerpts": [
+        "lity Plan for app quality and align with Play store guidelines. Overview Core value User experience Accessibility Technical quality Excellent Experiences Security Safeguard users against threats and ensure a secure Android experience. Overview Privacy Permissions Identity Fraud prevention Develop Build more with agents in Android Turn prompts into real Android experiences using your favorite agents. Learn more",
+        "bletop and book postures even if the FoldingFeature.State is FLAT . Don&#39;t place UI controls too close to a fold or hinge when isSeparating is true because the controls can be difficult to reach. Use occlusionType to decide whether to place content within the folding feature bounds . Window size changes An app&#39;s display area can change as a result of a device configuration change, for example, w",
+        " Make your app fold aware &nbsp;|&nbsp; Jetpack Compose &nbsp;|&nbsp; Android Developers Skip to main content Essentials Build AI experiences Build AI-powered Android apps with Gemini APIs and more. Get started Get started Create your first app. Use Compose for UI and adaptive app development to support multiple devic"
+      ]
+    },
+    {
+      "name": "go-net",
+      "url": "https://pkg.go.dev/net#Dialer.DialContext",
+      "status": 200,
+      "final_url": "https://pkg.go.dev/net#Dialer.DialContext",
+      "bytes": 511296,
+      "sha256": "a507c2b4f92b91fd7c21fd96a132c0e827a9aef98ca5afcfe733c729b81bc7b1",
+      "excerpts": [
+        "nnel whose closure indicates that // the dial should be canceled. Not all types of dials support // cancellation. // // Deprecated: Use DialContext instead. Cancel &lt;-chan struct{} // If Control is not nil, it is called after creating the network // connection but before actually dialing. // // Network and address parameters passed to Control function are not // necessarily the ones passed to Dial. Calling ",
+        "epAliveConfig // Resolver optionally specifies an alternate resolver to use. Resolver * Resolver // Cancel is an optional channel whose closure indicates that // the dial should be canceled. Not all types of dials support // cancellation. // // Deprecated: Use DialContext instead. Cancel &lt;-chan struct{} // If Control is not nil, it is called after creating the network // connection but before actuall",
+        "nfo. On Unix the pure Go resolver is preferred over the cgo resolver, because a blocked DNS request consumes only a goroutine, while a blocked C call consumes an operating system thread. When cgo is available, the cgo-based resolver is used instead under a variety of conditions: on systems that do not let programs make direct DNS requests (OS X), when the LOCALDOMAIN environment variable is present (even",
+        "ernal/httpcommon internal/httpsfv internal/testcert Package testcert contains a test-only localhost certificate. Package testcert contains a test-only localhost certificate. pprof Package pprof serves via its HTTP server runtime profiling data in the format expected by the pprof visualization tool. Package pprof serves via its HTTP server runtime profiling data in the format expected by the pprof visualizati"
+      ]
+    },
+    {
+      "name": "quic-http3",
+      "url": "https://quic-go.net/docs/http3/client/",
+      "status": 200,
+      "final_url": "https://quic-go.net/docs/http3/client/",
+      "bytes": 101905,
+      "sha256": "d50e4342ce1f451dcf16b403a18b33585971c41a3f2ec70739e490253d8fb369",
+      "excerpts": [
+        " Dialing HTTP/3 – quic-go docs Skip to content Docs 💖 Sponsor ↗ Search... CTRL K GitHub Docs QUIC Transport Running a QUIC Server Running a QUIC Client QUIC Connection QUIC Streams Flow Control Congestion Control Datagrams Optimizations Connection Migration Multipath Event Logging using qlog WASM HTTP/3 Serving HT",
+        " The quic-go Protocol Suite HTTP/3 Dialing HTTP/3 Dialing HTTP/3 The http3 package provides an http.RoundTripper implementation that can be used on the http.Client : tr := &amp; http3 . Transport { TLSClientConfig : &amp; tls . Config {}, // set a TLS client config, if desired QUICConfig : &amp; quic . Config {}, // QUIC connection options } defer tr . Close () client := &amp; http . Client { Transport : tr ,",
+        "ent config, if desired QUICConfig : &amp; quic . Config {}, // QUIC connection options } defer tr . Close () client := &amp; http . Client { Transport : tr , } The http.Client can then be used to perform HTTP requests over HTTP/3. Using a quic.Transport To use a custom quic.Transport , the function used to dial new QUIC connections can be configured: tr := quic . Transport {} h3tr := &amp; http3 . Tran"
+      ]
+    },
+    {
+      "name": "rfc9114",
+      "url": "https://www.rfc-editor.org/rfc/rfc9114.txt",
+      "status": 200,
+      "final_url": "https://www.rfc-editor.org/rfc/rfc9114.txt",
+      "bytes": 155206,
+      "sha256": "6b84555c88eeebcf5d2b2e1d9d7b58630abc97ab877b2cf62dee4cd635db34e4",
+      "excerpts": [
+        "e\n   4.  Expressing HTTP Semantics in HTTP/3\n     4.1.  HTTP Message Framing\n       4.1.1.  Request Cancellation and Rejection\n       4.1.2.  Malformed Requests and Responses\n     4.2.  HTTP Fields\n       4.2.1.  Field Compression\n       4.2.2.  Header Size Constraints\n     4.3.  HTTP Control Data\n       4.3.1.  Request Pseudo-Header Fields\n       4.3.2.  Response Pseudo-Header Fields\n     4.4.  The CONNECT M",
+        "e\n   4.  Expressing HTTP Semantics in HTTP/3\n     4.1.  HTTP Message Framing\n       4.1.1.  Request Cancellation and Rejection\n       4.1.2.  Malformed Requests and Responses\n     4.2.  HTTP Fields\n       4.2.1.  Field Compression\n       4.2.2.  Header Size Constraints\n     4.3.  HTTP Control Data\n       4.3.1.  Request Pseudo-Header Fields\n       4.3.2.  Response Pseudo-Header Fields\n     4.4.  The CON",
+        "\n   abstraction, which is described in Section 2 of [QUIC-TRANSPORT].\n   Each request-response pair consumes a single QUIC stream.  Streams\n   are independent of each other, so one stream that is blocked or\n   suffers packet loss does not prevent progress on other streams.\n\n   Server push is an interaction mode introduced in HTTP/2 ([HTTP/2])\n   that permits a server to push a request-response exchange t",
+        "est header; when it is, it MUST NOT contain\n   any value other than \"trailers\".\n\n   An intermediary transforming an HTTP/1.x message to HTTP/3 MUST\n   remove connection-specific header fields as discussed in\n   Section 7.6.1 of [HTTP], or their messages will be treated by other\n   HTTP/3 endpoints as malformed.\n\n4.2.1.  Field Compression\n\n   [QPACK] describes a variation of HPACK that gives an encoder some"
+      ]
+    },
+    {
+      "name": "rfc8446",
+      "url": "https://www.rfc-editor.org/rfc/rfc8446.txt",
+      "status": 200,
+      "final_url": "https://www.rfc-editor.org/rfc/rfc8446.txt",
+      "bytes": 337736,
+      "sha256": "47871bc8820a2c3b6ea89f061055577058862cf543686b82d10131239702b3bd",
+      "excerpts": [
+        "nt_security(71),\n          internal_error(80),\n          inappropriate_fallback(86),\n          user_canceled(90),\n          missing_extension(109),\n          unsupported_extension(110),\n          unrecognized_name(112),\n          bad_certificate_status_response(113),\n          unknown_psk_identity(115),\n          certificate_required(116),\n          no_application_protocol(120),\n          (255)\n      } ",
+        "ain\n   between 300 and 400 bytes of type opaque.  It can never be empty.\n   The actual length field consumes two bytes, a uint16, which is\n   sufficient to represent the value 400 (see Section 3.3).  Similarly,\n   \"longer\" can represent up to 800 bytes of data, or 400 uint16\n   elements, and it may be empty.  Its encoding will include a two-byte\n   actual length field prepended to the vector.  The length",
+        "......40\n           4.2.3. Signature Algorithms ...............................41\n           4.2.4. Certificate Authorities ............................45\n           4.2.5. OID Filters ........................................45\n           4.2.6. Post-Handshake Client Authentication ...............47\n           4.2.7. Supported Groups ...................................47\n           4.2.8. Key Share .........",
+        "st and receiving a response.  In addition, clients\n   which receive multiple CertificateRequests in close succession MAY\n   respond to them in a different order than they were received (the\n   certificate_request_context value allows the server to disambiguate\n   the responses).\n\n4.6.3.  Key and Initialization Vector Update\n\n   The KeyUpdate handshake message is used to indicate that the sender\n   is u"
+      ]
+    }
+  ]
+}

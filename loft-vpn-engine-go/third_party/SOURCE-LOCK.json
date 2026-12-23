@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "gateway_commit": "a984911c8aa0e932c885bb298134031432eb82b7",
+  "gateway_commit": "c3d18da8127eee2b3cc5ddb9da23e02f4e913fe8",
   "source_scope": "Pinned production Go/native sources, module/license files and explicit owned framed-I/O regression; deployment configurations, private inputs and credentials excluded.",
   "sing_tun_version": "v0.9.6-0.20260924001923-ddaa4ca25e3b",
   "sing_version": "v0.9.6-0.20260922013354-87c33f17688f",
@@ -28,6 +28,18 @@
       "owned_sha256": "11b86f84cd136d015494f9045b2b26236ea55b07ac49a2adfcb850772a3aebc5"
     },
     {
+      "source": "GhostX-core-main/transport/beastprofile/hyrakenflex.go",
+      "destination": "third_party/Loft-Gateway/GhostX-core-main/transport/beastprofile/hyrakenflex.go",
+      "source_sha256": "86b46e9c32a9beb6704db084f5631578ebcb29ae1562aa0efd77e504768ef5d9",
+      "owned_sha256": "86b46e9c32a9beb6704db084f5631578ebcb29ae1562aa0efd77e504768ef5d9"
+    },
+    {
+      "source": "GhostX-core-main/transport/beastprofile/hyrakennw_edge.go",
+      "destination": "third_party/Loft-Gateway/GhostX-core-main/transport/beastprofile/hyrakennw_edge.go",
+      "source_sha256": "aa28e64ca7ce5ca586aa6cc604b7a5f911b3972ac4715c96869ebe87577b3e8d",
+      "owned_sha256": "aa28e64ca7ce5ca586aa6cc604b7a5f911b3972ac4715c96869ebe87577b3e8d"
+    },
+    {
       "source": "GhostX-core-main/transport/beastprofile/hyrakenx.go",
       "destination": "third_party/Loft-Gateway/GhostX-core-main/transport/beastprofile/hyrakenx.go",
       "source_sha256": "69263e1a9aa6ee87e22184a6b7ce22ac08b1fd72bf4b159d280fb0fc41866722",
@@ -44,9 +56,9 @@
     {
       "source": "GhostX-core-main/transport/beastprofile/profile.go",
       "destination": "third_party/Loft-Gateway/GhostX-core-main/transport/beastprofile/profile.go",
-      "source_sha256": "f796c54108a64f95849b20288f8fd3b7c020e5704c29ad45410f11a5d4b728ac",
+      "source_sha256": "9ea35d60e043bc76c0eade0eb437c86140f049e59216dedaf6f1f7dc3ab4f303",
       "source_kind": "source_snapshot",
-      "owned_sha256": "f796c54108a64f95849b20288f8fd3b7c020e5704c29ad45410f11a5d4b728ac"
+      "owned_sha256": "9ea35d60e043bc76c0eade0eb437c86140f049e59216dedaf6f1f7dc3ab4f303"
     },
     {
       "source": "GhostX-core-main/transport/hyraken/THIRD_PARTY_NOTICES.md",
@@ -77,6 +89,12 @@
       "owned_sha256": "eafb164eeaf7e45e4751f402e9df1a9ac4a6052e191e9db3d544a1218c559bfb"
     },
     {
+      "source": "modules/firewall/hydra/dynamic_v3.go",
+      "destination": "third_party/Loft-Gateway/modules/firewall/hydra/dynamic_v3.go",
+      "source_sha256": "9a9f7bb72484d969cdfa0bc1458bc914cab5fbb1ab389f48c64b02ec13082030",
+      "owned_sha256": "9a9f7bb72484d969cdfa0bc1458bc914cab5fbb1ab389f48c64b02ec13082030"
+    },
+    {
       "source": "modules/firewall/hydra/enhanced.go",
       "destination": "third_party/Loft-Gateway/modules/firewall/hydra/enhanced.go",
       "source_sha256": "a14d504bcc2a59766831cd02ccf7b29dac7da1a95101815ca4dc9a7255b1d9c2",
@@ -93,16 +111,16 @@
     {
       "source": "modules/firewall/hydra/hydra.go",
       "destination": "third_party/Loft-Gateway/modules/firewall/hydra/hydra.go",
-      "source_sha256": "79a323d38bb77ef3fba7e478700d227230ecb3c9a205ff7040142e92e2d05015",
+      "source_sha256": "d702173234e6a8e9d3aeae3751dd8b85bb11b841b45b861d9148d16422577c36",
       "source_kind": "source_snapshot",
-      "owned_sha256": "79a323d38bb77ef3fba7e478700d227230ecb3c9a205ff7040142e92e2d05015"
+      "owned_sha256": "d702173234e6a8e9d3aeae3751dd8b85bb11b841b45b861d9148d16422577c36"
     },
     {
       "source": "modules/firewall/hydra/traffic.go",
       "destination": "third_party/Loft-Gateway/modules/firewall/hydra/traffic.go",
-      "source_sha256": "fa320a157caa9298790c00c7f98d8c15db09819880b349b2740e482476f6127f",
+      "source_sha256": "89318416d1f5024459ef604f1d37ce4864f3044f973932bf4abd80264c2a7415",
       "source_kind": "source_snapshot",
-      "owned_sha256": "fa320a157caa9298790c00c7f98d8c15db09819880b349b2740e482476f6127f"
+      "owned_sha256": "89318416d1f5024459ef604f1d37ce4864f3044f973932bf4abd80264c2a7415"
     },
     {
       "source": "modules/hyrakenx/THIRD_PARTY_NOTICES.md",
@@ -163,16 +181,16 @@
     {
       "source": "modules/hyrakenx/go.mod",
       "destination": "third_party/Loft-Gateway/modules/hyrakenx/go.mod",
-      "source_sha256": "5eee6c8ee010d4a66bfa426404e6ba94c81183b6b4af709fe6e993bd358795da",
+      "source_sha256": "88fe7e4faeb298adb2220e55baf3855ac39604cd31f31a6923eacc0a02b4ea0f",
       "source_kind": "source_snapshot",
-      "owned_sha256": "5eee6c8ee010d4a66bfa426404e6ba94c81183b6b4af709fe6e993bd358795da"
+      "owned_sha256": "88fe7e4faeb298adb2220e55baf3855ac39604cd31f31a6923eacc0a02b4ea0f"
     },
     {
       "source": "modules/hyrakenx/go.sum",
       "destination": "third_party/Loft-Gateway/modules/hyrakenx/go.sum",
-      "source_sha256": "41789bd6c52f01a554f32dcd80ee146527d327b13508ed17bebaa2cb25dec0a6",
+      "source_sha256": "cde594ce5a66087de54d06c9614108dd8352a57e027a4f57c00881b3d1ebd707",
       "source_kind": "source_snapshot",
-      "owned_sha256": "41789bd6c52f01a554f32dcd80ee146527d327b13508ed17bebaa2cb25dec0a6"
+      "owned_sha256": "cde594ce5a66087de54d06c9614108dd8352a57e027a4f57c00881b3d1ebd707"
     },
     {
       "source": "modules/hyrakenx/hydra_scope.go",
@@ -191,9 +209,9 @@
     {
       "source": "modules/hyrakenx/packet.go",
       "destination": "third_party/Loft-Gateway/modules/hyrakenx/packet.go",
-      "source_sha256": "93b8cb4c76d1cd607521f01d029c53ff38f8320384d5d20abab35a61aa26a8f1",
+      "source_sha256": "4dfe89483c743fbcf58d633f7f90ca5f84ce6d7cac0320a22c0a9b524cd6e31f",
       "source_kind": "source_snapshot",
-      "owned_sha256": "93b8cb4c76d1cd607521f01d029c53ff38f8320384d5d20abab35a61aa26a8f1"
+      "owned_sha256": "4dfe89483c743fbcf58d633f7f90ca5f84ce6d7cac0320a22c0a9b524cd6e31f"
     },
     {
       "source": "modules/hyrakenx/packetconn.go",
@@ -205,9 +223,9 @@
     {
       "source": "modules/hyrakenx/quic.go",
       "destination": "third_party/Loft-Gateway/modules/hyrakenx/quic.go",
-      "source_sha256": "0216ff42f811331aa98a1cc22562ff51be133baaafca2b55c4501938aca48ed6",
+      "source_sha256": "49e6ae2f776814f5eb9dd97bdb33280b59fe52d9bd3b79279e288477d1dcb784",
       "source_kind": "source_snapshot",
-      "owned_sha256": "b73df5fe787254f5f05d5d45340462dad17aea579c17882451809ae12bac2c73"
+      "owned_sha256": "ce7f9c6dd4ea0317731ace6d03726e919d66d793472d888472a1bf94992c10e7"
     },
     {
       "source": "modules/hyrakenx/rocca_s.go",
@@ -254,9 +272,412 @@
     {
       "source": "modules/hyrakenx/stream.go",
       "destination": "third_party/Loft-Gateway/modules/hyrakenx/stream.go",
-      "source_sha256": "1eaa94013b98d5e3201a147177ce5c8c27a6a8e15e218da37126e93c0900e60e",
+      "source_sha256": "2c73c2bdc578b25b94dcefd33eae1cff55a6646428e118529b1186a06fe5c554",
       "source_kind": "source_snapshot",
-      "owned_sha256": "6aa8db627fdc4bc5bea5dafde5cab0270d05dafc688bafc2508546e2737bec6e"
+      "owned_sha256": "cd714c574fcf4a20d2409da7779a31868cf4ad3ea9ae4cfd80a5b389167e4569"
+    },
+    {
+      "source": "pkg/hyrakennw/LICENSE.opensnell.md",
+      "destination": "third_party/Loft-Gateway/pkg/hyrakennw/LICENSE.opensnell.md",
+      "source_sha256": "982b4aa12f1eeb169feae72ae5ada1443e608343f29ccee0ce5ee58f21b1a851",
+      "owned_sha256": "982b4aa12f1eeb169feae72ae5ada1443e608343f29ccee0ce5ee58f21b1a851"
+    },
+    {
+      "source": "pkg/hyrakennw/LOFT-SOURCE-SHA256SUMS",
+      "destination": "third_party/Loft-Gateway/pkg/hyrakennw/LOFT-SOURCE-SHA256SUMS",
+      "source_sha256": "6aeb1e47cbb0500e8934a376bb31f2eb2bb2a0ca75d635482e8114716ceb889f",
+      "owned_sha256": "6aeb1e47cbb0500e8934a376bb31f2eb2bb2a0ca75d635482e8114716ceb889f"
+    },
+    {
+      "source": "pkg/hyrakennw/PROVENANCE.md",
+      "destination": "third_party/Loft-Gateway/pkg/hyrakennw/PROVENANCE.md",
+      "source_sha256": "466dc3bc297f8d529bee468fb6109d5c4b3c52267c1972d26a8095352d7d8e44",
+      "owned_sha256": "466dc3bc297f8d529bee468fb6109d5c4b3c52267c1972d26a8095352d7d8e44"
+    },
+    {
+      "source": "pkg/hyrakennw/crypto.go",
+      "destination": "third_party/Loft-Gateway/pkg/hyrakennw/crypto.go",
+      "source_sha256": "398e745025b0483b8ec08310c9d967f1758c2cc3435de35728afe72182da858d",
+      "owned_sha256": "398e745025b0483b8ec08310c9d967f1758c2cc3435de35728afe72182da858d"
+    },
+    {
+      "source": "pkg/hyrakennw/ech.go",
+      "destination": "third_party/Loft-Gateway/pkg/hyrakennw/ech.go",
+      "source_sha256": "d076384a042d844901cf1fae665a9652de472eea2b57a52825d1ce11db495728",
+      "owned_sha256": "d076384a042d844901cf1fae665a9652de472eea2b57a52825d1ce11db495728"
+    },
+    {
+      "source": "pkg/hyrakennw/edge_dual.go",
+      "destination": "third_party/Loft-Gateway/pkg/hyrakennw/edge_dual.go",
+      "source_sha256": "99e2da1c7570fc78ef6af0cd61d01415c0958be01f29c3dfccda7d82c16f6ce3",
+      "owned_sha256": "99e2da1c7570fc78ef6af0cd61d01415c0958be01f29c3dfccda7d82c16f6ce3"
+    },
+    {
+      "source": "pkg/hyrakennw/edge_observation.go",
+      "destination": "third_party/Loft-Gateway/pkg/hyrakennw/edge_observation.go",
+      "source_sha256": "6b3117b00e998326b21f87366374ad34342280c4cf05f505711c46d9432d88e0",
+      "owned_sha256": "6b3117b00e998326b21f87366374ad34342280c4cf05f505711c46d9432d88e0"
+    },
+    {
+      "source": "pkg/hyrakennw/edge_packet.go",
+      "destination": "third_party/Loft-Gateway/pkg/hyrakennw/edge_packet.go",
+      "source_sha256": "53e0275211cd41ee1b9c9398e7a10538afea5651845f4e08de12aa6189937ad4",
+      "owned_sha256": "53e0275211cd41ee1b9c9398e7a10538afea5651845f4e08de12aa6189937ad4"
+    },
+    {
+      "source": "pkg/hyrakennw/edge_quality.go",
+      "destination": "third_party/Loft-Gateway/pkg/hyrakennw/edge_quality.go",
+      "source_sha256": "190f8a67a2810c62e7e94de63f7fcb18cd978331ed0df52537f4768ae853bb73",
+      "owned_sha256": "190f8a67a2810c62e7e94de63f7fcb18cd978331ed0df52537f4768ae853bb73"
+    },
+    {
+      "source": "pkg/hyrakennw/edge_window.go",
+      "destination": "third_party/Loft-Gateway/pkg/hyrakennw/edge_window.go",
+      "source_sha256": "d2d39cfa42b914adb4e0f4f1814726cad7a00519bae2b6bc7cb3ce126258a77e",
+      "owned_sha256": "d2d39cfa42b914adb4e0f4f1814726cad7a00519bae2b6bc7cb3ce126258a77e"
+    },
+    {
+      "source": "pkg/hyrakennw/go.mod",
+      "destination": "third_party/Loft-Gateway/pkg/hyrakennw/go.mod",
+      "source_sha256": "e0aea7a761eae35b6e08bff871f69662d596aaa512ff9f73ceb8f11e054bd8ec",
+      "owned_sha256": "e0aea7a761eae35b6e08bff871f69662d596aaa512ff9f73ceb8f11e054bd8ec"
+    },
+    {
+      "source": "pkg/hyrakennw/go.sum",
+      "destination": "third_party/Loft-Gateway/pkg/hyrakennw/go.sum",
+      "source_sha256": "7d59ce5d90646b3da9c96b16b0b98313670208dc3a8e2453cfbf0cdf3a24d690",
+      "owned_sha256": "7d59ce5d90646b3da9c96b16b0b98313670208dc3a8e2453cfbf0cdf3a24d690"
+    },
+    {
+      "source": "pkg/hyrakennw/http2_candidates.go",
+      "destination": "third_party/Loft-Gateway/pkg/hyrakennw/http2_candidates.go",
+      "source_sha256": "9350955fe1bd1089d7cc529cbf6ed261d63b5e2e1a32c9e63a08d3944c51fb4c",
+      "owned_sha256": "3e91561d44144150931523f0771b76ac6324da35a7addf260b1e814f361448c8"
+    },
+    {
+      "source": "pkg/hyrakennw/http2_client.go",
+      "destination": "third_party/Loft-Gateway/pkg/hyrakennw/http2_client.go",
+      "source_sha256": "dbfd7e900084f260dbcedd67515890f74c4ff8ffe0b29871488b761e75688028",
+      "owned_sha256": "dbb055fadfad66e6423315707e102954d62a723eb16c5d35dc159905dd1a4fff"
+    },
+    {
+      "source": "pkg/hyrakennw/http2_conn.go",
+      "destination": "third_party/Loft-Gateway/pkg/hyrakennw/http2_conn.go",
+      "source_sha256": "d28fc08e2c29c76479d5189da87f8c1cb246a00e48de02683c6c09ed156884d6",
+      "owned_sha256": "27627e73345b5be3e68eded5ed2f0a0329230e80ab794ff8e593e5e1c85ce146"
+    },
+    {
+      "source": "pkg/hyrakennw/http2_front.go",
+      "destination": "third_party/Loft-Gateway/pkg/hyrakennw/http2_front.go",
+      "source_sha256": "952dc8515fdd0649df071fd3041fb77fbeb5bce83d3d015efb4192e1c313743c",
+      "owned_sha256": "952dc8515fdd0649df071fd3041fb77fbeb5bce83d3d015efb4192e1c313743c"
+    },
+    {
+      "source": "pkg/hyrakennw/http2_goaway.go",
+      "destination": "third_party/Loft-Gateway/pkg/hyrakennw/http2_goaway.go",
+      "source_sha256": "473cf994edb2822ba15a00777a016f9712352d1685c67caea1d5f5b85ee72b23",
+      "owned_sha256": "473cf994edb2822ba15a00777a016f9712352d1685c67caea1d5f5b85ee72b23"
+    },
+    {
+      "source": "pkg/hyrakennw/http2_options.go",
+      "destination": "third_party/Loft-Gateway/pkg/hyrakennw/http2_options.go",
+      "source_sha256": "411af6af19d15dc95b3f1a71b9e8a6338d9823c184866a090ad11f6e6dd1f26a",
+      "owned_sha256": "411af6af19d15dc95b3f1a71b9e8a6338d9823c184866a090ad11f6e6dd1f26a"
+    },
+    {
+      "source": "pkg/hyrakennw/http2_profile.go",
+      "destination": "third_party/Loft-Gateway/pkg/hyrakennw/http2_profile.go",
+      "source_sha256": "cff7191f3062382a60bfab1ee45e4c1fa5116195a06cabd5b0cffa2d7737b914",
+      "owned_sha256": "cff7191f3062382a60bfab1ee45e4c1fa5116195a06cabd5b0cffa2d7737b914"
+    },
+    {
+      "source": "pkg/hyrakennw/http2_upload_profile.go",
+      "destination": "third_party/Loft-Gateway/pkg/hyrakennw/http2_upload_profile.go",
+      "source_sha256": "2ddeff0001acf4333e036c6f695cebc7f6a252d3217716fe614d7fc5bee169ba",
+      "owned_sha256": "2ddeff0001acf4333e036c6f695cebc7f6a252d3217716fe614d7fc5bee169ba"
+    },
+    {
+      "source": "pkg/hyrakennw/http_front.go",
+      "destination": "third_party/Loft-Gateway/pkg/hyrakennw/http_front.go",
+      "source_sha256": "dbf68c89fb3500f83007ea47f634fe438fc54a4e70d840997801a461d6e05ed1",
+      "owned_sha256": "dbf68c89fb3500f83007ea47f634fe438fc54a4e70d840997801a461d6e05ed1"
+    },
+    {
+      "source": "LOFT authenticated N(W) preparation and resource hooks",
+      "destination": "third_party/Loft-Gateway/pkg/hyrakennw/mobile.go",
+      "source_kind": "mobile_addition",
+      "source_sha256": null,
+      "owned_sha256": "c834330d0fda18117e43e463a488263193a5ba05a1d608fd0f7b262d7ed7cc65"
+    },
+    {
+      "source": "pkg/hyrakennw/mux/LICENSE",
+      "destination": "third_party/Loft-Gateway/pkg/hyrakennw/mux/LICENSE",
+      "source_sha256": "4d853d6e64790ccada70727c25334c50529b25ce57048129aaf6f8b0f2208516",
+      "owned_sha256": "4d853d6e64790ccada70727c25334c50529b25ce57048129aaf6f8b0f2208516"
+    },
+    {
+      "source": "pkg/hyrakennw/mux/PROVENANCE.md",
+      "destination": "third_party/Loft-Gateway/pkg/hyrakennw/mux/PROVENANCE.md",
+      "source_sha256": "b33873de18725e0d6fe4387ee48487270c16471367e177f3971c7689211e846b",
+      "owned_sha256": "b33873de18725e0d6fe4387ee48487270c16471367e177f3971c7689211e846b"
+    },
+    {
+      "source": "pkg/hyrakennw/mux/UPSTREAM-SHA256SUMS",
+      "destination": "third_party/Loft-Gateway/pkg/hyrakennw/mux/UPSTREAM-SHA256SUMS",
+      "source_sha256": "dd3fdfc1218680806932c1362808edb81cdc83965fd8f3851b4ff6e91ebed749",
+      "owned_sha256": "dd3fdfc1218680806932c1362808edb81cdc83965fd8f3851b4ff6e91ebed749"
+    },
+    {
+      "source": "pkg/hyrakennw/mux/alloc.go",
+      "destination": "third_party/Loft-Gateway/pkg/hyrakennw/mux/alloc.go",
+      "source_sha256": "c06bcbceab2102c3076adea9fee09d156b68a293d6bd46ee96e9a1af4718ce1a",
+      "owned_sha256": "c06bcbceab2102c3076adea9fee09d156b68a293d6bd46ee96e9a1af4718ce1a"
+    },
+    {
+      "source": "pkg/hyrakennw/mux/frame.go",
+      "destination": "third_party/Loft-Gateway/pkg/hyrakennw/mux/frame.go",
+      "source_sha256": "37b0330eeb5f28d73bd088ca422e445b624f88111d0b120267cea88334a7542a",
+      "owned_sha256": "37b0330eeb5f28d73bd088ca422e445b624f88111d0b120267cea88334a7542a"
+    },
+    {
+      "source": "pkg/hyrakennw/mux/mux.go",
+      "destination": "third_party/Loft-Gateway/pkg/hyrakennw/mux/mux.go",
+      "source_sha256": "7ee97437b6414da39cb74c57d0784c91b64780afddda5a1e89c6aeeb251470ad",
+      "owned_sha256": "7ee97437b6414da39cb74c57d0784c91b64780afddda5a1e89c6aeeb251470ad"
+    },
+    {
+      "source": "pkg/hyrakennw/mux/pkg.go",
+      "destination": "third_party/Loft-Gateway/pkg/hyrakennw/mux/pkg.go",
+      "source_sha256": "a451923502fbdce8c8ceaab5828830aa98e62bdc2d1702e1d7d2894684927a6a",
+      "owned_sha256": "a451923502fbdce8c8ceaab5828830aa98e62bdc2d1702e1d7d2894684927a6a"
+    },
+    {
+      "source": "pkg/hyrakennw/mux/receive.go",
+      "destination": "third_party/Loft-Gateway/pkg/hyrakennw/mux/receive.go",
+      "source_sha256": "f72821d7348e1943c8b2f0e3a378b51bf089982de8e7acebf0b3c540de249f68",
+      "owned_sha256": "f72821d7348e1943c8b2f0e3a378b51bf089982de8e7acebf0b3c540de249f68"
+    },
+    {
+      "source": "pkg/hyrakennw/mux/session.go",
+      "destination": "third_party/Loft-Gateway/pkg/hyrakennw/mux/session.go",
+      "source_sha256": "19161c7b0ee2bb6c323c7b2b7cc73969b53c0ea3af53cf2ea6c5f310d074a54c",
+      "owned_sha256": "f2db581889aaf66a723471a56a9d7adc9f68951f5d8b92e20a785eaa9f4a8112"
+    },
+    {
+      "source": "pkg/hyrakennw/mux/shaper.go",
+      "destination": "third_party/Loft-Gateway/pkg/hyrakennw/mux/shaper.go",
+      "source_sha256": "d3804b4acd18b8434367675a239c2eaee00c3551f6e82f944e0082439f629731",
+      "owned_sha256": "d3804b4acd18b8434367675a239c2eaee00c3551f6e82f944e0082439f629731"
+    },
+    {
+      "source": "pkg/hyrakennw/mux/stream.go",
+      "destination": "third_party/Loft-Gateway/pkg/hyrakennw/mux/stream.go",
+      "source_sha256": "8026d1d76eea6c2ab6843f31e1f04752ee95c689892a5b65b2dfdf00709c2cf4",
+      "owned_sha256": "8026d1d76eea6c2ab6843f31e1f04752ee95c689892a5b65b2dfdf00709c2cf4"
+    },
+    {
+      "source": "pkg/hyrakennw/native.go",
+      "destination": "third_party/Loft-Gateway/pkg/hyrakennw/native.go",
+      "source_sha256": "7733a41e6208935b135987c8a93507d880e749738ad42cd89dab4c49f34d1066",
+      "owned_sha256": "585eea6f80ba95b8ac0d53762477166a738b5ce87daa1d3c440995f1c53b2cc4"
+    },
+    {
+      "source": "pkg/hyrakennw/native_handshake.go",
+      "destination": "third_party/Loft-Gateway/pkg/hyrakennw/native_handshake.go",
+      "source_sha256": "80921d4cd8b8e4067a88bbeecd2e3bc28d5b247c93916e11439757bfe3f4542a",
+      "owned_sha256": "80921d4cd8b8e4067a88bbeecd2e3bc28d5b247c93916e11439757bfe3f4542a"
+    },
+    {
+      "source": "pkg/hyrakennw/native_record.go",
+      "destination": "third_party/Loft-Gateway/pkg/hyrakennw/native_record.go",
+      "source_sha256": "9e591d112eb591574e509ed6651fcfd37308733aa71c4537ac4c6d615aa9a967",
+      "owned_sha256": "9e591d112eb591574e509ed6651fcfd37308733aa71c4537ac4c6d615aa9a967"
+    },
+    {
+      "source": "pkg/hyrakennw/native_write73.go",
+      "destination": "third_party/Loft-Gateway/pkg/hyrakennw/native_write73.go",
+      "source_sha256": "09b062970005561db3cce1fd4895bcaa07e6ffba1aa2c4cb3eb0413398178928",
+      "owned_sha256": "09b062970005561db3cce1fd4895bcaa07e6ffba1aa2c4cb3eb0413398178928"
+    },
+    {
+      "source": "pkg/hyrakennw/obfs/http/bounds.go",
+      "destination": "third_party/Loft-Gateway/pkg/hyrakennw/obfs/http/bounds.go",
+      "source_sha256": "b647a5cb539c2fe845a430018a042fcd5ca38aadd258056d70513a4c5fe10965",
+      "owned_sha256": "b647a5cb539c2fe845a430018a042fcd5ca38aadd258056d70513a4c5fe10965"
+    },
+    {
+      "source": "pkg/hyrakennw/obfs/http/client.go",
+      "destination": "third_party/Loft-Gateway/pkg/hyrakennw/obfs/http/client.go",
+      "source_sha256": "1d56c6bdf4df071e428f66014d50959e75cbe119a3f7c1db8f297da75f91d129",
+      "owned_sha256": "1d56c6bdf4df071e428f66014d50959e75cbe119a3f7c1db8f297da75f91d129"
+    },
+    {
+      "source": "pkg/hyrakennw/obfs/http/server.go",
+      "destination": "third_party/Loft-Gateway/pkg/hyrakennw/obfs/http/server.go",
+      "source_sha256": "0b2975e0de32fdbb050810121aec74faae4b4bfd7d9e357695eda203905f182a",
+      "owned_sha256": "0b2975e0de32fdbb050810121aec74faae4b4bfd7d9e357695eda203905f182a"
+    },
+    {
+      "source": "pkg/hyrakennw/obfs/name.go",
+      "destination": "third_party/Loft-Gateway/pkg/hyrakennw/obfs/name.go",
+      "source_sha256": "7575542393b2b0009f69e951ef718bd1a76fbef48b84a7d6407e2779a99e4ff8",
+      "owned_sha256": "7575542393b2b0009f69e951ef718bd1a76fbef48b84a7d6407e2779a99e4ff8"
+    },
+    {
+      "source": "pkg/hyrakennw/obfs/obfs.go",
+      "destination": "third_party/Loft-Gateway/pkg/hyrakennw/obfs/obfs.go",
+      "source_sha256": "46e52d16bd68116f4afc81ac6f3e78ba1fd89aa665c21c87efe70f1628bd00e6",
+      "owned_sha256": "46e52d16bd68116f4afc81ac6f3e78ba1fd89aa665c21c87efe70f1628bd00e6"
+    },
+    {
+      "source": "pkg/hyrakennw/obfs/tls/client.go",
+      "destination": "third_party/Loft-Gateway/pkg/hyrakennw/obfs/tls/client.go",
+      "source_sha256": "c9d0b926e355fd36c1f27a5474c2167cefe1ec18e94ae29b01f92dc9b7e557fc",
+      "owned_sha256": "c9d0b926e355fd36c1f27a5474c2167cefe1ec18e94ae29b01f92dc9b7e557fc"
+    },
+    {
+      "source": "pkg/hyrakennw/obfs/tls/coalesced.go",
+      "destination": "third_party/Loft-Gateway/pkg/hyrakennw/obfs/tls/coalesced.go",
+      "source_sha256": "0d4b84f137e20866c3d9a31b6d78d31a6f99a02380049d5b653fd2413a71dbeb",
+      "owned_sha256": "0d4b84f137e20866c3d9a31b6d78d31a6f99a02380049d5b653fd2413a71dbeb"
+    },
+    {
+      "source": "pkg/hyrakennw/obfs/tls/common.go",
+      "destination": "third_party/Loft-Gateway/pkg/hyrakennw/obfs/tls/common.go",
+      "source_sha256": "7436b36f56842e19d27e113431958ecccd6570dc230d4e83e20f3f4ce37cd1e8",
+      "owned_sha256": "7436b36f56842e19d27e113431958ecccd6570dc230d4e83e20f3f4ce37cd1e8"
+    },
+    {
+      "source": "pkg/hyrakennw/obfs/tls/server.go",
+      "destination": "third_party/Loft-Gateway/pkg/hyrakennw/obfs/tls/server.go",
+      "source_sha256": "31cff34af5a84b0e574c3793626ec4b39115fbe74dc6f58d68ae7a548f00f52b",
+      "owned_sha256": "31cff34af5a84b0e574c3793626ec4b39115fbe74dc6f58d68ae7a548f00f52b"
+    },
+    {
+      "source": "pkg/hyrakennw/packetbridge.go",
+      "destination": "third_party/Loft-Gateway/pkg/hyrakennw/packetbridge.go",
+      "source_sha256": "39a7faa3b6c5d23a5624c0ca6722089f971e1ceecc0ab86d655565f33646bb7f",
+      "owned_sha256": "39a7faa3b6c5d23a5624c0ca6722089f971e1ceecc0ab86d655565f33646bb7f"
+    },
+    {
+      "source": "pkg/hyrakennw/pages.go",
+      "destination": "third_party/Loft-Gateway/pkg/hyrakennw/pages.go",
+      "source_sha256": "7884bf4eaa6d65f2dc4d47c34ce24d54972022a6b431443b7d0dc54c0ca2578c",
+      "owned_sha256": "7884bf4eaa6d65f2dc4d47c34ce24d54972022a6b431443b7d0dc54c0ca2578c"
+    },
+    {
+      "source": "pkg/hyrakennw/phase_log.go",
+      "destination": "third_party/Loft-Gateway/pkg/hyrakennw/phase_log.go",
+      "source_sha256": "5901e7d9e8aa8ce35bff281cf581df37e8a1a9191db46c3f2aba8e87c276765b",
+      "owned_sha256": "78a0b4785dedf033fcb3c849d753e44c87cfd9869769a655c5a04adc156a30c7"
+    },
+    {
+      "source": "pkg/hyrakennw/profile.go",
+      "destination": "third_party/Loft-Gateway/pkg/hyrakennw/profile.go",
+      "source_sha256": "033577b83a9549ba3abd0d1494951f9a43135932e8f040a8ff8b968fc2d4321e",
+      "owned_sha256": "033577b83a9549ba3abd0d1494951f9a43135932e8f040a8ff8b968fc2d4321e"
+    },
+    {
+      "source": "pkg/hyrakennw/record.go",
+      "destination": "third_party/Loft-Gateway/pkg/hyrakennw/record.go",
+      "source_sha256": "e925e02e9dfd44d24d4b94f37c4edc202a911716e1914a285d62356187c29475",
+      "owned_sha256": "e925e02e9dfd44d24d4b94f37c4edc202a911716e1914a285d62356187c29475"
+    },
+    {
+      "source": "pkg/hyrakennw/resources.go",
+      "destination": "third_party/Loft-Gateway/pkg/hyrakennw/resources.go",
+      "source_sha256": "bff492bce583d329f711c1454a3fea791b8d3548d1409e7891a9d83b13bb08b6",
+      "owned_sha256": "bff492bce583d329f711c1454a3fea791b8d3548d1409e7891a9d83b13bb08b6"
+    },
+    {
+      "source": "pkg/hyrakennw/shape72.go",
+      "destination": "third_party/Loft-Gateway/pkg/hyrakennw/shape72.go",
+      "source_sha256": "e2b9ea5f36571497bec8b353f03f9e4bd913be403ecafc40141a84e5eee14a96",
+      "owned_sha256": "e2b9ea5f36571497bec8b353f03f9e4bd913be403ecafc40141a84e5eee14a96"
+    },
+    {
+      "source": "pkg/hyrakennw/stream.go",
+      "destination": "third_party/Loft-Gateway/pkg/hyrakennw/stream.go",
+      "source_sha256": "f161c573b75cf5e0b6ec2715928ac6111aebb3b8a9be2adc03dd52f25a9a015f",
+      "owned_sha256": "f161c573b75cf5e0b6ec2715928ac6111aebb3b8a9be2adc03dd52f25a9a015f"
+    },
+    {
+      "source": "pkg/hyrakennw/tcp_linux.go",
+      "destination": "third_party/Loft-Gateway/pkg/hyrakennw/tcp_linux.go",
+      "source_sha256": "53d131e839dea5bb82e329a0bbc635ad7f3fcd2ed146305589ccaa31ee1bab7d",
+      "owned_sha256": "53d131e839dea5bb82e329a0bbc635ad7f3fcd2ed146305589ccaa31ee1bab7d"
+    },
+    {
+      "source": "pkg/hyrakennw/tcp_other.go",
+      "destination": "third_party/Loft-Gateway/pkg/hyrakennw/tcp_other.go",
+      "source_sha256": "ab054ade7dced85c08205f0269b06e20ca3486d1711c314424947e2f2c9e2f25",
+      "owned_sha256": "ab054ade7dced85c08205f0269b06e20ca3486d1711c314424947e2f2c9e2f25"
+    },
+    {
+      "source": "pkg/hyrakennw/transport.go",
+      "destination": "third_party/Loft-Gateway/pkg/hyrakennw/transport.go",
+      "source_sha256": "a2bf123c98e841e4e8cbb3982897d409118256a7e3feb1339a702b37c7ac22e9",
+      "owned_sha256": "4d6a570f511b27d66d0bd782a4f8ed04b1771fa26d5ccd6ad4752d9cbcb98ea9"
+    },
+    {
+      "source": "pkg/hyrakennw/upstream/adapter.go",
+      "destination": "third_party/Loft-Gateway/pkg/hyrakennw/upstream/adapter.go",
+      "source_sha256": "0b9950af139a75aeaa1b20f138e10c36035a3535faceec612b6c1e61a113ec48",
+      "owned_sha256": "0b9950af139a75aeaa1b20f138e10c36035a3535faceec612b6c1e61a113ec48"
+    },
+    {
+      "source": "pkg/hyrakennw/upstream/pool/alloc.go",
+      "destination": "third_party/Loft-Gateway/pkg/hyrakennw/upstream/pool/alloc.go",
+      "source_sha256": "e5b104bba20c6e8b0e8d97c48cc322fee19e211330a7d945b40e61831aa2a2cf",
+      "owned_sha256": "e5b104bba20c6e8b0e8d97c48cc322fee19e211330a7d945b40e61831aa2a2cf"
+    },
+    {
+      "source": "pkg/hyrakennw/upstream/pool/pool.go",
+      "destination": "third_party/Loft-Gateway/pkg/hyrakennw/upstream/pool/pool.go",
+      "source_sha256": "f45bf81857fa01bd874a9214e916a7f43f13e4fbf82d0e39b7a52de0bfb17ca9",
+      "owned_sha256": "f45bf81857fa01bd874a9214e916a7f43f13e4fbf82d0e39b7a52de0bfb17ca9"
+    },
+    {
+      "source": "pkg/hyrakennw/upstream/protocol.go",
+      "destination": "third_party/Loft-Gateway/pkg/hyrakennw/upstream/protocol.go",
+      "source_sha256": "3b9a3ac1bf68f96382bc8612b4db20f142b11fc7681f6f0edecc0f5128428645",
+      "owned_sha256": "3b9a3ac1bf68f96382bc8612b4db20f142b11fc7681f6f0edecc0f5128428645"
+    },
+    {
+      "source": "pkg/hyrakennw/upstream/socks5/socks5.go",
+      "destination": "third_party/Loft-Gateway/pkg/hyrakennw/upstream/socks5/socks5.go",
+      "source_sha256": "4397db7ec6c969527c471fbf1daea6314f123ecaaffa90f719765820b54b6ffb",
+      "owned_sha256": "4397db7ec6c969527c471fbf1daea6314f123ecaaffa90f719765820b54b6ffb"
+    },
+    {
+      "source": "pkg/hyrakennw/upstream/udp.go",
+      "destination": "third_party/Loft-Gateway/pkg/hyrakennw/upstream/udp.go",
+      "source_sha256": "33adea9bf4fb4a2bd38661f5996d8fce5a4bf2f5f8056a339ce7bf2ac8a559a4",
+      "owned_sha256": "33adea9bf4fb4a2bd38661f5996d8fce5a4bf2f5f8056a339ce7bf2ac8a559a4"
+    },
+    {
+      "source": "pkg/hyrakennw/websocket.go",
+      "destination": "third_party/Loft-Gateway/pkg/hyrakennw/websocket.go",
+      "source_sha256": "582a9a2460376b6bee88f0efb95dee65dd4a8e1ac3a1337589f75c6ac3f419c3",
+      "owned_sha256": "582a9a2460376b6bee88f0efb95dee65dd4a8e1ac3a1337589f75c6ac3f419c3"
+    },
+    {
+      "source": "pkg/hyrakennw/websocket_origin.go",
+      "destination": "third_party/Loft-Gateway/pkg/hyrakennw/websocket_origin.go",
+      "source_sha256": "096d5c6eabd189dcdb447d3be453a565d18205d3ac0dbb92d448d3445df656e4",
+      "owned_sha256": "096d5c6eabd189dcdb447d3be453a565d18205d3ac0dbb92d448d3445df656e4"
+    },
+    {
+      "source": "pkg/hyrakennw/websocket_profile73.go",
+      "destination": "third_party/Loft-Gateway/pkg/hyrakennw/websocket_profile73.go",
+      "source_sha256": "e9f2d15bb75411540a1668ec112ac0ee3174f66123f70440bacc36a54b3d7fc5",
+      "owned_sha256": "e9f2d15bb75411540a1668ec112ac0ee3174f66123f70440bacc36a54b3d7fc5"
+    },
+    {
+      "source": "pkg/hyrakennw/websocket_upgrade75.go",
+      "destination": "third_party/Loft-Gateway/pkg/hyrakennw/websocket_upgrade75.go",
+      "source_sha256": "838c3b1bb28666ae24d72bc19c0650230546aac1a2553ca641dec83149ac0f04",
+      "owned_sha256": "838c3b1bb28666ae24d72bc19c0650230546aac1a2553ca641dec83149ac0f04"
     },
     {
       "source": "pkg/hyrakenpro/THIRD_PARTY_NOTICES.md",
@@ -282,9 +703,9 @@
     {
       "source": "pkg/hyrakenpro/budget.go",
       "destination": "third_party/Loft-Gateway/pkg/hyrakenpro/budget.go",
-      "source_sha256": "03dc75a04c7dd73c56f0475e39b585c57370ba5484edf0f6752b0da7d302cc15",
+      "source_sha256": "5d152cae3a5f636e7537dcaae593eb4f2e00ecce7e7720da0c45a4e89de15cb5",
       "source_kind": "source_snapshot",
-      "owned_sha256": "03dc75a04c7dd73c56f0475e39b585c57370ba5484edf0f6752b0da7d302cc15"
+      "owned_sha256": "5d152cae3a5f636e7537dcaae593eb4f2e00ecce7e7720da0c45a4e89de15cb5"
     },
     {
       "source": "pkg/hyrakenpro/bulk_tx.go",
@@ -298,7 +719,7 @@
       "destination": "third_party/Loft-Gateway/pkg/hyrakenpro/carrier.go",
       "source_sha256": "a8e92515565a0be7709961649d0abec6007189be8f24e81f4b34c5b04ca0d8b8",
       "source_kind": "source_snapshot",
-      "owned_sha256": "baeec7bb325bdd26468b2bbed97698a9a8c45ae64007a98608ba254a728c3367"
+      "owned_sha256": "a8e92515565a0be7709961649d0abec6007189be8f24e81f4b34c5b04ca0d8b8"
     },
     {
       "source": "pkg/hyrakenpro/chameleon.go",
@@ -312,7 +733,7 @@
       "destination": "third_party/Loft-Gateway/pkg/hyrakenpro/config.go",
       "source_sha256": "869b860d50ecdf75fcd81b6619ad14dd7a7d0ae39f71f09ead5f4269a8244d90",
       "source_kind": "source_snapshot",
-      "owned_sha256": "655a21deca9957221deff86b950d53edbd35cdbbfcd779661be669a2399ced94"
+      "owned_sha256": "2f4ba3e9c78e076e9cd3a938a48784b85a978ae1c359ef30ff640d13b870167f"
     },
     {
       "source": "pkg/hyrakenpro/copy.go",
@@ -324,23 +745,23 @@
     {
       "source": "pkg/hyrakenpro/crypto.go",
       "destination": "third_party/Loft-Gateway/pkg/hyrakenpro/crypto.go",
-      "source_sha256": "0d7a0a10d95d2213c9b2fea499f71353c77273acc197952e6e027f10ce8393d3",
+      "source_sha256": "b0bddf99da5f9cd16d434c7c3d509b8357dfb4fd703508b9a786cf58e20916a2",
       "source_kind": "source_snapshot",
-      "owned_sha256": "0d7a0a10d95d2213c9b2fea499f71353c77273acc197952e6e027f10ce8393d3"
+      "owned_sha256": "b0bddf99da5f9cd16d434c7c3d509b8357dfb4fd703508b9a786cf58e20916a2"
     },
     {
       "source": "pkg/hyrakenpro/go.mod",
       "destination": "third_party/Loft-Gateway/pkg/hyrakenpro/go.mod",
-      "source_sha256": "0218a03ba0a0a346f1cfdb3fb12f54759e5e9baf37b152d2134cfd89e127cb69",
+      "source_sha256": "637c6515d34569e320fd63748b98a97127d889d68b25cc3d178c9cf40617a8e0",
       "source_kind": "source_snapshot",
-      "owned_sha256": "0218a03ba0a0a346f1cfdb3fb12f54759e5e9baf37b152d2134cfd89e127cb69"
+      "owned_sha256": "637c6515d34569e320fd63748b98a97127d889d68b25cc3d178c9cf40617a8e0"
     },
     {
       "source": "pkg/hyrakenpro/go.sum",
       "destination": "third_party/Loft-Gateway/pkg/hyrakenpro/go.sum",
-      "source_sha256": "90c0f0b933dfdaca52a0f065ee6f7d8cb929ab1789348fd56118dd49d3bc3c86",
+      "source_sha256": "2b784169a8038c3970beabfd7f1c1136c815d2db790fbb9fa4043072e963c137",
       "source_kind": "source_snapshot",
-      "owned_sha256": "90c0f0b933dfdaca52a0f065ee6f7d8cb929ab1789348fd56118dd49d3bc3c86"
+      "owned_sha256": "2b784169a8038c3970beabfd7f1c1136c815d2db790fbb9fa4043072e963c137"
     },
     {
       "source": "LOFT producer-completion framed socket regression",
@@ -380,23 +801,23 @@
     {
       "source": "pkg/hyrakenpro/session.go",
       "destination": "third_party/Loft-Gateway/pkg/hyrakenpro/session.go",
-      "source_sha256": "66ac128dc2be31d0e795571ca21817c2689b96edadf97a7802b82cf85ce249f8",
+      "source_sha256": "f04ac8c1fa5ba9b09b773477ed51d93461b0093882820ee0df548e1e0a501446",
       "source_kind": "source_snapshot",
-      "owned_sha256": "01b50889deb16ea3569b327b92c876a040f2fa9b656823b60103741a6315283e"
+      "owned_sha256": "91f02e78454128d14deef4cd8da0868729eed8e74ec6f5831e734054dc8373c3"
     },
     {
       "source": "pkg/hyrakenpro/stream.go",
       "destination": "third_party/Loft-Gateway/pkg/hyrakenpro/stream.go",
-      "source_sha256": "6f9baebc429586262be2ac640379c9e19a1c1622ad638e820ea2c0c67e7f0ad0",
+      "source_sha256": "26071d28b1b2e29982889059f218403e0f529fa03830d1a4585934baea29ba19",
       "source_kind": "source_snapshot",
-      "owned_sha256": "6f9baebc429586262be2ac640379c9e19a1c1622ad638e820ea2c0c67e7f0ad0"
+      "owned_sha256": "26071d28b1b2e29982889059f218403e0f529fa03830d1a4585934baea29ba19"
     },
     {
       "source_kind": "mobile_addition",
       "source": "LOFT mobile source refresh lifecycle regression",
       "destination": "third_party/Loft-Gateway/pkg/hyrakenpro/stream_lifecycle_test.go",
       "source_sha256": null,
-      "owned_sha256": "b993c5a88a87100ea03c8df3a9822ac199e764d13f9e6651c15ec56087ae419a"
+      "owned_sha256": "fb79dad3d51802b6d51bf6c2b1f47a2f92f66d19f05ab2679ba22831ea05929e"
     },
     {
       "source": "pkg/hyrakenpro/tcp_profile.go",
@@ -436,16 +857,16 @@
     {
       "source": "pkg/hyrakenpro/transport.go",
       "destination": "third_party/Loft-Gateway/pkg/hyrakenpro/transport.go",
-      "source_sha256": "80d20b5d155df2747a704c1ab5396bba82ab1c7a8f700fb68d4c1ccdcc97fd28",
+      "source_sha256": "c77521adb2fe5a328cb9e06ebf99757655a14baceb01891fd1dbca56ab30b7f2",
       "source_kind": "source_snapshot",
-      "owned_sha256": "9bd13aecfee84d182245d10f4eadce8603f8ceb960379d9d7218f55d4a18bea0"
+      "owned_sha256": "8af6b1db812e416f5802d3abceb25f6212c654da24c2a04af968fa16a02cfa77"
     },
     {
       "source": "pkg/hyrakenpro/window_return.go",
       "destination": "third_party/Loft-Gateway/pkg/hyrakenpro/window_return.go",
-      "source_sha256": "9b204ae4b3a6d5362b0bfda09a2b6df537ef1640c145b7bf0e4a32cf9fb7f282",
+      "source_sha256": "05639bc9347663fd5c8b81614aa619c99bb2dcaaa321965e58c74e0b4121dbdd",
       "source_kind": "source_snapshot",
-      "owned_sha256": "9b204ae4b3a6d5362b0bfda09a2b6df537ef1640c145b7bf0e4a32cf9fb7f282"
+      "owned_sha256": "05639bc9347663fd5c8b81614aa619c99bb2dcaaa321965e58c74e0b4121dbdd"
     },
     {
       "source": "pkg/hyrakenpro/xudp.go",
@@ -653,9 +1074,9 @@
     {
       "source": "pkg/hyrakenquic/http3/client.go",
       "destination": "third_party/Loft-Gateway/pkg/hyrakenquic/http3/client.go",
-      "source_sha256": "81188d5077943ff1ff080e7dbc4e9bcde33e8aea8112748db3f164f77524c070",
+      "source_sha256": "27cac96fe14d31c3780f05ca81c5fcc85f6d7e319c857f808a15cff25191d692",
       "source_kind": "source_snapshot",
-      "owned_sha256": "81188d5077943ff1ff080e7dbc4e9bcde33e8aea8112748db3f164f77524c070"
+      "owned_sha256": "27cac96fe14d31c3780f05ca81c5fcc85f6d7e319c857f808a15cff25191d692"
     },
     {
       "source": "pkg/hyrakenquic/http3/conn.go",
@@ -1927,9 +2348,9 @@
     {
       "source": "pkg/trafficprofile/go.mod",
       "destination": "third_party/Loft-Gateway/pkg/trafficprofile/go.mod",
-      "source_sha256": "6b1771f9ab0914c440a1e2a77e70b54a5e9e867745b8dfc749b3f253707fc4a5",
+      "source_sha256": "7763d57500864ac068353e83f709c93aa4378504657aab642d20b4c4e63804fa",
       "source_kind": "source_snapshot",
-      "owned_sha256": "6b1771f9ab0914c440a1e2a77e70b54a5e9e867745b8dfc749b3f253707fc4a5"
+      "owned_sha256": "7763d57500864ac068353e83f709c93aa4378504657aab642d20b4c4e63804fa"
     },
     {
       "source": "pkg/trafficprofile/identity.go",
@@ -1948,9 +2369,9 @@
     {
       "source": "pkg/trafficprofile/timing.go",
       "destination": "third_party/Loft-Gateway/pkg/trafficprofile/timing.go",
-      "source_sha256": "bbae12cc21f3fc51e40e6ba8c456d0c5099cd22ee02bcf642db88dc981f5ebb8",
+      "source_sha256": "e9a32c9797fb283ad4200eb53853819af07ec95a34d9cc780d69b48a09b4be22",
       "source_kind": "source_snapshot",
-      "owned_sha256": "bbae12cc21f3fc51e40e6ba8c456d0c5099cd22ee02bcf642db88dc981f5ebb8"
+      "owned_sha256": "e9a32c9797fb283ad4200eb53853819af07ec95a34d9cc780d69b48a09b4be22"
     },
     {
       "source": "github.com/sagernet/sing-tun@v0.9.6-0.20260924001923-ddaa4ca25e3b/LICENSE",
@@ -3135,7 +3556,6 @@
         "third_party/Loft-Gateway/pkg/hyrakenpro/config.go",
         "third_party/Loft-Gateway/pkg/hyrakenpro/transport.go",
         "third_party/Loft-Gateway/pkg/hyrakenpro/session.go",
-        "third_party/Loft-Gateway/pkg/hyrakenpro/stream.go",
         "third_party/Loft-Gateway/pkg/hyrakenpro/metrics_test.go"
       ],
       "reason": "Install existing Hydra before X logical streams and Pro ordinary sessions; record only fully accepted shaped DATA/PAD at actual producer completion, with full/partial framed-socket regressions. No wire version, authentication, encryption, timing delay or packet-only Pro shaping change."
@@ -3143,14 +3563,36 @@
     {
       "id": "hyrakenpro_mobile_lifecycle_refresh",
       "files": [
-        "third_party/Loft-Gateway/pkg/hyrakenpro/carrier.go",
         "third_party/Loft-Gateway/pkg/hyrakenpro/config.go",
         "third_party/Loft-Gateway/pkg/hyrakenpro/session.go",
         "third_party/Loft-Gateway/pkg/hyrakenpro/transport.go",
         "third_party/Loft-Gateway/pkg/hyrakenpro/stream_lifecycle_test.go"
       ],
-      "reason": "Adopt upstream bounded stale pooled-session retry, TCP FIN tail preservation and HTTP/2 timeout, retaining the Android-local Hydra policy and observations."
+      "reason": "Exercise fresh-dial replacement of closed sessions while rejecting replay of writer-owned OPENs, HTTP/2 timeout and zero-deadline waits. Preserve current Gateway session retirement and Hydra seed/scope."
+    },
+    {
+      "id": "hyrakennw_authenticated_mobile_ownership",
+      "files": [
+        "third_party/Loft-Gateway/pkg/hyrakennw/http2_candidates.go",
+        "third_party/Loft-Gateway/pkg/hyrakennw/http2_client.go",
+        "third_party/Loft-Gateway/pkg/hyrakennw/http2_conn.go",
+        "third_party/Loft-Gateway/pkg/hyrakennw/mobile.go",
+        "third_party/Loft-Gateway/pkg/hyrakennw/mux/session.go",
+        "third_party/Loft-Gateway/pkg/hyrakennw/native.go",
+        "third_party/Loft-Gateway/pkg/hyrakennw/phase_log.go",
+        "third_party/Loft-Gateway/pkg/hyrakennw/transport.go"
+      ],
+      "reason": "Prepare and monitor authenticated peers; join mux, stream, native and split owners; reserve byte and physical leases before allocating; use the protected UDP edge hook, fixed windows and no shared QUIC tickets or phase logs. Pin authenticated H2 fallback to this mobile client after explicit dual-mode H3 silence."
     }
   ],
-  "owned_verification": "tools/verify_owned_sources.py verifies owned_sha256 and complete file/patch coverage; source paths and source_sha256 are informational provenance and are never read by the clean-checkout verifier."
+  "owned_verification": "tools/verify_owned_sources.py verifies owned_sha256 and complete file/patch coverage; source paths and source_sha256 are informational provenance and are never read by the clean-checkout verifier.",
+  "gateway_trees": {
+    "GhostX-core-main/transport/beastprofile": "fc944688bff59aab00b442dc8b33cf2ecf2809cf",
+    "modules/firewall/hydra": "2bc377678498aa085382b13cb5dff9be9c0da9c2",
+    "modules/hyrakenx": "d4630b03de54e908a03e61619d945dcb9e866bd4",
+    "pkg/hyrakennw": "4f1296e4da2a5eebc831f3cedc00868bc44ddbf5",
+    "pkg/hyrakenpro": "0e30719f51e224a46aefc82d5f9a62612af3d684",
+    "pkg/hyrakenquic": "fab9fce654da0e53e7f3917a9f50d0ff373a3c8b",
+    "pkg/trafficprofile": "28e42fc880ed8ccd62db5fb1970d8c9a5f8f11db"
+  }
 }

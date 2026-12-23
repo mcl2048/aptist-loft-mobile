@@ -100,3 +100,20 @@ func TestStartRequiresPolicyBeforeConstructingAnySession(t *testing.T) {
 		t.Fatal("unconfigured runtime constructed a data-plane owner")
 	}
 }
+
+func TestNWHydraUnsupportedBeforeConstruction(t *testing.T) {
+	platform := &inertPolicy{}
+	runtime := NewRuntime(platform)
+	defer runtime.Close()
+	if err := runtime.SetNetworkPolicy(strings.Replace(testNetworkPolicyJSON, `"enabled":false`, `"enabled":true`, 1)); err != nil {
+		t.Fatal(err)
+	}
+	create := func(context.Context, *nodeconfig.Config, netip.Prefix, int, networkprivacy.Policy, func(string)) (*session, error) {
+		t.Fatal("unsupported policy started transport")
+		return nil, nil
+	}
+	err := runtime.start("hyraken-nw://"+strings.Repeat("q", 32)+"@node.invalid:443", "198.18.0.1/30", 1280, create)
+	if errorCode(err) != "loft.vpn.hydra_unsupported_transport" || platform.calls.Load() != 0 {
+		t.Fatal("Hydra admitted on N(W)")
+	}
+}

@@ -33,6 +33,8 @@ type Stream struct {
 	readMu         sync.Mutex
 	writeMu        sync.Mutex
 	writeClosed    bool
+	readEOF        atomic.Bool // The caller drained all pre-FIN data.
+	finSent        atomic.Bool // A successful CloseWrite, distinct from writeClosed.
 	deadlineMu     sync.Mutex
 	readDeadline   time.Time
 	writeDeadline  time.Time
@@ -61,7 +63,7 @@ func newStream(s *session, id uint32, network, target, source string) *Stream {
 		if s.carrier == TransportGRPC {
 			envelope += 5
 		}
-		stream.shaper, stream.shapeErr = hydra.NewDynamicV2(*s.hydraConfig, "hyraken-pro/v1/"+s.carrier, seed, hydra.Limits{MaxPayload: maxFrameData, MaxPadding: 255, PaddingBurst: 512, PaddingPerSecond: 256}, hydra.TrafficOptions{Framing: hydra.Framing{Envelope: envelope}, StandalonePaddingMinimum: 64, StandalonePaddingEnvelope: envelope})
+		stream.shaper, stream.shapeErr = hydra.NewDynamicV3(*s.hydraConfig, "hyraken-pro/v1/"+s.carrier, seed, hydra.Limits{MaxPayload: maxFrameData, MaxPadding: 255, PaddingBurst: 512, PaddingPerSecond: 256}, hydra.TrafficOptions{Framing: hydra.Framing{Envelope: envelope}, StandalonePaddingMinimum: 64, StandalonePaddingEnvelope: envelope})
 	}
 	return stream
 }
@@ -83,15 +85,29 @@ func (s *Stream) Read(p []byte) (int, error) {
 	s.readMu.Lock()
 	finalize := false
 	credit := 0
+	releasedCharge := 0
+	if err := s.readDeadlineError(); err != nil {
+		s.readMu.Unlock()
+		return 0, err
+	}
 	defer func() {
+		if releasedCharge > 0 {
+			s.session.releaseRXCharge(s, releasedCharge)
+		}
 		s.readMu.Unlock()
 		// Credit control I/O must run after releasing readMu. Its cancellation can
 		// abort the session and reset this stream, both of which join readMu.
 		if credit > 0 {
 			s.grant(credit)
 		}
-		if finalize && s.finalizeAfterEOF() {
-			s.closeLocal()
+		if finalize {
+			// A reverse Write may wait for credit until the caller sees EOF.
+			// Each half publishes before checking its peer, so the last one
+			// retires the stream without waiting on the other direction's I/O.
+			s.readEOF.Store(true)
+			if s.finSent.Load() {
+				s.closeLocal()
+			}
 		}
 	}()
 	if s.network == "tcp" {
@@ -127,7 +143,7 @@ func (s *Stream) Read(p []byte) (int, error) {
 			if len(s.partial) != 0 {
 				return n, nil
 			}
-			s.session.releaseRX(s, s.partialSize)
+			releasedCharge += s.partialCharge
 			credit += s.partialCharge
 			s.partialCharge = 0
 			s.partialSize = 0
@@ -166,13 +182,17 @@ func (s *Stream) Read(p []byte) (int, error) {
 		return 0, io.ErrShortBuffer
 	}
 	n := copy(p, data)
-	s.session.releaseRX(s, len(data))
-	credit = receiveCharge(len(data))
+	charge := receiveCharge(len(data))
+	releasedCharge = charge
+	credit = charge
 	return n, nil
 }
 
 func (s *Stream) readNext() ([]byte, error) {
 	for {
+		if err := s.readDeadlineError(); err != nil {
+			return nil, err
+		}
 		select {
 		case data := <-s.rx:
 			return data, nil
@@ -213,6 +233,23 @@ func (s *Stream) readNext() ([]byte, error) {
 			return nil, err
 		}
 	}
+}
+
+func (s *Stream) readDeadlineError() error {
+	s.deadlineMu.Lock()
+	deadline := s.readDeadline
+	s.deadlineMu.Unlock()
+	if !deadline.IsZero() && !time.Now().Before(deadline) {
+		select {
+		case <-s.done:
+			return net.ErrClosed
+		case <-s.session.ctx.Done():
+			return net.ErrClosed
+		default:
+		}
+		return os.ErrDeadlineExceeded
+	}
+	return nil
 }
 
 // Write sends bytes for TCP or one complete packet for UDP. Empty UDP packets are valid.
@@ -364,14 +401,18 @@ func (s *Stream) CloseWrite() error {
 	s.writeClosed = true
 	ctx, cancel := context.WithTimeout(s.session.ctx, time.Second)
 	defer cancel()
-	return s.session.sendFrame(ctx, frameFIN, s.id, nil)
-}
-
-func (s *Stream) finalizeAfterEOF() bool {
-	s.writeMu.Lock()
-	closed := s.writeClosed
-	s.writeMu.Unlock()
-	return closed
+	err := s.session.sendFrame(ctx, frameFIN, s.id, nil)
+	if err != nil {
+		// A queued FIN could be withdrawn on timeout. Tell the peer this
+		// stream ended before releasing the local registration.
+		s.reset(true)
+	} else {
+		s.finSent.Store(true)
+		if s.readEOF.Load() {
+			s.closeLocal()
+		}
+	}
+	return err
 }
 
 func (s *Stream) closeLocal() bool {
@@ -447,6 +488,16 @@ func (s *Stream) submitRequest(req sendRequest) error {
 				}
 				queued = published
 			} else {
+				// A ready queue can win a select against an already expired
+				// deadline. Reject before publication so no writer can claim it.
+				if ctx.Err() != nil {
+					err := s.deadlineError(ctx)
+					cancel()
+					if req.refund != nil {
+						req.refund()
+					}
+					return err
+				}
 				select {
 				case s.session.out <- req:
 					queued = true
@@ -475,8 +526,11 @@ func (s *Stream) submitRequest(req sendRequest) error {
 				}
 				cancel()
 			}
+			ctx, cancel, changed = s.deadlineContext(true)
 		}
-		ctx, cancel, changed = s.deadlineContext(true)
+		// Keep the original initial publication/completion snapshots. Once queued,
+		// this iteration owns its top context until completion or a deadline change;
+		// overwriting it here would orphan its parent registration and timer.
 		select {
 		case err := <-req.done:
 			cancel()
@@ -569,19 +623,15 @@ func (s *Stream) grant(n int) {
 func (s *Stream) Close() error {
 	windowOwned := s.windowInFlight.Load()
 	_ = s.closeLocal()
-	if windowOwned || s.windowInFlight.Load() {
-		// Read may already have returned while its credit is physically blocked.
-		// Full Close must return promptly and preserve the shared session; an
-		// explicit CloseWrite remains the synchronous half-close operation.
-		s.writeMu.Lock()
-		if !s.writeClosed {
-			s.writeClosed = true
-			s.session.tryWindowFIN(s.id)
-		}
-		s.writeMu.Unlock()
-		return nil
+	// Logical Close interrupts its DATA/PAD waits before joining writeMu. The
+	// terminal publication uses the existing queue and Close budget, without
+	// waiting for FIN's physical acceptance. CloseWrite remains synchronous.
+	s.writeMu.Lock()
+	if !s.writeClosed {
+		s.writeClosed = true
+		s.session.tryFIN(s.id, windowOwned || s.windowInFlight.Load())
 	}
-	_ = s.CloseWrite()
+	s.writeMu.Unlock()
 	return nil
 }
 
@@ -617,8 +667,7 @@ func (s *Stream) reset(notify bool) {
 			select {
 			case s.session.out <- req:
 			default:
-				s.session.cancel()
-				_ = s.session.pc.Close()
+				s.session.stopIO()
 			}
 		}
 	})
@@ -704,11 +753,14 @@ func (s *Stream) writeHydraPadding(payload int) error {
 	if n == 0 {
 		return nil
 	}
-	padding := make([]byte, n)
-	if _, e := rand.Read(padding); e != nil {
+	frame := make([]byte, 5+n)
+	frame[0] = framePadding // Padding uses the original session-wide stream ID0.
+	if _, e := rand.Read(frame[5:]); e != nil {
 		return e
 	}
-	ctx, cancel, _ := s.deadlineContext(true)
-	defer cancel()
-	return s.session.sendFrame(ctx, framePadding, 0, padding)
+	// PAD follows the same logical Close and changing deadline signals as DATA.
+	// It consumes no DATA credit; sampled tokens and used nonces never refund.
+	// Queued cancellation preserves the session, while writer-owned cancellation
+	// still aborts the carrier because authenticated submission is now unknown.
+	return s.submitRequest(sendRequest{frame: frame, done: make(chan error, 1), state: new(atomic.Uint32)})
 }

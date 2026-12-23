@@ -76,6 +76,7 @@ pub enum ProtocolKind {
     Socks5,
     HyrakenX,
     HyrakenPro,
+    HyrakenNw,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
 pub enum ConnectionState {
@@ -580,6 +581,7 @@ impl From<loft_core::ProtocolKind> for ProtocolKind {
             loft_core::ProtocolKind::Socks5 => Self::Socks5,
             loft_core::ProtocolKind::HyrakenX => Self::HyrakenX,
             loft_core::ProtocolKind::HyrakenPro => Self::HyrakenPro,
+            loft_core::ProtocolKind::HyrakenNw => Self::HyrakenNw,
         }
     }
 }

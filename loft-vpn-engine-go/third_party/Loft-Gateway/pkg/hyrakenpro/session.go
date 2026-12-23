@@ -55,12 +55,15 @@ type sendRequest struct {
 }
 
 type sessionOptions struct {
+	hydraObserver func(int, int)
+	onStopped     func(*session)
 	xudpEnabled   bool
 	packetOnly    bool
-	hydraObserver func(int, int)
+	hydraSeed     [32]byte
 }
 
 type session struct {
+	hydraObserver     func(int, int)
 	carrier           string
 	shapeSeed         [32]byte
 	pc                physicalConn
@@ -69,6 +72,8 @@ type session struct {
 	cancel            context.CancelFunc
 	stopParent        func() bool
 	wg                sync.WaitGroup
+	stopped           chan struct{} // Both I/O workers and their cleanup have completed.
+	closeIO           sync.Once
 	once              sync.Once
 	out               chan sendRequest
 	windowReady       chan struct{} // One coalesced wake; credit stays on bounded streams.
@@ -80,7 +85,6 @@ type session struct {
 	accept            chan<- *Stream
 	profile           *trafficprofile.Profile
 	hydraConfig       *hydra.Config
-	hydraObserver     func(int, int)
 	idleSince         time.Time
 	rxQueued          atomic.Int64
 	releasePhysical   func()
@@ -101,25 +105,48 @@ func newSession(parent context.Context, pc physicalConn, keys recordKeys, client
 	s := &session{carrier: carrier, shapeSeed: keys.send, pc: pc, keys: ciphers, ctx: ctx, cancel: cancel, out: make(chan sendRequest, 8), windowReady: make(chan struct{}, 1), streams: make(map[uint32]*Stream), nextID: 1, client: client, source: source, accept: accept, profile: profile, hydraConfig: hydraConfig, releasePhysical: release, idleSince: time.Now(), txGate: make(chan struct{}, 1), txUnits: make(chan struct{}, 9)}
 	if len(options) != 0 {
 		s.xudpEnabled, s.packetOnly = options[0].xudpEnabled, options[0].packetOnly
-		if hydraConfig != nil && hydraConfig.Enabled {
+	}
+	if hydraConfig != nil && hydraConfig.Enabled {
+		var nodeSeed [32]byte
+		if len(options) != 0 {
+			nodeSeed = options[0].hydraSeed
 			s.hydraObserver = options[0].hydraObserver
 		}
+		var identity string
+		if profile != nil && profile.Identity != nil {
+			identity = profile.Identity.Material
+		}
+		// Bind local sending shapes; ciphers and record keys keep their own KDF.
+		s.shapeSeed = domainMAC(keys.send[:], "hydra-session/v2", carrier, "", nodeSeed[:], []byte(identity))
 	}
 	s.trafficClassBound = client
-	// AfterFunc may start before returning; abort takes mu before reading stopParent.
+	s.stopped = make(chan struct{})
+	// A pool retirement must interrupt blocked physical I/O even when both
+	// workers are waiting. The callback belongs to the session's own lifetime.
 	s.mu.Lock()
-	s.stopParent = context.AfterFunc(parent, s.abort)
+	s.stopParent = context.AfterFunc(ctx, s.abort)
 	s.mu.Unlock()
 	s.wg.Add(2)
 	go s.readLoop()
-	go s.writeLoop()
+	go func() {
+		s.writeLoop()
+		s.wg.Wait()
+		if len(options) != 0 && options[0].onStopped != nil {
+			options[0].onStopped(s)
+		}
+		close(s.stopped)
+	}()
 	return s, nil
+}
+
+func (s *session) stopIO() {
+	s.cancel()
+	s.closeIO.Do(func() { _ = s.pc.Close() })
 }
 
 func (s *session) abort() {
 	s.once.Do(func() {
-		s.cancel()
-		_ = s.pc.Close()
+		s.stopIO()
 		s.mu.Lock()
 		streams := make([]*Stream, 0, len(s.streams))
 		for _, stream := range s.streams {
@@ -138,7 +165,15 @@ func (s *session) abort() {
 	})
 }
 
-func (s *session) Close() error     { s.abort(); s.wg.Wait(); return nil }
+func (s *session) Close() error {
+	s.abort()
+	if s.stopped != nil {
+		<-s.stopped
+	} else {
+		s.wg.Wait()
+	}
+	return nil
+}
 func (s *session) active() bool     { return s.ctx.Err() == nil }
 func (s *session) streamCount() int { s.mu.Lock(); defer s.mu.Unlock(); return len(s.streams) }
 func (s *session) idleFor(now time.Time) time.Duration {
@@ -151,6 +186,16 @@ func (s *session) idleFor(now time.Time) time.Duration {
 }
 
 func (s *session) open(ctx context.Context, network, target string) (*Stream, error) {
+	return s.openWithState(ctx, network, target, nil)
+}
+
+// openWithState lets the client prove an OPEN was never claimed by the writer
+// before retrying a stale pool entry. The same state governs the actual record;
+// neither a closed-session error nor a zero-byte carrier result proves this.
+func (s *session) openWithState(ctx context.Context, network, target string, state *atomic.Uint32) (*Stream, error) {
+	if state == nil {
+		state = new(atomic.Uint32)
+	}
 	if network == "xudp" && (!s.xudpEnabled || !s.packetOnly || target != XUDPTarget) {
 		return nil, errors.New("hyrakenpro: XUDP requires an explicitly enabled packet session")
 	}
@@ -178,9 +223,13 @@ func (s *session) open(ctx context.Context, network, target string) (*Stream, er
 	}
 	binary.BigEndian.PutUint16(payload[1:3], uint16(len(target)))
 	copy(payload[3:], target)
-	if err := s.sendFrame(ctx, frameOpen, id, payload); err != nil {
+	if err := s.sendFrameWithState(ctx, frameOpen, id, payload, state); err != nil {
 		stream.closeLocal()
-		s.tryReset(id)
+		// An unpublished or withdrawn OPEN (0/2) created no remote stream.
+		// Enqueuing a needless RESET on a full queue would abort other streams.
+		if state.Load() == 1 && s.active() {
+			s.tryReset(id)
+		}
 		return nil, err
 	}
 	return stream, nil
@@ -193,8 +242,7 @@ func (s *session) tryReset(id uint32) {
 	select {
 	case s.out <- sendRequest{frame: frame, done: make(chan error, 1)}:
 	default:
-		s.cancel()
-		_ = s.pc.Close()
+		s.stopIO()
 	}
 }
 
@@ -208,11 +256,18 @@ func (s *session) drop(id uint32) {
 }
 
 func (s *session) sendFrame(ctx context.Context, typ byte, id uint32, payload []byte) error {
+	return s.sendFrameWithState(ctx, typ, id, payload, nil)
+}
+
+func (s *session) sendFrameWithState(ctx context.Context, typ byte, id uint32, payload []byte, state *atomic.Uint32) error {
 	frame := make([]byte, 5+len(payload))
 	frame[0] = typ
 	binary.BigEndian.PutUint32(frame[1:5], id)
 	copy(frame[5:], payload)
-	req := sendRequest{frame: frame, done: make(chan error, 1), state: new(atomic.Uint32)}
+	if state == nil {
+		state = new(atomic.Uint32)
+	}
+	req := sendRequest{frame: frame, done: make(chan error, 1), state: state}
 	select {
 	case s.out <- req:
 	case <-ctx.Done():
@@ -430,9 +485,9 @@ func (s *session) writeRequest(seq *uint64, workspace *recordWorkspace, sampler 
 		}
 		kind := record.frame[0]
 		if kind == frameData && (req.completed != nil || s.hydraObserver != nil) || kind == framePadding && s.hydraObserver != nil {
+			kinds[count] = kind
 			ends[count] = used
 			sizes[count] = len(record.frame) - 5
-			kinds[count] = kind
 			count++
 		}
 		if decision.Padding > 0 {
@@ -570,9 +625,16 @@ func (s *session) handleFrame(frame []byte) bool {
 			return false
 		}
 		s.packetOnly, s.trafficClassBound = packetOnly, true
-		if len(s.streams) >= maxStreams || s.streams[id] != nil {
+		if s.streams[id] != nil {
 			s.mu.Unlock()
 			return false
+		}
+		if len(s.streams) >= maxStreams {
+			// Full Close and TCP half-close use the same FIN. The sender can
+			// have a new slot while this endpoint still owns a reverse half.
+			s.mu.Unlock()
+			s.tryReset(id)
+			return true
 		}
 		stream := newStream(s, id, network, target, s.source)
 		s.streams[id] = stream
@@ -582,6 +644,11 @@ func (s *session) handleFrame(frame []byte) bool {
 			return true
 		case <-s.ctx.Done():
 			return false
+		default:
+			// The accept backlog is shared by all carriers. Do not park this
+			// carrier's only reader behind an application that has fallen behind.
+			stream.reset(true)
+			return true
 		}
 	}
 	s.mu.Lock()
@@ -629,6 +696,15 @@ func (s *session) handleFrame(frame []byte) bool {
 	case <-stream.done:
 		stream.rxMu.Unlock()
 		return true
+	default:
+	}
+	select {
+	case <-stream.remoteDone:
+		// FIN terminates this receive direction. Previously queued DATA still
+		// drains through Read, but accepting a later body would revive it after
+		// EOF. Reverse writes and credit control retain their own lifetimes.
+		stream.rxMu.Unlock()
+		return false
 	default:
 	}
 	if !s.reserveRX(stream, len(payload)) {

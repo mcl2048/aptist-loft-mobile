@@ -3,11 +3,14 @@
 package net.aptist.loft.ui
 
 import android.text.format.Formatter
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -31,6 +34,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -39,44 +43,54 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import net.aptist.loft.R
 import net.aptist.loft.core.generated.VpnFailure
 import net.aptist.loft.foundation.ModuleCatalog
 import net.aptist.loft.foundation.ModuleId
+import net.aptist.loft.foundation.LayoutMode
 import net.aptist.loft.foundation.Page
+
+internal val LoftUiState.mailTabAvailable: Boolean
+    get() = hub?.mailSupported == true || hub?.wpAccount?.username != null
 
 @Composable
 internal fun OverviewPage(
     state: LoftUiState,
     model: LoftViewModel,
     onConnect: () -> Unit,
+    dual: Boolean,
+    turnBody: Modifier,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.fillMaxSize()) {
-        BoxWithConstraints(
-            Modifier.fillMaxWidth().weight(1f),
-            contentAlignment = Alignment.TopCenter,
-        ) {
-            val margin = if (maxWidth < 300.dp) 12.dp else 16.dp
-            Column(
-                Modifier.widthIn(max = 568.dp).fillMaxWidth().fillMaxHeight()
-                    .verticalScroll(rememberScrollState()).padding(horizontal = margin, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                Text(
-                    stringResource(R.string.overview_title),
-                    style = MaterialTheme.typography.headlineSmall,
-                    modifier = Modifier.semantics { heading() },
-                )
-                NativeNotice(state)
-                OverviewConnection(state, model)
-                OverviewAccount(state) { model.navigate(Page.ACCOUNT) }
-                OverviewTraffic(state, model::refreshVpnTraffic)
-                OverviewShortcuts(state, model::navigate)
-            }
+        PassportLeaf(Modifier.fillMaxWidth().weight(1f).then(turnBody), spineRight = dual && state.presentation.layout.mode == LayoutMode.TWO_COLUMNS) {
+            PassportHeading()
+            NativeNotice(state)
+            OverviewConnection(state, model)
+            Text(stringResource(R.string.passport_turn_hint), color = LocalLoftColors.current.secondaryText,
+                style = MaterialTheme.typography.bodySmall)
+            OverviewAccount(state) { model.navigate(Page.ACCOUNT) }
+            OverviewTraffic(state, model::refreshVpnTraffic)
+            if (!dual) OverviewShortcuts(state, model::navigate)
         }
         VpnShieldControl(state, onConnect, model::stopControl)
+    }
+}
+
+@Composable
+internal fun PassportLeaf(modifier: Modifier, spineRight: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+    BoxWithConstraints(modifier, contentAlignment = Alignment.TopCenter) {
+        val margin = if (maxWidth < 300.dp) 8.dp else 12.dp
+        Column(
+            Modifier.widthIn(max = 568.dp).fillMaxWidth().fillMaxHeight().padding(margin)
+                .passportCover(passportStock(), LocalLoftColors.current.link, spineRight)
+                .padding(start = if (spineRight) 5.dp else 16.dp, end = if (spineRight) 16.dp else 5.dp,
+                    top = 5.dp, bottom = 5.dp)
+                .verticalScroll(rememberScrollState()).padding(margin),
+            verticalArrangement = Arrangement.spacedBy(12.dp), content = content,
+        )
     }
 }
 
@@ -106,11 +120,12 @@ private fun OverviewConnection(state: LoftUiState, model: LoftViewModel) {
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        color = if (emphasized) colors.primaryContainer else colors.surface,
+        shape = RoundedCornerShape(8.dp),
+        border = BorderStroke(1.dp, LocalLoftColors.current.link.copy(alpha = 0.4f)),
+        color = if (emphasized) colors.primaryContainer else colors.surface.copy(alpha = 0.44f),
         contentColor = if (emphasized) colors.onPrimaryContainer else colors.onSurface,
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(32.dp).background(badgeColor, CircleShape), contentAlignment = Alignment.Center) {
                     Icon(painterResource(badgeIcon), contentDescription = null, modifier = Modifier.size(20.dp), tint = badgeTint)
@@ -183,8 +198,8 @@ private fun OverviewNode(state: LoftUiState, navigate: (Page) -> Unit) {
         },
         enabled = state.pendingRequest == null,
         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-        color = MaterialTheme.colorScheme.background,
-        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.primaryContainer,
+        shape = RoundedCornerShape(6.dp),
     ) {
         Row(
             Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
@@ -218,15 +233,19 @@ private fun OverviewAccount(state: LoftUiState, onClick: () -> Unit) {
         onClick = onClick,
         enabled = state.pendingRequest == null,
         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(6.dp),
+        color = Color.Transparent,
+        border = BorderStroke(1.dp, LocalLoftColors.current.secondaryText.copy(alpha = 0.5f)),
     ) {
         Row(
             Modifier.padding(12.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(painterResource(R.drawable.ic_account), contentDescription = null, tint = LocalLoftColors.current.link)
+            Box(Modifier.size(36.dp).background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(4.dp)),
+                contentAlignment = Alignment.Center) {
+                Icon(painterResource(R.drawable.ic_account), contentDescription = null, tint = LocalLoftColors.current.link)
+            }
             Column(Modifier.weight(1f)) {
                 Text(stringResource(R.string.module_account), style = MaterialTheme.typography.titleMedium)
                 Text(stringResource(status), color = LocalLoftColors.current.secondaryText)
@@ -289,8 +308,8 @@ private fun OverviewTrafficValue(label: Int, bytes: Long, modifier: Modifier) {
 }
 
 @Composable
-private fun OverviewShortcuts(state: LoftUiState, navigate: (Page) -> Unit) {
-    val modules = ModuleCatalog.homeShortcuts(mailAvailable = state.hub?.mailSupported == true)
+internal fun OverviewShortcuts(state: LoftUiState, navigate: (Page) -> Unit) {
+    val modules = ModuleCatalog.homeShortcuts(mailAvailable = state.mailTabAvailable)
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(
             stringResource(R.string.overview_shortcuts),
@@ -315,24 +334,27 @@ private fun OverviewShortcuts(state: LoftUiState, navigate: (Page) -> Unit) {
 
 @Composable
 private fun OverviewShortcut(module: ModuleId, enabled: Boolean, onClick: () -> Unit, modifier: Modifier) {
-    val colors = MaterialTheme.colorScheme
+    val ink = LocalLoftColors.current.link
     Surface(
         onClick = onClick,
         enabled = enabled,
-        shape = RoundedCornerShape(16.dp),
-        color = colors.surface,
+        shape = RoundedCornerShape(8.dp),
+        color = ink.copy(alpha = 0.04f),
+        border = BorderStroke(1.dp, ink.copy(alpha = 0.64f)),
         modifier = modifier.heightIn(min = 48.dp),
     ) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(Modifier.size(34.dp).background(colors.primaryContainer, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+        Column(Modifier.padding(3.dp).border(1.dp, ink.copy(alpha = 0.28f), RoundedCornerShape(6.dp)).padding(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Box(Modifier.size(34.dp).border(1.dp, ink, CircleShape), contentAlignment = Alignment.Center) {
                 Icon(
                     painterResource(moduleIcon(module)),
                     contentDescription = null,
-                    tint = colors.onPrimaryContainer,
+                    tint = ink,
                     modifier = Modifier.size(20.dp),
                 )
             }
-            Text(stringResource(moduleTitle(module)), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(moduleTitle(module)), style = MaterialTheme.typography.titleMedium,
+                color = ink, fontFamily = FontFamily.Serif)
         }
     }
 }

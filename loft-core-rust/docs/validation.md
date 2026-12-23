@@ -1,5 +1,35 @@
 # Rust validation evidence
 
+## JSON dependency and compatibility follow-up · 2026-12-23
+
+This is a distinct 0.1.16 host checkpoint, not a relabeling of the 197-test 0.1.15 source. From the repository root, `source scripts/env.sh`, `CARGO_BUILD_JOBS=1`, `RUST_TEST_THREADS=1`, Rust/Cargo 1.100.0 and cargo-audit 0.23.0. The original 0.1.16 lock SHA256 was `06a933889e34fbdadf1323af31b2c67e4a146b99cdf9206346893b4655baa284`. The integrator's audit identified RustSec database `6c06395c4661f1b5e775137d274fe4a5b7bab578`. The local `--no-fetch` checks read 1,689 advisories but did not independently return a commit ID.
+
+`cargo audit --file loft-core-rust/Cargo.lock --no-fetch --json` exited 1 before the update: `RUSTSEC-2026-0649`, `RUSTSEC-2026-0650` and `RUSTSEC-2026-0659` for `serde_json` 1.0.145, plus three yanked-package warnings. The workspace now pins `serde_json` 1.0.157 with the same `raw_value`, `arbitrary_precision` and `unbounded_depth` features. The exact yanked `serde` 1.0.229 pin and its `serde_core`/`serde_derive` family moved together to non-yanked 1.0.230. `zmij` 1.0.23 (MIT) replaces `ryu` 1.0.23 for this graph. All four Serde-family packages declare MIT OR Apache-2.0. The five downloaded crate archives matched their lockfile SHA256 values. The dependency count remains 155. No production API, schema, cache or storage code changed.
+
+Updated lock SHA256: `093fe7b34b1928f97d636137a01b4053bcdd99036215b182dbb6c2d21ef6a796`. Workspace source digest `0717f54ff218b096fecd5552626da7151e24484f5b86953fc4c056f18fab3473` covers the SHA256 listing of `Cargo.toml`, `Cargo.lock`, and every `Cargo.toml` and `*.rs` under `crates/`, sorted by relative path with `LC_ALL=C` from `loft-core-rust/`.
+
+- `cargo audit --file loft-core-rust/Cargo.lock --no-fetch --deny yanked --json` exited 0 after the update: zero reported vulnerabilities or yanked packages. One separate unmaintained warning remains for `basic-toml` 0.1.10 via Askama's derive dependency in UniFFI bindgen. No advisory was ignored.
+- `cargo test --manifest-path loft-core-rust/Cargo.toml --locked -p loft-ffi --test workspace malformed_unicode_in_stream_json_retires_only_the_bad_request` passed on the old lock. The FFI regression checks typed rejection of an unpaired surrogate, fencing a late completion and successful split-pair Unicode on retry. It is compatibility evidence, not a reproduction of advisory-specific behavior; the failing baseline is the dependency audit.
+- `cargo test --manifest-path loft-core-rust/Cargo.toml --locked -p loft-ffi --test workspace --test wp_offline --test wp_vault --no-fail-fast` passed all 28 cases on the new lock, including the new malformed-Unicode check, large streamed Unicode and deep unknown WordPress fields. `cargo test --manifest-path loft-core-rust/Cargo.toml --locked -p loft-core --lib patch_preserves_raw_big_numbers_objects_and_bound_revision_if_match` passed, retaining exact numeric literals and object shapes.
+
+- `cargo fmt --manifest-path loft-core-rust/Cargo.toml --all --check` initially requested one assertion wrap in the new test and passed after `cargo fmt --manifest-path loft-core-rust/Cargo.toml --all`. `cargo test --manifest-path loft-core-rust/Cargo.toml --workspace --locked --no-fail-fast` passed 198 tests, none failed or ignored. `cargo clippy --manifest-path loft-core-rust/Cargo.toml --workspace --all-targets --locked -- -D warnings` exited 0. No Android, native release or Hub build is claimed here.
+
+## Hyraken N(W) admission and encrypted restart · 2026-12-23
+
+`loftmobile-1223-01` host checkpoint before release version changes: Cargo and rustc 1.100.0, workspace 0.1.15, read-only Gateway `c3d18da8127eee2b3cc5ddb9da23e02f4e913fe8` (8.0.99-LYNX). Reviewed the browser and PHP exporters, share parser, `core/types/hyrakennw.go` and `pkg/hyrakennw` profile, carrier, packet and ECH constraints. The X/Pro exporter fields and choices require no new Rust schema. The protocol enum appends `HyrakenNw`; storage shape and error variants are unchanged.
+
+Commands ran from the repository root after `source scripts/env.sh`. The first patch attempt lacked `apply_patch` on PATH and Cargo found no test target. After selecting the installed tool, the core red run used `CARGO_BUILD_JOBS=2`; subsequent builds used `CARGO_BUILD_JOBS=1`. A first FFI test compile used the wrong snapshot field (`connection` rather than `connection_state`); neither setup failure counts as behavioral red.
+
+| Command | Observed result |
+| --- | --- |
+| `cargo test --manifest-path loft-core-rust/Cargo.toml --locked -p loft-core --test hyraken_nw --no-fail-fast` | Before implementation six failures with `UnsupportedProtocol`; after implementation six passed. |
+| `cargo test --manifest-path loft-core-rust/Cargo.toml --locked -p loft-ffi --test persistent_core hyraken_nw` | Before implementation one failure with `UnsupportedProtocol`; after implementation one passed. |
+| `cargo fmt --manifest-path loft-core-rust/Cargo.toml --all --check` | Initially reported four changed files; passed after `cargo fmt --manifest-path loft-core-rust/Cargo.toml --all`. |
+| `cargo clippy --manifest-path loft-core-rust/Cargo.toml --workspace --all-targets --locked -- -D warnings` | Exit 0. |
+| `RUST_TEST_THREADS=1 cargo test --manifest-path loft-core-rust/Cargo.toml --workspace --locked --no-fail-fast` | Exit 0; 197 passed, zero failed or ignored. |
+
+Synthetic imports exercise sparse defaults, escaped seeds and IPv6, bound checks, incompatible carriers, dual edge, native UDP, static ECH framing, redaction on a later page and refusal of an enabled Hydra draft without state mutation. Host SQLCipher reopens a prior guest store, adds four exporter-shaped carriers, reopens disconnected and compares each once-only policy/UID-frozen service ticket with its exact label-free expected URI by digest. The same suite exercises existing SOCKS5/X/Pro restoration and expired-certificate admission. List framing fixtures do not establish TLS acceptance. These tests do not establish Go transport connectivity, Android bindings, device behavior or a release artifact.
+
 ## Frozen schema-1 foundation, 2026-11-25
 
 Toolchain observed directly: `cargo 1.100.0 (3acc79c0c 2026-11-05)` and `rustc 1.100.0 (0ef1bc386 2026-11-09)`. `Cargo.lock` pins dependencies; UniFFI is 0.32.2. Builds used at most two workers.

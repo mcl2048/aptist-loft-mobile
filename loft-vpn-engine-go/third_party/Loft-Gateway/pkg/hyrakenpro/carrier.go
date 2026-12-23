@@ -443,7 +443,7 @@ func (s *Server) servePhysical(pc physicalConn, carrier, source string, authenti
 		pc.Close()
 		return e
 	}
-	sess, e := newSession(s.ctx, pc, keys, false, source, s.accept, s.cfg.Profile, s.cfg.Hydra, carrier, releasePhysical, sessionOptions{xudpEnabled: s.cfg.PacketEncoding == "xudp"})
+	sess, e := newSession(s.ctx, pc, keys, false, source, s.accept, s.cfg.Profile, s.cfg.Hydra, carrier, releasePhysical, sessionOptions{xudpEnabled: s.cfg.PacketEncoding == "xudp", hydraSeed: s.cfg.hydraSeed})
 	if e != nil {
 		pc.Close()
 		return e

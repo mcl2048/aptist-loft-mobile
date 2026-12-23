@@ -5,10 +5,16 @@ import android.graphics.Rect
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.inputmethod.InputMethodManager
+import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import net.aptist.loft.foundation.Page
 import net.aptist.loft.ui.AppearancePreferences
+import net.aptist.loft.ui.LoftViewModel
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -33,7 +39,7 @@ class SecureNotesPresentationTest {
             }
         }
 
-        ActivityScenario.launch(MainActivity::class.java).use {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             val tab = named(R.string.notes_title)
             press(tab)
             val archive = named(R.string.notes_archive_title)
@@ -54,9 +60,30 @@ class SecureNotesPresentationTest {
                 putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, syntheticNoteTitle)
             }
             assertTrue("Compose note field accepts text", title.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args))
+            scenario.onActivity { activity ->
+                activity.getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(activity.window.decorView.windowToken, 0)
+            }
+            press(named(R.string.module_setting))
+            val keep = named(R.string.keep_editing)
+            scenario.onActivity { activity ->
+                val model = ViewModelProvider(activity)[LoftViewModel::class.java]
+                assertEquals(Page.NOTES, model.ui.value.presentation.navigation.page)
+                assertEquals(Page.SETTINGS, model.ui.value.presentation.navigation.pendingPage)
+                assertTrue(model.notesDraft.dirty(model.protection.state.value.epoch))
+            }
+            press(keep)
+            awaitNode("retained note editor") { it.isEditable && it.contentDescription?.toString() == resources.getString(R.string.notes_note_title) }
+            press(named(R.string.module_setting))
+            named(R.string.keep_editing)
+            scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
             press(named(R.string.notes_save))
-            awaitNode("saved note") { it.text?.toString()?.contains(syntheticNoteTitle) == true }
-            press(named(R.string.notes_actions))
+            awaitNode("saved note") { !it.isEditable && it.text?.toString()?.contains(syntheticNoteTitle) == true }
+            val actions = named(R.string.notes_actions)
+            scenario.onActivity { activity ->
+                val model = ViewModelProvider(activity)[LoftViewModel::class.java]
+                assertFalse(model.notesDraft.dirty(model.protection.state.value.epoch))
+            }
+            press(actions)
             press(named(R.string.notes_archive_action))
             press(named(R.string.notes_archive_title))
             awaitNode("archived note") { it.text?.toString()?.contains(syntheticNoteTitle) == true }
@@ -66,6 +93,8 @@ class SecureNotesPresentationTest {
             // Confirm pending deletion by selecting the actionable label in the secure dialog.
             press(named(R.string.notes_delete))
             awaitNode("empty archive") { it.text?.toString() == resources.getString(R.string.notes_no_archive) }
+            press(named(R.string.module_setting))
+            awaitNode("leave saved notes") { it.isHeading && it.text?.toString() == resources.getString(R.string.settings_title) }
         }
     }
 

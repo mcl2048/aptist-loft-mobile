@@ -1,0 +1,155 @@
+{
+  "project": "aptist-loft-hub",
+  "origin": "https://aptist-loft-hub.pages.dev",
+  "started_utc": "2026-12-23T14:55:16.333156+00:00",
+  "finished_utc": "2026-12-23T14:57:09.619349+00:00",
+  "command": "source scripts/env.sh; bash hub-install/install.sh deploy (credentials via environment only)",
+  "exit_code": 0,
+  "elapsed_seconds": 113.284,
+  "before": {
+    "worker_deployments": [
+      {
+        "id": "1172b9f1-9003-44bc-a7d6-617f65a590b5",
+        "created_on": "2026-12-23T12:27:44.270818Z",
+        "versions": [
+          {
+            "version_id": "92bad747-dc93-4d82-839f-84733a2493f8",
+            "percentage": 100
+          }
+        ]
+      },
+      {
+        "id": "bdd01fd5-67c8-40d6-a3eb-e8c4a5f7615f",
+        "created_on": "2026-12-01T11:25:07.40634Z",
+        "versions": [
+          {
+            "version_id": "38a10492-933c-482a-aa6e-3d07cd6271de",
+            "percentage": 100
+          }
+        ]
+      },
+      {
+        "id": "05fa0400-4b1f-4597-a1f5-5b44ec94e5bc",
+        "created_on": "2026-12-01T07:35:06.511722Z",
+        "versions": [
+          {
+            "version_id": "7a9b996e-b211-4c88-ad50-3db5ee93eca7",
+            "percentage": 100
+          }
+        ]
+      },
+      {
+        "id": "b312457a-29df-4bac-bb61-218c6453d59f",
+        "created_on": "2026-12-01T05:06:08.334742Z",
+        "versions": [
+          {
+            "version_id": "79315d4c-c066-43e6-8b39-737bb33779fb",
+            "percentage": 100
+          }
+        ]
+      },
+      {
+        "id": "d2734c94-613c-444c-8ee6-e3240235ee18",
+        "created_on": "2026-12-01T03:46:17.900894Z",
+        "versions": [
+          {
+            "version_id": "8f0cd344-2483-4607-804a-c1bddb39f805",
+            "percentage": 100
+          }
+        ]
+      }
+    ],
+    "pages_production_id": "f5fbece5-c0f3-4c94-b45c-04c00058bf5e",
+    "pages_latest_id": "f5fbece5-c0f3-4c94-b45c-04c00058bf5e",
+    "binding_names": [
+      "DB",
+      "HUB_ENCRYPTION_KEY",
+      "HUB_ORIGIN",
+      "PORTAL_CLIENT_ID",
+      "PORTAL_CLIENT_SECRET",
+      "PORTAL_ISSUER"
+    ]
+  },
+  "after": {
+    "worker_deployments": [
+      {
+        "id": "1fff5cad-91c2-4041-a130-7d046748fd19",
+        "created_on": "2026-12-23T14:56:32.187538Z",
+        "versions": [
+          {
+            "version_id": "2caff400-c9c0-45b5-b416-bba3c726ed90",
+            "percentage": 100
+          }
+        ]
+      },
+      {
+        "id": "1172b9f1-9003-44bc-a7d6-617f65a590b5",
+        "created_on": "2026-12-23T12:27:44.270818Z",
+        "versions": [
+          {
+            "version_id": "92bad747-dc93-4d82-839f-84733a2493f8",
+            "percentage": 100
+          }
+        ]
+      },
+      {
+        "id": "bdd01fd5-67c8-40d6-a3eb-e8c4a5f7615f",
+        "created_on": "2026-12-01T11:25:07.40634Z",
+        "versions": [
+          {
+            "version_id": "38a10492-933c-482a-aa6e-3d07cd6271de",
+            "percentage": 100
+          }
+        ]
+      },
+      {
+        "id": "05fa0400-4b1f-4597-a1f5-5b44ec94e5bc",
+        "created_on": "2026-12-01T07:35:06.511722Z",
+        "versions": [
+          {
+            "version_id": "7a9b996e-b211-4c88-ad50-3db5ee93eca7",
+            "percentage": 100
+          }
+        ]
+      },
+      {
+        "id": "b312457a-29df-4bac-bb61-218c6453d59f",
+        "created_on": "2026-12-01T05:06:08.334742Z",
+        "versions": [
+          {
+            "version_id": "79315d4c-c066-43e6-8b39-737bb33779fb",
+            "percentage": 100
+          }
+        ]
+      }
+    ],
+    "pages_production_id": "391dcc7b-8fdf-4c27-9cdd-eff09bf8a4c3",
+    "pages_latest_id": "391dcc7b-8fdf-4c27-9cdd-eff09bf8a4c3",
+    "binding_names": [
+      "DB",
+      "HUB_ENCRYPTION_KEY",
+      "HUB_ORIGIN",
+      "PORTAL_CLIENT_ID",
+      "PORTAL_CLIENT_SECRET",
+      "PORTAL_ISSUER"
+    ]
+  },
+  "existing_bindings_preserved": true,
+  "checks": {
+    "/.well-known/loft-app": {
+      "status": 200,
+      "expected": 200,
+      "body_sha256": "1354e352cc83d19122f3670c42cc7032662806ca334c5a94cf5f2782e43a68c5",
+      "valid_descriptor": true
+    },
+    "/v1/notes": {
+      "status": 401,
+      "expected": 401,
+      "body_sha256": "39dbc2fbe44cda2550f64c2e039f94c1ce98b078b77b50d6bccaae9e21c12f3f"
+    }
+  },
+  "wasm_sha256": "0d986fdc931bf4449d2b0949b8d5f986db27a2421df8aec1ad2455f2c6b09b24",
+  "worker_js_sha256": "831f197a97a85e49318dc77bca4c321e2770956cb6e069da2645916ee2ac75e8",
+  "log_sha256": "18a07786610765d26e54d36a2a4d77213ad65af28a3e71154d38ad9d18d3f059",
+  "scope": "Existing Pages/private Worker/D1 update; no OAuth enrollment or production-account/mail test"
+}

@@ -20,6 +20,9 @@ import (
 
 const MaxDatagramPayload = 1024
 
+// MaxIncomingStreams is the negotiated limit for concurrent bidirectional streams.
+const MaxIncomingStreams = 128
+
 // Shared by every listener and dial in this process. Per-listener admission
 // alone multiplies QUIC/TLS state when several configured ports are active.
 // Initial/maximum receive credit remains a separate payload commitment; these
@@ -41,7 +44,7 @@ func reservePhysicalConnection(ctx context.Context) (func(), error) {
 
 func quicOptions() *quic.Config {
 	return &quic.Config{HandshakeIdleTimeout: 8 * time.Second, MaxIdleTimeout: 45 * time.Second, KeepAlivePeriod: 10 * time.Second,
-		InitialPacketSize: 1200, DisablePathMTUDiscovery: true, MaxIncomingStreams: 128, MaxIncomingUniStreams: -1, EnableDatagrams: true, Allow0RTT: false,
+		InitialPacketSize: 1200, DisablePathMTUDiscovery: true, MaxIncomingStreams: MaxIncomingStreams, MaxIncomingUniStreams: -1, EnableDatagrams: true, Allow0RTT: false,
 		InitialStreamReceiveWindow: 2 << 20, MaxStreamReceiveWindow: 6 << 20,
 		InitialConnectionReceiveWindow: 3 << 20, MaxConnectionReceiveWindow: 8 << 20}
 }
@@ -270,12 +273,15 @@ func DialWithPacketListener(ctx context.Context, address string, config *tls.Con
 		_ = socket.Close()
 		return nil, fmt.Errorf("hyrakenx: dial UDP: %w", err)
 	}
-	context.AfterFunc(conn.Context(), release)
+	// The physical permit owns the socket until Close has released it,
+	// including remote termination with a Peer still held by the caller.
+	peer := &Peer{conn: conn, socket: socket, release: release}
+	context.AfterFunc(conn.Context(), func() { _ = peer.Close() })
 	transferred = true
 	stream, err := conn.OpenStreamSync(ctx)
 	if err != nil {
 		_ = conn.CloseWithError(1, "control stream")
-		_ = socket.Close()
+		_ = peer.Close()
 		return nil, fmt.Errorf("hyrakenx: open control stream: %w", err)
 	}
 	defer stream.Close()
@@ -288,10 +294,11 @@ func DialWithPacketListener(ctx context.Context, address string, config *tls.Con
 	}
 	if err != nil {
 		_ = conn.CloseWithError(1, "control authentication")
-		_ = socket.Close()
+		_ = peer.Close()
 		return nil, err
 	}
-	return &Peer{conn: conn, socket: socket, session: session, suite: suite}, nil
+	peer.session, peer.suite = session, suite
+	return peer, nil
 }
 
 // Preserve the public dialer's hostname/service-port compatibility while
@@ -362,6 +369,7 @@ type Peer struct {
 	session       *Session
 	suite         Suite
 	closeOnce     sync.Once
+	release       func()
 	closeErr      error
 	hydraMu       sync.Mutex
 	hydraConfig   hydra.Config
@@ -436,7 +444,7 @@ func newStreamShaperScoped(config hydra.Config, session *Session, scope string) 
 	// The local adaptive algorithm preserves v1 authenticated framing. Include
 	// the outer length, protected header, suite tag and encrypted payload length
 	// when selecting optional framed-length targets; QUIC still owns packetization.
-	return hydra.NewDynamicV2(config, "hyrakenx", seed, hydra.Limits{
+	return hydra.NewDynamicV3(config, "hyrakenx", seed, hydra.Limits{
 		MaxPayload: MaxDatagramPayload, MaxPadding: MaxDatagramPayload / 4,
 		PaddingBurst: 512, PaddingPerSecond: 512,
 	}, hydra.TrafficOptions{Framing: hydra.Framing{Envelope: 2 + HeaderSize + session.suite.TagSize(), PayloadPrefix: 2, MinimumPlaintext: 16}})
@@ -448,6 +456,9 @@ func (p *Peer) Close() error {
 		p.closeErr = p.conn.CloseWithError(0, "")
 		if p.socket != nil {
 			p.closeErr = errors.Join(p.closeErr, p.socket.Close())
+		}
+		if p.release != nil {
+			p.release()
 		}
 	})
 	return p.closeErr

@@ -1,3 +1,40 @@
+# Go VPN adapter · 0.1.16-LYNX · 2026-12-23
+
+## Release compiler recheck · Go 1.27.5
+
+The earlier Go 1.27.4 advisory check exited 3 with five called standard-library advisories: GO-2026-7052, GO-2026-7051, GO-2026-7049, GO-2026-7038 and GO-2026-7037. The original `tmp/loftmobile-1223-01/logs/go-vulnerability.log` is unchanged (SHA256 `cddfebf55e716377a979ec850119e644eb94d7e80cb3aef50f93e3de0357d3ee`). Use the root-pinned Go 1.27.5 release compiler, not that earlier compiler.
+
+On Linux amd64, `source scripts/env.sh`, `export GOMAXPROCS=1 GOFLAGS=-p=1` and `cd loft-vpn-engine-go` selected Go 1.27.5 with `GOTOOLCHAIN=local`. The `go` executable SHA256 was `309fc42328fbde1e2e57f9f464c0114f7c2a87cd9096c054ea7fb258894168c9`. The main module's compatibility minimum and upstream toolchain suggestions were not changed. All 61 selected module paths and versions matched the earlier graph, as did the four frozen inputs in the table below. The legacy controller and its historical source manifest remain separate.
+
+| [Host checks](Readme.md) | Packages with tests | Top-level passes | Subtest passes |
+| --- | ---: | ---: | ---: |
+| `with_gvisor` including Pro | 7 | 134 | 179 |
+| `with_gvisor -race` including Pro | 7 | 134 | 179 |
+| Untagged | 6 | 99 | 163 |
+
+No tests failed or were skipped. All three sets of passing case names matched the previous run. Vet, module verification, read-only module listing, the 510-file owned-source check and seven verifier tests passed; tidy diff and formatting lists were empty. Four concurrent admission cases again exercised the eight-owner cap and shared 8 MiB ledger, including the fixed 528 KiB reservation. Direct/WSS admitted seven dedicated business carriers and HTTP/2 or HTTP/3 admitted four, plus one authenticated owner, with 164 KiB reserved per simulated TCP flow. No native build or handset measurement is implied.
+
+`.verification/tools/govulncheck -tags=with_gvisor ./...` (v1.10.0, executable SHA256 `0cee952e30baffd9c90e18f1a69023c30f7ed1ae240e9f28dfc6f1a48f3fa145`) exited 0 with “No vulnerabilities found.” This is the result for the tagged host source and advisory database used at the time, not an APK or device security assertion. Separate local receipts in `tmp/loftmobile-1223-01/logs/` are `go1275-checks.json`, `go1275-vulnerability.json` and `go1275-*.log`; the recheck log SHA256 is `3016e51e4eac0d421674d2128bbbdefb2924b4646e0c14a1ab034977ad73fae5`.
+
+## Initial source checkpoint · Go 1.27.4
+
+Linux amd64 used Go 1.27.4 from the main module, `source scripts/env.sh`, `GOMAXPROCS=1` and `-p=1` to leave the other build slot available. Gateway 8.0.99-LYNX commit `c3d18da8127eee2b3cc5ddb9da23e02f4e913fe8` supplied 344 checked Git blobs across seven recorded source trees and the Gateway notice. The owned verifier checked 510 paths including 21 mobile changes/additions in eight groups. No required source-lock file was ignored. Nested upstream toolchain suggestions do not select the main build's Go version.
+
+| Input | SHA256 |
+| --- | --- |
+| `third_party/SOURCE-LOCK.json` | `5ded0179e8f97a4f99747b540906f445a29cc7d94b52c16fbd8ce006571b283c` |
+| `go.mod` | `aa11d821b61ddf748f15a634bc6158cf2b57bef2b6c2f35ebb1cb4934158b853` |
+| `go.sum` | `ad6dfbc96ddf863e53984600cc3feab779763b91c33f96b5a2a7a20f103134a9` |
+| `API-CONTRACT.json` | `37ea6fbee325b0df90f189f73fff14b1f961ec98250ae5d7795cc667c13b53ca` |
+
+The [host checks](Readme.md) exercise normal, race and untagged builds, the Pro replacement module, vet, module verification, tidy diff and seven Python source-ownership tests. The adapter descriptor test first observed `0.1.6-LYNX`. The updated schema-1 descriptor distinguishes linked and stub builds, keeps readiness false, and leaves the historical controller unchanged.
+
+Initial N(W) parsing and local transport cases failed with invalid-node errors. Synthetic fixtures now exercise direct TCP, verified WSS, HTTP/2, HTTP/3, accepted static ECH, native UDP, half-close, empty and boundary datagrams and real gVisor Fake-IP restoration for TLS and UDP. Negative cases cover protection, certificate, seed, authority, enabled Hydra, pending Stop, loss and blackholed initial candidates. The first full suite exposed a fixture import cycle; the separate `nwfixture` package resolves it.
+
+The first explicit dual-mode test exposed QUIC idle timeout classification. The next dedicated business open exposed a second unnecessary UDP probe. Fallback now requires actual unanswered UDP transmission and a qualifying timeout, then retains the authenticated HTTP/2 choice for that client. Race checks exposed shared QUIC ticket mutation; mobile HTTP/3 no longer shares those tickets. A one-carrier elastic test exposed incorrect charging of native UDP as another TCP carrier. Saturation tests verify the physical and byte limits in the handbook and zero owners after join. An older Pro fixture expected a replay after a writer-owned OPEN; the current source refuses replay and a fresh caller can replace the failed session.
+
+These results cover local synthetic peers, not live nodes, Android JNI/TUN, production deployment, handset memory or battery. Root integration owns those independent checks. The following records are historical.
+
 # Go shared privacy source verification · 0.1.2-LYNX · 2026-11-26
 
 The current source adds one shared DNS/WebRTC admission/packet boundary to the real X, Pro and SOCKS VPN adapters. It defaults to node-domain Fake-IP, restores genuine FQDN targets and translates UDP replies. Optional wire_tcp has an explicit literal endpoint and validated wire replies; neither mode falls back to physical business DNS. Hydra remains Disabled unless Rust selects its existing sender hooks. This is verified source/host behavior. Matching native libraries, APK/JNI, Android VPN DNS/UID routing and handset acceptance remain root-owned release steps.

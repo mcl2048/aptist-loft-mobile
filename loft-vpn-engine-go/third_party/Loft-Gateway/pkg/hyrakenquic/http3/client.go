@@ -357,6 +357,11 @@ func (c *ClientConn) Context() context.Context {
 	return c.conn.Context()
 }
 
+// CanTakeNewRequest reports whether the peer still accepts new request streams.
+func (c *ClientConn) CanTakeNewRequest() bool {
+	return c.goAwayCtx.Err() == nil && c.conn.Context().Err() == nil
+}
+
 // cancelingReader reads from the io.Reader.
 // It cancels writing on the stream if any error other than io.EOF occurs.
 type cancelingReader struct {

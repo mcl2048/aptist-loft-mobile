@@ -36,6 +36,19 @@ class SecretBoundaryTests(unittest.TestCase):
         self.assertIn(key.encode(), result)
         self.assertNotIn(b"node.example.test", result)
 
+    def test_nw_seed_and_provider_access_tokens_are_delivery_secrets(self):
+        seed = "Synthetic/NwSeed_12345678901234567890"
+        provider_token = "SyntheticProviderAccessToken_123456789"
+        uri = "hyraken-nw://" + seed.replace("/", "%2F") + "@node.example.test:443?http2_cdn_mode=1"
+        values = scanner.extract_credentials(f"{uri}\n[ Access Token ] {provider_token}\nAPI_KEY={provider_token}\n")
+        self.assertIn(uri.encode(), values)
+        self.assertIn(seed.encode(), values)
+        self.assertIn(seed.replace("/", "%2F").encode(), values)
+        self.assertIn(provider_token.encode(), values)
+        self.assertNotIn(b"node.example.test", values)
+        for field in ("[ Access Token ] :", "[ API Key ] =", "Authorization: Bearer"):
+            self.assertIn(provider_token.encode(), scanner.extract_credentials(f"{field} {provider_token}\n"))
+
     def test_detects_secret_embedded_in_binary_output(self):
         secret = b"private-node-material0123456789"
         self.assertTrue(scanner.contains_credential(b"\x00ELF\xff" + secret + b"\x00", [secret]))
@@ -111,6 +124,19 @@ class DeliveryScannerTests(unittest.TestCase):
         result = self.run_scanner('--private-input', str(deployment))
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
         self.assertNotIn(secret, result.stdout + result.stderr)
+
+    def test_nw_and_provider_secrets_in_the_actual_index_block_delivery(self):
+        seed = "SyntheticNwSeed_12345678901234567890"
+        provider_token = "SyntheticProviderAccessToken_123456789"
+        private = self.root / "Prompt/Task-Now.txt"
+        private.write_text(f"hyraken-nw://{seed}@node.example.test:443\n[ Access Token ] {provider_token}\n")
+        (self.root / "component.rs").write_text(seed + "\n" + provider_token)
+        self.git("add", "component.rs")
+        result = self.run_scanner()
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertEqual(json.loads(result.stdout)["result"], "FAIL")
+        self.assertNotIn(seed, result.stdout + result.stderr)
+        self.assertNotIn(provider_token, result.stdout + result.stderr)
 
     def test_credential_in_a_staged_filename_is_blocked_and_redacted(self):
         name = self.token + ".txt"

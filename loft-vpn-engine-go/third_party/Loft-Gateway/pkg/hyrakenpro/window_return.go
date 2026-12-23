@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"io"
+	"time"
 )
 
 // queueWindow returns consumed TCP charges without waiting for reverse I/O.
@@ -47,25 +48,41 @@ func (s *Stream) retireWindows() {
 	s.pendingWindow.Store(0)
 }
 
-// tryWindowFIN is used only by full Close while a session-owned WINDOW is still
-// writing. Terminal publication is best effort and bounded by the existing out
-// queue; explicit CloseWrite keeps its synchronous half-close contract.
-func (s *session) tryWindowFIN(id uint32) {
+// tryFIN publishes full Close's terminal record without waiting for physical I/O.
+// A normal Close retains the original one-second publication budget when out is
+// temporarily full. An already session-owned WINDOW retains its original prompt
+// overload fallback; explicit CloseWrite remains the synchronous half-close.
+func (s *session) tryFIN(id uint32, windowOwned bool) {
 	if s.ctx.Err() != nil {
 		return
 	}
 	frame := make([]byte, 5)
 	frame[0] = frameFIN
 	binary.BigEndian.PutUint32(frame[1:5], id)
+	req := sendRequest{frame: frame, done: make(chan error, 1)}
 	select {
-	case s.out <- sendRequest{frame: frame, done: make(chan error, 1)}:
+	case s.out <- req:
+		return
 	default:
-		// Never silently lose the terminal FIN and strand a peer's stream slot.
-		// Match RESET publication's existing bounded overload fallback, without
-		// recursively entering abort while Stream.Close owns writeMu.
-		s.cancel()
-		_ = s.pc.Close()
 	}
+	if !windowOwned {
+		// Queue fullness can be transient under legitimate shared DATA. Wait only
+		// for a publication slot, never for the unrelated writer or FIN acceptance.
+		// The existing queue and one caller-owned request remain the entire budget.
+		timer := time.NewTimer(time.Second)
+		defer timer.Stop()
+		select {
+		case s.out <- req:
+			return
+		case <-s.ctx.Done():
+			return
+		case <-timer.C:
+		}
+	}
+	// Never silently lose the terminal FIN and strand a peer's stream slot.
+	// Preserve the WINDOW-owned overload policy or the original Close budget,
+	// without recursively entering abort while Stream.Close owns writeMu.
+	s.stopIO()
 }
 
 func (s *session) writeWindowBatch(seq *uint64, workspace *recordWorkspace) error {

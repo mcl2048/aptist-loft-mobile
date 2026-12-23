@@ -6,7 +6,7 @@ export ANDROID_HOME="${LOFT_ANDROID_SDK_ROOT:-${LOFT_TOOLS_ROOT}/android-sdk}"
 export ANDROID_SDK_ROOT="${ANDROID_HOME}"
 export ANDROID_NDK_HOME="${ANDROID_HOME}/ndk/28.2.13676358"
 export JAVA_HOME="${JAVA_HOME:-/usr/lib/jvm/java-21-openjdk-amd64}"
-LOFT_GO_BIN="${LOFT_GO_BIN:-${HOME}/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.4.linux-amd64/bin}"
+LOFT_GO_BIN="${LOFT_GO_BIN:-${HOME}/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.5.linux-amd64/bin}"
 export PATH="${HOME}/.cargo/bin:${LOFT_GO_BIN}:${ANDROID_HOME}/platform-tools:${JAVA_HOME}/bin:${PATH}"
 # rustup selects by working directory, not Cargo's --manifest-path. Pin here
 # so root/CI native commands use the same toolchain as the Rust workspace.

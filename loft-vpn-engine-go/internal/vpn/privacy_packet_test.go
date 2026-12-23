@@ -100,7 +100,7 @@ func syntheticQuery(t *testing.T, app *stack.Stack, tcp bool, name string, typ d
 }
 
 func TestActualSyntheticDNSRestoresFQDNForVerifiedTLSAndUDP(t *testing.T) {
-	for _, kind := range []string{"X", "Pro", "SOCKS"} {
+	for _, kind := range []string{"X", "Pro", "SOCKS", "NW-direct", "NW-wss", "NW-h2", "NW-h3", "NW-native"} {
 		t.Run(kind, func(t *testing.T) { exerciseSyntheticPacketPath(t, kind) })
 	}
 }
@@ -127,6 +127,8 @@ func exerciseSyntheticPacketPath(t *testing.T, kind string) {
 		cfg, _, _ = routedNodeMaterialObserved(t, admit)
 	case "SOCKS":
 		cfg = privacySocksNode(t, admit)
+	default:
+		cfg = privacyNWNode(t, strings.TrimPrefix(kind, "NW-"), admit)
 	}
 	policy := testPrivacyPolicy(t, nil)
 	created, app := packetRigNodeWithPolicy(t, policy, cfg)
@@ -220,6 +222,9 @@ func exerciseSyntheticPacketPath(t *testing.T, kind string) {
 	}
 	defer testsupport.Close(t, packet)
 	sizes := []int{0, 1, 1232, 65507}
+	if strings.HasPrefix(kind, "NW-") && kind != "NW-native" {
+		sizes = []int{0, 1, 1232, 16000}
+	}
 	if kind == "X" {
 		sizes = []int{1, 512, 1024}
 	}

@@ -2,7 +2,7 @@
 
 The linked Android application uses GPL-3.0-or-later sing/sing-tun code. The combined application and Go adapter are delivered under compatible GPL terms; independent Rust crates retain the Apache-2.0 metadata. Full GPL and Apache texts are in `licenses/`. Original component notices remain applicable.
 
-Gateway input: `/home/coder/Loft-Gateway` commit `a984911c8aa0e932c885bb298134031432eb82b7` (8.0.36-LYNX). Selected protocol/QUIC/Hydra/traffic-profile and SOCKS source is copied under `loft-vpn-engine-go/third_party`; upstream files are not modified. The source manifest records copied hashes and local adapter/stack differences. The QUIC fork retains its MIT license. GhostX/sing copyright and name/association restrictions are retained, without implying endorsement.
+Gateway input: `/home/coder/Loft-Gateway` commit `c3d18da8127eee2b3cc5ddb9da23e02f4e913fe8` (8.0.99-LYNX). Selected protocol/QUIC/Hydra/traffic-profile and SOCKS source is copied under `loft-vpn-engine-go/third_party`; the original checkout is read-only. The source manifest records copied hashes and local adapter/stack differences. The QUIC fork retains its MIT license. GhostX/sing copyright and name/association restrictions are retained, without implying endorsement.
 
 HyrakenX/Pro crypto notices describe the existing Rocca-S/Ascon/AEGIS lineage and its original validation material. They do not constitute an independent mobile cryptographic audit. Test-only C references and private test nodes are not linked into the APK. Original notices and referenced license texts accompany the selected source snapshot.
 
@@ -10,7 +10,7 @@ Resolved Rust components and exact available texts are recorded in `docs/depende
 
 The guest store uses rusqlite with the bundled SQLCipher and vendored OpenSSL build features. The locked graph records the SQLCipher amalgamation and OpenSSL source package. Their original native source notices accompany the Rust wrapper license texts in `licenses/dependencies/rust/`.
 
-The inventory records eleven uncached external graph modules and missing module-root texts for some local protocol/helper modules. Existing source headers and crypto notices remain preserved; no missing license is inferred from a dependency name. This framework inventory is a reproducible evidence record, not a complete legal or production-release certification.
+The current Go graph contains 61 selected modules; 31 occur in the tagged production engine dependency graph. The inventories explicitly identify cached original notices and absent module-root texts, including tools and platform-specific graph inputs. Existing source headers and crypto notices remain preserved; no missing license is inferred from a dependency name. This framework inventory is a reproducible evidence record, not a complete legal or production-release certification.
 
 Go modules are locked by `go.mod/go.sum`, Rust crates by Cargo.lock, and Android runtime artifacts by fixed dependency versions. The final release dependency inventory records actual resolved inputs; third-party notice assets are read only when needed, not preloaded into the VPN runtime.
 
@@ -19,3 +19,5 @@ APTIST Portal is a read-only architecture/API reference at commit `4ab2b37d08f9d
 The offline scanner uses AndroidX CameraX 1.5.3 and ZXing Core 3.5.4 under Apache 2.0. The vault adds RustCrypto argon2 0.5.3 under MIT or Apache 2.0 and data-encoding 2.11.1 under MIT and uses the existing ring 0.17.14 provider. Exact versions are recorded in Gradle and Cargo.lock. [CameraX](https://developer.android.com/jetpack/androidx/releases/camera) · [ZXing](https://github.com/zxing/zxing/tree/zxing-3.5.4)
 
 Secure Notes uses CommonMark Java 0.33.0 with the strikethrough, table and task list extensions under BSD-2-Clause. AndroidX WorkManager 2.11.2 supplies system scheduling under Apache 2.0. [CommonMark license](licenses/dependencies/android/org.commonmark@0.33.0/LICENSE.txt) · [WorkManager](https://developer.android.com/jetpack/androidx/releases/work)
+
+Hyraken N(W) retains the Gateway client's OpenSnell GPL-3.0 text and the MIT Mux notice (copyright 2016–2017 xtaci). Original notices are retained in the owned source and copied into APK license assets under `licenses/dependencies/go-owned/`. The four-mode Android fixture is a separate host tool and is absent from the production engine graph. The current Rust notice inventory includes Serde 1.0.230, serde_json 1.0.157 and zmij 1.0.23; Go notices include Gorilla WebSocket and the selected x/crypto and x/sys versions. These inventories describe source provenance and do not establish an independent cryptographic audit.

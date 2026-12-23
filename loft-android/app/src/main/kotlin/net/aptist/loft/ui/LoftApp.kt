@@ -9,6 +9,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.selection.selectable
@@ -90,11 +92,15 @@ fun LoftApp(model: LoftViewModel, onExit: () -> Unit, onTheme: (ThemeChoice) -> 
                 val layout = AdaptiveLayoutPolicy.measure(viewport)
                 SideEffect { model.resize(viewport) }
                 val blocked = state.presentation.navigation.pendingPage != null
-                Box(Modifier.fillMaxSize().then(if (blocked) Modifier.clearAndSetSemantics { } else Modifier)) {
-                    ModuleRail(state, model, layout, viewport.height, Modifier.offset(x = layout.railLeft.dp).width(layout.railWidth.dp).fillMaxHeight())
+                val mailAvailable = state.mailTabAvailable
+                val rail = remember(mailAvailable) { ModuleCatalog.rail(mailAvailable) }
+                PageTurnHost(state, model, rail, layout, protectedPage.epoch, imeVisible, origin, notesOpen || myVaultOpen,
+                    Modifier.fillMaxSize().then(if (blocked) Modifier.clearAndSetSemantics { } else Modifier)) { turnBody ->
+                    ModuleRail(state, model, rail, layout, viewport.height, Modifier.offset(x = layout.railLeft.dp).width(layout.railWidth.dp).fillMaxHeight())
                     if (notesOpen) {
                         key(protectedPage.epoch) {
-                            SecureNotesScreen(Modifier.fillMaxSize(), model::executeNotes, layout.primary, layout.secondary,
+                            SecureNotesScreen(Modifier.fillMaxSize(), model::executeNotes, model.notesDraft, protectedPage.epoch,
+                                layout.primary, layout.secondary,
                                 notesRefresh, onOpenAccount = { model.navigate(Page.ACCOUNT) })
                         }
                     } else if (myVaultOpen) {
@@ -112,18 +118,19 @@ fun LoftApp(model: LoftViewModel, onExit: () -> Unit, onTheme: (ThemeChoice) -> 
                                 AppHeader(state, model)
                                 StorageFailure(state, model)
                                 net.aptist.loft.ui.workspace.WorkspaceScreen(model.workspace,
-                                    state.presentation.navigation.page == Page.ASSISTANT, Modifier.weight(1f))
+                                    state.presentation.navigation.page == Page.ASSISTANT, Modifier.weight(1f).then(turnBody))
                             }
                         }
                     } else {
                         Pane(layout.primary) {
                             Column(Modifier.fillMaxSize()) {
                                 val page = state.presentation.navigation.page
-                                if (page != Page.WELCOME && page != Page.NODES && (page != Page.NODE_DETAILS || layout.secondary == null)) {
-                                    AppHeader(state, model)
-                                }
+                                val hasShield = page == Page.WELCOME || page == Page.NODES ||
+                                    (page == Page.NODE_DETAILS && layout.secondary != null)
+                                if (!hasShield) AppHeader(state, model)
                                 StorageFailure(state, model)
-                                PrimaryContent(state, model, layout.secondary != null, onTheme, onLocale, onConnect, Modifier.weight(1f))
+                                PrimaryContent(state, model, layout.secondary != null, onTheme, onLocale, onConnect,
+                                    Modifier.weight(1f).then(if (hasShield) Modifier else turnBody), turnBody)
                             }
                         }
                         layout.secondary?.let { secondary ->
@@ -145,16 +152,15 @@ fun LoftApp(model: LoftViewModel, onExit: () -> Unit, onTheme: (ThemeChoice) -> 
 }
 
 @Composable
-private fun Pane(bounds: PaneBounds, content: @Composable BoxScope.() -> Unit) {
+internal fun Pane(bounds: PaneBounds, content: @Composable BoxScope.() -> Unit) {
     val density = LocalDensity.current
     Box(Modifier.offset { IntOffset((bounds.left * density.density).roundToInt(), (bounds.top * density.density).roundToInt()) }
         .size(bounds.width.dp, bounds.height.dp).clipToBounds(), content = content)
 }
 
 @Composable
-private fun ModuleRail(state: LoftUiState, model: LoftViewModel, layout: AdaptiveLayout, height: Float, modifier: Modifier) {
-    val mailAvailable = state.hub?.mailSupported == true || state.hub?.wpAccount?.username != null
-    val modules = ModuleCatalog.rail(mailAvailable = mailAvailable).filterNot { it == ModuleId.SETTING }
+private fun ModuleRail(state: LoftUiState, model: LoftViewModel, rail: List<ModuleId>, layout: AdaptiveLayout, height: Float, modifier: Modifier) {
+    val modules = rail.filterNot { it == ModuleId.SETTING }
     Column(modifier.background(LocalLoftColors.current.rail).clipToBounds().selectableGroup()) {
         val gap = layout.horizontalRailGap
         if (gap == null) {
@@ -196,7 +202,12 @@ private fun ModuleRail(state: LoftUiState, model: LoftViewModel, layout: Adaptiv
 @Composable private fun RailButton(module: ModuleId, selected: ModuleId, model: LoftViewModel) {
     val active = selected == module
     val fullTitle = stringResource(moduleTitle(module))
+    val reveal = remember { BringIntoViewRequester() }
+    LaunchedEffect(active) {
+        if (active && module != ModuleId.SETTING) reveal.bringIntoView()
+    }
     Box(Modifier.fillMaxWidth().heightIn(min = 56.dp)
+        .bringIntoViewRequester(reveal)
         .selectable(selected = active, role = Role.Tab, onClick = { model.navigate(ModuleCatalog.entry(module)) })
         .semantics { contentDescription = fullTitle }, contentAlignment = Alignment.Center) {
         if (active) Box(Modifier.align(Alignment.CenterStart).width(3.dp).height(24.dp)
@@ -224,13 +235,13 @@ private fun ModuleRail(state: LoftUiState, model: LoftViewModel, layout: Adaptiv
 }
 
 @Composable
-private fun PrimaryContent(state: LoftUiState, model: LoftViewModel, dual: Boolean, onTheme: (ThemeChoice) -> Unit, onLocale: (String) -> Unit, onConnect: () -> Unit, modifier: Modifier) {
+private fun PrimaryContent(state: LoftUiState, model: LoftViewModel, dual: Boolean, onTheme: (ThemeChoice) -> Unit, onLocale: (String) -> Unit, onConnect: () -> Unit, modifier: Modifier, turnBody: Modifier) {
     when (state.presentation.navigation.page) {
-        Page.NODES -> VpnDirectory(state, model, dual, onConnect, modifier)
-        Page.NODE_DETAILS -> if (dual) VpnDirectory(state, model, true, onConnect, modifier)
+        Page.NODES -> VpnDirectory(state, model, dual, onConnect, modifier, turnBody)
+        Page.NODE_DETAILS -> if (dual) VpnDirectory(state, model, true, onConnect, modifier, turnBody)
             else ScrollPage(modifier) { NodeDetails(state, model) }
         Page.ROUTING -> RoutingPage(state, model, dual, modifier)
-        Page.WELCOME -> OverviewPage(state, model, onConnect, modifier)
+        Page.WELCOME -> OverviewPage(state, model, onConnect, dual, turnBody, modifier)
         Page.VPN_HOME -> ScrollPage(modifier) {
             PageTitle(R.string.vpn_connection_details)
             NativeNotice(state)
@@ -381,6 +392,14 @@ private fun PrimaryContent(state: LoftUiState, model: LoftViewModel, dual: Boole
 }
 
 @Composable private fun SupportingContent(state: LoftUiState, model: LoftViewModel, onTheme: (ThemeChoice) -> Unit, onLocale: (String) -> Unit) {
+    if (state.presentation.navigation.page == Page.WELCOME) {
+        PassportLeaf(Modifier.fillMaxSize()) {
+            OverviewShortcuts(state, model::navigate)
+            Explanation(R.string.framework_title, R.string.framework_body)
+            LocalStorage()
+        }
+        return
+    }
     ScrollPage(Modifier.fillMaxSize()) {
         Spacer(Modifier.height(12.dp))
         when (state.presentation.navigation.page) {
@@ -396,7 +415,7 @@ private fun PrimaryContent(state: LoftUiState, model: LoftViewModel, dual: Boole
             Page.SHIELD -> { Explanation(R.string.device_trust, R.string.device_unknown); Text(stringResource(R.string.shield_scope)) }
             Page.SETTINGS -> PrivacyAndBackground()
             Page.AUDIT, Page.DIAGNOSTICS -> { Explanation(R.string.framework_title, R.string.framework_body); LocalStorage() }
-            Page.WELCOME -> { Explanation(R.string.framework_title, R.string.framework_body); LocalStorage() }
+            Page.WELCOME -> Unit
         }
     }
 }
@@ -408,9 +427,10 @@ private fun VpnDirectory(
     dual: Boolean,
     onConnect: () -> Unit,
     modifier: Modifier,
+    turnBody: Modifier,
 ) {
     Column(modifier.fillMaxSize()) {
-        VpnNodesPage(state, model, dual, Modifier.weight(1f))
+        VpnNodesPage(state, model, dual, Modifier.weight(1f), turnBody)
         VpnShieldControl(state, onConnect, onStop = model::stopControl)
     }
 }
@@ -684,6 +704,7 @@ private fun notificationLabel(value: NotificationAccessStatus): Int = when (valu
     }
 }
 @Composable private fun DiscardOverlay(model: LoftViewModel, primary: PaneBounds) {
+    BackHandler { model.keepEditing() }
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)).clickable { })
     Pane(primary) {
         val title = stringResource(R.string.discard_title)
@@ -755,8 +776,12 @@ private fun notificationLabel(value: NotificationAccessStatus): Int = when (valu
         }
     }
 }
+@Composable
 internal fun protocolName(node: NodeSummary): String = when (node.protocol) {
-    ProtocolKind.SOCKS5 -> "SOCKS5"; ProtocolKind.HYRAKEN_X -> "HyrakenX"; ProtocolKind.HYRAKEN_PRO -> "Hyraken Pro"
+    ProtocolKind.SOCKS5 -> "SOCKS5"
+    ProtocolKind.HYRAKEN_X -> "HyrakenX"
+    ProtocolKind.HYRAKEN_PRO -> "Hyraken Pro"
+    ProtocolKind.HYRAKEN_NW -> stringResource(R.string.protocol_hyraken_nw)
 }
 internal fun moduleIcon(module: ModuleId): Int = when (module) {
     ModuleId.WELCOME -> R.drawable.ic_home; ModuleId.VPN -> R.drawable.ic_network; ModuleId.SHIELD -> R.drawable.ic_shield

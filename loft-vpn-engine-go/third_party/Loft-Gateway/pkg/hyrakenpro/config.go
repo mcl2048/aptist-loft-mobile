@@ -4,8 +4,10 @@ package hyrakenpro
 
 import (
 	"context"
+	"crypto/sha256"
 	"crypto/tls"
 	"encoding/base64"
+	"encoding/hex"
 	"errors"
 	"loft.local/hydra"
 	"loft.local/trafficprofile"
@@ -13,6 +15,8 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 const (
@@ -35,6 +39,7 @@ const (
 
 // ClientConfig describes a verified TLS endpoint; URL must use https.
 type ClientConfig struct {
+	HydraObserver                           func(int, int) `json:"-"`
 	URL, Seed, Transport, Suite, Congestion string
 	PacketEncoding                          string
 	TLSConfig                               *tls.Config
@@ -44,9 +49,10 @@ type ClientConfig struct {
 	Connections                             int
 	ElasticMux                              bool
 	Hydra                                   *hydra.Config
-	// HydraObserver is local, nonblocking and reports accepted shaped DATA/PAD.
-	HydraObserver func(records, paddingBytes int)
-	owner         context.Context
+	// HydraScope only affects local sending shapes; record keys stay unchanged.
+	HydraScope string `json:"hydra_scope,omitempty"`
+	hydraSeed  [32]byte
+	owner      context.Context
 }
 
 // ServerConfig never grants target-dialing authority; accepted streams belong to the router.
@@ -56,6 +62,31 @@ type ServerConfig struct {
 	Profile                                  *trafficprofile.Profile
 	Fallback                                 http.Handler
 	Hydra                                    *hydra.Config
+	// HydraScope only affects local sending shapes; record keys stay unchanged.
+	HydraScope string `json:"hydra_scope,omitempty"`
+	hydraSeed  [32]byte
+}
+
+// HydraScopeForLabel preserves existing tag bytes in an opaque local sender
+// scope. It changes shaping context only, never authentication or record keys.
+func HydraScopeForLabel(label string) string {
+	h := sha256.New()
+	writeField(h, []byte("hyraken-pro/local-label/v2"))
+	writeField(h, []byte(label))
+	return hex.EncodeToString(h.Sum(nil))
+}
+
+// HydraScope is local sender context and never enters authentication or wire.
+func validateHydraScope(scope string) error {
+	if len(scope) > 256 || !utf8.ValidString(scope) {
+		return errors.New("hyrakenpro: invalid local Hydra scope")
+	}
+	for _, r := range scope {
+		if unicode.IsControl(r) {
+			return errors.New("hyrakenpro: invalid local Hydra scope")
+		}
+	}
+	return nil
 }
 
 func validateSeed(s string) error {
@@ -112,6 +143,10 @@ func validPath(s string) bool {
 	return len(s) > 0 && len(s) <= 1024 && s[0] == '/' && !strings.ContainsAny(s, "?#\r\n\x00")
 }
 func normalizeClientConfig(c ClientConfig) (ClientConfig, *url.URL, error) {
+	c.hydraSeed = [32]byte{}
+	if e := validateHydraScope(c.HydraScope); e != nil {
+		return c, nil, e
+	}
 	if e := normalizePacketEncoding(&c.PacketEncoding); e != nil {
 		return c, nil, e
 	}
@@ -160,9 +195,21 @@ func normalizeClientConfig(c ClientConfig) (ClientConfig, *url.URL, error) {
 		return c, nil, e
 	}
 	c.Hydra, e = normalizeHydra(c.Hydra)
+	if e == nil && c.Hydra != nil && c.Hydra.Enabled {
+		scope := c.HydraScope
+		if scope == "" {
+			scope = u.String()
+		}
+		// This seed belongs only to local shaping, outside the record key KDF.
+		c.hydraSeed = domainMAC([]byte(c.Seed), "hydra-node/v2", "", u.Path, []byte(scope))
+	}
 	return c, u, e
 }
 func normalizeServerConfig(c ServerConfig) (ServerConfig, error) {
+	c.hydraSeed = [32]byte{}
+	if e := validateHydraScope(c.HydraScope); e != nil {
+		return c, e
+	}
 	if e := normalizePacketEncoding(&c.PacketEncoding); e != nil {
 		return c, e
 	}
@@ -181,6 +228,14 @@ func normalizeServerConfig(c ServerConfig) (ServerConfig, error) {
 		return c, e
 	}
 	c.Hydra, e = normalizeHydra(c.Hydra)
+	if e == nil && c.Hydra != nil && c.Hydra.Enabled {
+		scope := c.HydraScope
+		if scope == "" {
+			scope = c.Path
+		}
+		// This seed belongs only to local shaping, outside the record key KDF.
+		c.hydraSeed = domainMAC([]byte(c.Seed), "hydra-node/v2", "", c.Path, []byte(scope))
+	}
 	return c, e
 }
 func clientALPN(transport string) []string {

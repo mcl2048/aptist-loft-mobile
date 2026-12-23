@@ -1,6 +1,7 @@
 package hyrakenx
 
 import (
+	"bytes"
 	"context"
 	"encoding/binary"
 	"errors"
@@ -21,9 +22,26 @@ const maxStreamPacket = HeaderSize + MaxDatagramPayload + 2 + 32
 // without a timer, extra worker, wire change or cross-stream payload queue.
 const streamWriteBatch = 8 * (2 + maxStreamPacket)
 
+// BeforeOpenError identifies a local failure before any business OPEN bytes
+// could be submitted. Its text and errors.Is chain preserve the original cause.
+type beforeOpenError struct{ error }
+
+func (e *beforeOpenError) Unwrap() error { return e.error }
+
+func IsBeforeOpenError(err error) bool {
+	var before *beforeOpenError
+	return errors.As(err, &before)
+}
+
 // OpenStream creates a reliable logical connection on the existing UDP socket.
 // The OPEN target is authenticated inside the stream's first encrypted record.
-func (p *Peer) OpenStream(ctx context.Context, network, target string) (net.Conn, error) {
+func (p *Peer) OpenStream(ctx context.Context, network, target string) (_ net.Conn, err error) {
+	beforeOpen := true
+	defer func() {
+		if beforeOpen && err != nil {
+			err = &beforeOpenError{err}
+		}
+	}()
 	if err := ctx.Err(); err != nil {
 		return nil, fmt.Errorf("hyrakenx: open logical stream: %w", err)
 	}
@@ -47,7 +65,7 @@ func (p *Peer) OpenStream(ctx context.Context, network, target string) (net.Conn
 		stream.CancelWrite(1)
 		return nil, err
 	}
-	c := &streamConn{stream: stream, session: session, local: p.conn.LocalAddr(), remote: p.conn.RemoteAddr(), hydraObserver: observer}
+	c := &streamConn{stream: stream, peerDone: p.Done(), session: session, local: p.conn.LocalAddr(), remote: p.conn.RemoteAddr(), hydraObserver: observer}
 	c.shaper, err = newStreamShaperScoped(config, session, scope)
 	if err != nil {
 		_ = c.Close()
@@ -62,6 +80,7 @@ func (p *Peer) OpenStream(ctx context.Context, network, target string) (net.Conn
 	binary.BigEndian.PutUint16(open[1:3], uint16(len(target)))
 	copy(open[3:], target)
 	releaseDeadline := bindOpeningContext(stream, ctx)
+	beforeOpen = false
 	err = c.writeRecord(open)
 	releaseDeadline()
 	if err == nil {
@@ -116,6 +135,7 @@ func (p *Peer) AcceptStream(ctx context.Context) (_ net.Conn, _ string, _ string
 	}
 	releaseDeadline := bindOpeningContext(stream, ctx)
 	open, err := c.readRecord()
+	defer clear(open)
 	releaseDeadline()
 	if err == nil {
 		err = ctx.Err()
@@ -146,19 +166,76 @@ func (p *Peer) AcceptStream(ctx context.Context) (_ net.Conn, _ string, _ string
 	return c, network, target, nil
 }
 
+// DetachReadTail transfers the single authenticated plaintext remainder after
+// the physical peer has terminated. The caller serializes the handoff with
+// application reads. quic-go resolves an empty read on the retired stream to
+// its known FIN, reset or connection error without consuming any wire bytes.
+func (p *Peer) DetachReadTail(conn net.Conn) ([]byte, error) {
+	c, ok := conn.(*streamConn)
+	if !ok || c.peerDone != p.Done() {
+		return nil, net.ErrClosed
+	}
+	select {
+	case <-c.peerDone:
+	default:
+		return nil, errors.New("hyrakenx: peer is still live")
+	}
+	c.readMu.Lock()
+	defer c.readMu.Unlock()
+	err := c.readErr
+	if err == nil {
+		_, err = c.stream.Read(nil)
+		if err == nil {
+			err = net.ErrClosed
+		}
+	}
+	tail := bytes.Clone(c.pending)
+	clear(c.pending)
+	c.pending = nil
+	return tail, err
+}
+
+type streamReadWorkspace struct {
+	packet [maxStreamPacket]byte
+	plain  [maxStreamPacket - HeaderSize - 16]byte
+}
+
 // streamConn frames independent AEAD records on a QUIC reliable stream.
 // Concurrent Read and Write are allowed; each direction has its own lock.
+// After OPEN, readMu guards readLength and readWorkspace. The workspace
+// cannot be reused until pending drains or is detached.
 type streamConn struct {
+	hydraObserver       func(int, int)
 	stream              *quic.Stream
+	peerDone            <-chan struct{}
 	session             *Session
 	local, remote       net.Addr
 	readMu, writeMu     sync.Mutex
 	shaper              *hydra.Shaper // Owned by writeMu; OPEN bypasses shaping.
-	hydraObserver       func(int, int)
+	readLength          [2]byte
+	readWorkspace       *streamReadWorkspace
 	pending             []byte
-	readErr             error       // Owned by readMu; a consumed frame may never be restarted.
-	writeErr            error       // Owned by writeMu; a partial ciphertext may never be appended to.
-	gracefulWriteClosed atomic.Bool // Published only after CloseWrite has successfully queued FIN.
+	readErr             error         // Owned by readMu; a consumed frame may never be restarted.
+	writeErr            error         // Owned by writeMu; a partial ciphertext may never be appended to.
+	permanentFailures   atomic.Uint32 // receive and send directions independently publish irrecoverable errors
+	gracefulWriteClosed atomic.Bool   // Published only after CloseWrite has successfully queued FIN.
+}
+
+const (
+	readFailed uint32 = 1 << iota
+	writeFailed
+)
+
+// BothDirectionsFailed reports only irreversible failures observed during
+// record I/O. A clean FIN and a deadline at a record boundary preserve the
+// independent half-stream contract and cannot establish a failure.
+func (c *streamConn) BothDirectionsFailed() bool {
+	return c.permanentFailures.Load() == readFailed|writeFailed
+}
+
+func isStreamReset(err error) bool {
+	var reset *quic.StreamError
+	return errors.As(err, &reset)
 }
 
 func (c *streamConn) writeRecord(payload []byte) error {
@@ -181,25 +258,30 @@ func (c *streamConn) readRecord() ([]byte, error) {
 	if c.readErr != nil {
 		return nil, c.readErr
 	}
-	var header [2]byte
-	if n, err := io.ReadFull(c.stream, header[:]); err != nil {
+	if n, err := io.ReadFull(c.stream, c.readLength[:]); err != nil {
 		if n != 0 {
 			return c.failRead(err)
 		}
+		if isStreamReset(err) {
+			c.permanentFailures.Or(readFailed)
+		}
 		return nil, err
 	}
-	n := int(binary.BigEndian.Uint16(header[:]))
+	n := int(binary.BigEndian.Uint16(c.readLength[:]))
 	if n < HeaderSize+16+c.session.rx.aead.Overhead() || n > maxStreamPacket {
 		return c.failRead(errors.New("hyrakenx: invalid frame length"))
 	}
-	packet := make([]byte, n)
+	if c.readWorkspace == nil {
+		c.readWorkspace = new(streamReadWorkspace)
+	}
+	packet := c.readWorkspace.packet[:n]
 	if _, err := io.ReadFull(c.stream, packet); err != nil {
 		if errors.Is(err, io.EOF) {
 			err = io.ErrUnexpectedEOF
 		}
 		return c.failRead(err)
 	}
-	body, err := c.session.Open(packet)
+	body, err := c.session.openInto(c.readWorkspace.plain[:], packet)
 	if err != nil {
 		return c.failRead(err)
 	}
@@ -211,6 +293,7 @@ func (c *streamConn) readRecord() ([]byte, error) {
 // usable. A deadline before the length consumes zero bytes and remains retryable.
 func (c *streamConn) failRead(err error) ([]byte, error) {
 	c.readErr = err
+	c.permanentFailures.Or(readFailed)
 	c.stream.CancelRead(1)
 	return nil, err
 }
@@ -229,6 +312,7 @@ func (c *streamConn) Read(p []byte) (int, error) {
 		c.pending = body
 	}
 	n := copy(p, c.pending)
+	clear(c.pending[:n])
 	c.pending = c.pending[n:]
 	return n, nil
 }
@@ -269,14 +353,16 @@ func (c *streamConn) Write(p []byte) (int, error) {
 				// Rekey exhaustion may follow valid records in this batch. Flush
 				// those first; the next iteration reports the fail-closed limit.
 				if records == 0 {
+					if errors.Is(err, ErrRekeyRequired) {
+						c.permanentFailures.Or(writeFailed)
+					}
 					return written, err
 				}
 				break
 			}
 			binary.BigEndian.PutUint16(batch[used:used+2], uint16(len(packet)-used-2))
 			used = len(packet)
-			ends[records], sizes[records] = used, n
-			paddings[records] = padding
+			ends[records], sizes[records], paddings[records] = used, n, padding
 			records++
 			consumed += n
 		}
@@ -285,8 +371,7 @@ func (c *streamConn) Write(p []byte) (int, error) {
 			n, err := c.stream.Write(batch[sent:used])
 			sent += n
 			if err != nil || n == 0 {
-				boundary := 0
-				accepted, padding := 0, 0
+				boundary, accepted, padding := 0, 0, 0
 				for i := 0; i < records && ends[i] <= sent; i++ {
 					written += sizes[i]
 					boundary = ends[i]
@@ -304,7 +389,10 @@ func (c *streamConn) Write(p []byte) (int, error) {
 					// QUIC deadlines permit later writes, but this wrapper cannot
 					// append a new record behind a partially accepted ciphertext.
 					c.writeErr = err
+					c.permanentFailures.Or(writeFailed)
 					c.stream.CancelWrite(1)
+				} else if isStreamReset(err) {
+					c.permanentFailures.Or(writeFailed)
 				}
 				return written, err
 			}
@@ -329,6 +417,11 @@ func (c *streamConn) CloseWrite() error {
 		return c.writeErr
 	}
 	if err := c.stream.Close(); err != nil {
+		// quic-go Close returns an untyped diagnostic for a canceled send
+		// stream. Its send context preserves the actual typed reset cause.
+		if isStreamReset(context.Cause(c.stream.Context())) {
+			c.permanentFailures.Or(writeFailed)
+		}
 		return err
 	}
 	c.gracefulWriteClosed.Store(true)

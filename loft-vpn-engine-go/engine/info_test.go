@@ -3,9 +3,44 @@ package engine
 import (
 	"encoding/hex"
 	"encoding/json"
+	"runtime"
+	"slices"
 	"strings"
 	"testing"
+
+	"net.aptist.loft/loft-vpn-engine-go/internal/vpn"
 )
+
+func TestVPNRuntimeInfoSeparatesCompiledCapabilitiesFromReadiness(t *testing.T) {
+	raw := VPNRuntimeInfo()
+	var info struct {
+		SchemaVersion int      `json:"schema_version"`
+		Version       string   `json:"engine_version"`
+		SourcePin     string   `json:"gateway_source_pin"`
+		GVisor        bool     `json:"gvisor_built"`
+		Linked        bool     `json:"linked_into_mobile_data_plane"`
+		Ready         *bool    `json:"transport_ready"`
+		GoMaxProcs    int      `json:"gomaxprocs"`
+		Protocols     []string `json:"linked_protocols"`
+		Carriers      []string `json:"hyraken_nw_carriers"`
+	}
+	if len(raw) > 16<<10 || json.Unmarshal([]byte(raw), &info) != nil || info.SchemaVersion != 1 ||
+		info.GoMaxProcs != runtime.GOMAXPROCS(0) || info.Ready == nil || *info.Ready ||
+		info.GVisor != vpn.GVisorBuilt || info.Linked != vpn.GVisorBuilt {
+		t.Fatalf("incompatible inert descriptor: %+v", info)
+	}
+	if info.Version != "0.1.16-LYNX" || info.SourcePin != "c3d18da8127eee2b3cc5ddb9da23e02f4e913fe8" {
+		t.Errorf("unexpected adapter build: %s %s", info.Version, info.SourcePin)
+	}
+	protocols, carriers := []string{}, []string{}
+	if vpn.GVisorBuilt {
+		protocols = []string{"hyrakenx", "hyraken-pro", "hyraken-nw", "socks5"}
+		carriers = []string{"direct", "wss", "http2", "http3", "http2_http3"}
+	}
+	if !slices.Equal(info.Protocols, protocols) || !slices.Equal(info.Carriers, carriers) {
+		t.Errorf("unexpected linked adapters: %v %v", info.Protocols, info.Carriers)
+	}
+}
 
 // A ready flag or omitted source boundary would let the service describe an
 // unlinked transport as usable. These are consumer contract assertions.
@@ -32,7 +67,7 @@ func TestRuntimeInfoReportsUnavailableReviewedTransports(t *testing.T) {
 	if err := json.Unmarshal([]byte(raw), &info); err != nil {
 		t.Fatalf("description is not JSON: %v", err)
 	}
-	if info.SchemaVersion != 1 || info.EngineVersion == "" {
+	if info.SchemaVersion != 1 || info.EngineVersion != "0.1.6-LYNX" {
 		t.Fatalf("missing versioned description: %+v", info)
 	}
 	if info.TransportReady || info.Unavailable != "loft.engine.data_plane_unavailable" {

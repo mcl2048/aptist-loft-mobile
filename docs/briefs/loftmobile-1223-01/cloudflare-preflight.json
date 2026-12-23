@@ -1,0 +1,14 @@
+{
+  "cloudflare_preflight": "PASS",
+  "project": "aptist-loft-hub",
+  "origin": "https://aptist-loft-hub.pages.dev",
+  "worker_exists": true,
+  "binding_names": [
+    "DB",
+    "HUB_ENCRYPTION_KEY",
+    "HUB_ORIGIN",
+    "PORTAL_CLIENT_ID",
+    "PORTAL_CLIENT_SECRET",
+    "PORTAL_ISSUER"
+  ]
+}

@@ -6,6 +6,8 @@ use std::{collections::BTreeMap, fmt};
 use x509_parser::time::ASN1Time;
 use zeroize::Zeroizing;
 
+mod nw;
+
 pub const MAX_NODE_INPUT_BYTES: usize = 512 * 1024;
 pub const MAX_NODE_LABEL_BYTES: usize = 64;
 const MAX_QUERY_PARAMETERS: usize = 32;
@@ -143,6 +145,10 @@ enum ProtocolConfig {
         certificate: SecretBytes,
         options: ProOptions,
     },
+    HyrakenNw {
+        seed: SecretString,
+        options: nw::Options,
+    },
 }
 
 #[derive(PartialEq, Eq)]
@@ -155,7 +161,7 @@ impl NodeConfig {
     pub(crate) fn validate_certificate_times(&self) -> Result<(), CoreError> {
         use crate::certificates::validate_certificate_times;
         match &self.protocol {
-            ProtocolConfig::Socks5(_) => Ok(()),
+            ProtocolConfig::Socks5(_) | ProtocolConfig::HyrakenNw { .. } => Ok(()),
             ProtocolConfig::HyrakenX { material, .. } => validate_certificate_times(&[
                 &material.server_certificate.0,
                 &material.client_ca.0,
@@ -179,6 +185,13 @@ impl NodeConfig {
                     uri.push('@');
                 }
                 uri.push_str(&self.endpoint.display());
+            }
+            ProtocolConfig::HyrakenNw { seed, options } => {
+                uri.push_str("hyraken-nw://");
+                encode_into(&mut uri, seed.as_str().as_bytes())?;
+                uri.push('@');
+                uri.push_str(&self.endpoint.display());
+                uri.push_str(&options.canonical_query);
             }
             ProtocolConfig::HyrakenX {
                 seed,
@@ -362,6 +375,12 @@ impl NodeCandidate {
             ),
             ProtocolConfig::HyrakenX { .. } => (ProtocolKind::HyrakenX, 1, 1024, true),
             ProtocolConfig::HyrakenPro { .. } => (ProtocolKind::HyrakenPro, 0, 65_507, true),
+            ProtocolConfig::HyrakenNw { options, .. } => (
+                ProtocolKind::HyrakenNw,
+                0,
+                if options.native_udp { 65_507 } else { 16_000 },
+                true,
+            ),
         };
         NodeSummary {
             id,
@@ -381,6 +400,9 @@ impl NodeCandidate {
             ProtocolConfig::Socks5(SocksAuth::None) => {}
             ProtocolConfig::Socks5(SocksAuth::UsernamePassword { username, password }) => {
                 bytes += username.capacity() + password.capacity();
+            }
+            ProtocolConfig::HyrakenNw { seed, options } => {
+                bytes += seed.capacity() + options.canonical_query.capacity();
             }
             ProtocolConfig::HyrakenX {
                 seed,
@@ -432,6 +454,8 @@ pub(crate) fn parse_node(raw: &str, now: Option<ASN1Time>) -> Result<NodeCandida
         ProtocolKind::HyrakenX
     } else if scheme.eq_ignore_ascii_case("hyraken-pro") {
         ProtocolKind::HyrakenPro
+    } else if scheme.eq_ignore_ascii_case("hyraken-nw") {
+        ProtocolKind::HyrakenNw
     } else {
         return Err(CoreError::UnsupportedProtocol);
     };
@@ -468,6 +492,10 @@ pub(crate) fn parse_node(raw: &str, now: Option<ASN1Time>) -> Result<NodeCandida
             let _query = parse_query(query, &[], &mut budget)?;
             ProtocolConfig::Socks5(auth)
         }
+        ProtocolKind::HyrakenNw => ProtocolConfig::HyrakenNw {
+            seed: decode_seed(userinfo, &mut budget)?,
+            options: nw::parse(query, &endpoint.host, &mut budget)?,
+        },
         ProtocolKind::HyrakenX => {
             let seed = parse_seed(userinfo, &mut budget)?;
             let mut query = parse_query(
@@ -562,6 +590,7 @@ pub(crate) fn parse_node(raw: &str, now: Option<ASN1Time>) -> Result<NodeCandida
         ProtocolKind::Socks5 => "SOCKS5 Node",
         ProtocolKind::HyrakenX => "HyrakenX",
         ProtocolKind::HyrakenPro => "Hyraken Pro",
+        ProtocolKind::HyrakenNw => "Hyraken N(W)",
     };
     let label = match fragment {
         None | Some("") => default.to_owned(),
@@ -607,9 +636,9 @@ fn contains_credential(label: &str, protocol: &ProtocolConfig) -> bool {
         ProtocolConfig::Socks5(SocksAuth::UsernamePassword { username, password }) => {
             label.contains(username.as_str()) || label.contains(password.as_str())
         }
-        ProtocolConfig::HyrakenX { seed, .. } | ProtocolConfig::HyrakenPro { seed, .. } => {
-            label.contains(seed.as_str())
-        }
+        ProtocolConfig::HyrakenX { seed, .. }
+        | ProtocolConfig::HyrakenPro { seed, .. }
+        | ProtocolConfig::HyrakenNw { seed, .. } => label.contains(seed.as_str()),
     }
 }
 
@@ -709,16 +738,22 @@ fn parse_socks_auth(raw: Option<&str>, budget: &mut ParseBudget) -> Result<Socks
 }
 
 fn parse_seed(raw: Option<&str>, budget: &mut ParseBudget) -> Result<SecretString, CoreError> {
+    let seed = decode_seed(raw, budget)?;
+    if seed.as_str().chars().any(char::is_whitespace) {
+        return Err(CoreError::InvalidCredential);
+    }
+    Ok(seed)
+}
+
+fn decode_seed(raw: Option<&str>, budget: &mut ParseBudget) -> Result<SecretString, CoreError> {
     let raw = raw.ok_or(CoreError::MissingField)?;
     if raw.contains(':') {
         return Err(CoreError::InvalidCredential);
     }
     let seed = SecretString(Zeroizing::new(decode_text(raw, 256, false, budget)?));
     if seed.as_str().len() < 32
-        || seed
-            .as_str()
-            .chars()
-            .any(|character| character.is_control() || character.is_whitespace())
+        || seed.as_str().trim() != seed.as_str()
+        || seed.as_str().chars().any(char::is_control)
     {
         return Err(CoreError::InvalidCredential);
     }

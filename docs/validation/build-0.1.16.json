@@ -1,0 +1,337 @@
+{
+  "version": "0.1.16-LYNX",
+  "version_code": 17,
+  "checked_at_utc": "2026-12-23T15:06:42.290442+00:00",
+  "baseline": "22705a7865a96d405226c082264268b49a69f8c7",
+  "gateway_pin": "c3d18da8127eee2b3cc5ddb9da23e02f4e913fe8",
+  "source_record": "docs/validation/source-0.1.16.json",
+  "android_production_input_sha256": "a641679b951066b681d5a5f16d353debdeacadc01af57178b4a586649aab9cfb",
+  "native_inputs": {
+    "arm64_rust": {
+      "path": "loft-android/app/build/generated/jniLibs/arm64-v8a/libloft_ffi.so",
+      "bytes": 10409024,
+      "sha256": "0a32f823940718043a086f8f9f77ff4cd658ac49501ca9dec7ba1f9a5c942511"
+    },
+    "arm64_go_aar": {
+      "path": "loft-android/app/build/generated/gomobile/loft-engine.aar",
+      "bytes": 12184089,
+      "sha256": "b2560add7471370761786e267cd71a4b9a253cfe524defaa794c9aa934abbaa2"
+    },
+    "x86_rust": {
+      "path": "tmp/loftmobile-1223-01/native-x86/jniLibs/x86_64/libloft_ffi.so",
+      "bytes": 10651608,
+      "sha256": "30b9853dca8cdb68be41e82dff65310699fac495a8ffdc6baa3c906f60f4586c"
+    },
+    "x86_go_aar": {
+      "path": "tmp/loftmobile-1223-01/native-x86/gomobile/loft-engine.aar",
+      "bytes": 13079613,
+      "sha256": "c1225b91e862035b8a95ccc7a68f861b4919f08a73f217e9c85e99fc1477a1f5"
+    },
+    "arm64_kotlin": {
+      "path": "loft-android/app/build/generated/uniffi/net/aptist/loft/core/generated/loft_ffi.kt",
+      "bytes": 288798,
+      "sha256": "d7d0acefc464255345c8c7d5db626ca85a4f916acf444a09ace472dcd660653a"
+    },
+    "x86_kotlin": {
+      "path": "tmp/loftmobile-1223-01/native-x86/uniffi/net/aptist/loft/core/generated/loft_ffi.kt",
+      "bytes": 288798,
+      "sha256": "d7d0acefc464255345c8c7d5db626ca85a4f916acf444a09ace472dcd660653a"
+    },
+    "matching_kotlin_bindings": true
+  },
+  "artifact_status": "Canonical signed ARM64 replaced atomically and exact-file verified",
+  "candidate_sha256": "1f6d1ae01e63ea309a90f7b9bdcf7ea07209399c9acbbd845b8dc633046a0b49",
+  "candidate_bytes": 33045962,
+  "unsigned_sha256": "4ca7a85afbc8883affcbcdbcacfff77400a2cbe1e1fd7252bd2c5824068a2e28",
+  "rust_tests": 198,
+  "python_tests": 49,
+  "go_cases": {
+    "normal": 313,
+    "race": 313,
+    "untagged": 262
+  },
+  "app_jvm": {
+    "tests": 166,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "foundation_jvm": {
+    "tests": 134,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "lint": {
+    "errors": 0,
+    "warnings": 66,
+    "hints": 2
+  },
+  "checks": {
+    "native-arm64-final": {
+      "command": [
+        "bash",
+        "scripts/build-native.sh"
+      ],
+      "cwd": "/home/coder/LOFT-mobile",
+      "started_utc": "2026-12-23T12:12:55.382890+00:00",
+      "finished_utc": "2026-12-23T12:18:00.166178+00:00",
+      "elapsed_seconds": 304.783,
+      "exit_code": 0,
+      "log": "tmp/loftmobile-1223-01/logs/native-arm64-final.log",
+      "log_sha256": "48cfeac58390ff0be8b916d02aba5e881f6f6295800fa0ee0c34bae3ba23ff9d"
+    },
+    "native-x86-final": {
+      "command": [
+        "bash",
+        "-c",
+        "set -euo pipefail\nexport LOFT_NATIVE_ABI=x86_64\nexport LOFT_NATIVE_OUTPUT_ROOT=/home/coder/LOFT-mobile/tmp/loftmobile-1223-01/native-x86\nbash scripts/build-native.sh"
+      ],
+      "cwd": "/home/coder/LOFT-mobile",
+      "started_utc": "2026-12-23T12:20:49.107280+00:00",
+      "finished_utc": "2026-12-23T12:24:03.723639+00:00",
+      "elapsed_seconds": 194.616,
+      "exit_code": 0,
+      "log": "tmp/loftmobile-1223-01/logs/native-x86-final.log",
+      "log_sha256": "a3fe8ebc121b0936edd2b9749080d5da814836e39d68b285cf61eacba73ca064"
+    },
+    "android-arm64-final": {
+      "command": [
+        "bash",
+        "scripts/build-android.sh"
+      ],
+      "cwd": "/home/coder/LOFT-mobile",
+      "started_utc": "2026-12-23T12:24:13.422533+00:00",
+      "finished_utc": "2026-12-23T12:37:49.581916+00:00",
+      "elapsed_seconds": 816.159,
+      "exit_code": 0,
+      "log": "tmp/loftmobile-1223-01/logs/android-arm64-final.log",
+      "log_sha256": "190faa838b563806851405eb0e62930eba4294f96eccd9e8d44ec803ec4b28ab"
+    },
+    "android-x86-debug-final": {
+      "command": [
+        "bash",
+        "-c",
+        "set -euo pipefail\nsource scripts/env.sh\npython3 scripts/run_gradle.py -p loft-android --no-daemon --max-workers=2 -PloftTestAbi=x86_64 -PloftNativeGeneratedRoot=/home/coder/LOFT-mobile/tmp/loftmobile-1223-01/native-x86 :app:assembleDebug :app:assembleDebugAndroidTest"
+      ],
+      "cwd": "/home/coder/LOFT-mobile",
+      "started_utc": "2026-12-23T12:41:12.608084+00:00",
+      "finished_utc": "2026-12-23T12:46:41.878772+00:00",
+      "elapsed_seconds": 329.271,
+      "exit_code": 0,
+      "log": "tmp/loftmobile-1223-01/logs/android-x86-debug-final.log",
+      "log_sha256": "6881d78702d5c41f6f2992fbffa8f441bbe34a84c08f43f4be84b2576a23a202"
+    },
+    "android-x86-release-final": {
+      "command": [
+        "bash",
+        "-c",
+        "set -euo pipefail\nsource scripts/env.sh\npython3 scripts/run_gradle.py -p loft-android --no-daemon --max-workers=2 -PloftTestAbi=x86_64 -PloftNativeGeneratedRoot=/home/coder/LOFT-mobile/tmp/loftmobile-1223-01/native-x86 :app:assembleRelease"
+      ],
+      "cwd": "/home/coder/LOFT-mobile",
+      "started_utc": "2026-12-23T13:11:02.619640+00:00",
+      "finished_utc": "2026-12-23T13:19:08.244312+00:00",
+      "elapsed_seconds": 485.625,
+      "exit_code": 0,
+      "log": "tmp/loftmobile-1223-01/logs/android-x86-release-final.log",
+      "log_sha256": "513f6a2adc94aab07b9fe3d430ca4e601013b485448d0f54a7d981c23acfd975"
+    },
+    "android-x86-test-api36": {
+      "command": [
+        "bash",
+        "-c",
+        "set -euo pipefail\nsource scripts/env.sh\npython3 scripts/run_gradle.py -p loft-android --no-daemon --max-workers=2 -PloftTestAbi=x86_64 -PloftNativeGeneratedRoot=/home/coder/LOFT-mobile/tmp/loftmobile-1223-01/native-x86 :app:assembleDebugAndroidTest"
+      ],
+      "cwd": "/home/coder/LOFT-mobile",
+      "started_utc": "2026-12-23T14:23:52.965605+00:00",
+      "finished_utc": "2026-12-23T14:24:58.557688+00:00",
+      "elapsed_seconds": 65.592,
+      "exit_code": 0,
+      "log": "tmp/loftmobile-1223-01/logs/android-x86-test-api36.log",
+      "log_sha256": "638660832559b2833a6962ee11d1131b3cbfe4c8cce868a359255df674801f64"
+    },
+    "rust-final": {
+      "command": [
+        "bash",
+        "-c",
+        "set -euo pipefail\nsource scripts/env.sh\nexport CARGO_BUILD_JOBS=1 RUST_TEST_THREADS=1\ncargo test --manifest-path loft-core-rust/Cargo.toml --workspace --locked --no-fail-fast\ncargo fmt --manifest-path loft-core-rust/Cargo.toml --all --check\ncargo clippy --manifest-path loft-core-rust/Cargo.toml --workspace --all-targets --locked -- -D warnings"
+      ],
+      "cwd": "/home/coder/LOFT-mobile",
+      "started_utc": "2026-12-23T13:26:09.882525+00:00",
+      "finished_utc": "2026-12-23T13:27:11.314677+00:00",
+      "elapsed_seconds": 61.432,
+      "exit_code": 0,
+      "log": "tmp/loftmobile-1223-01/logs/rust-final.log",
+      "log_sha256": "f17c8d097c8e4831d12457bd5d6cecf1dc479041b5e21c3b95414b9be0352edc"
+    },
+    "root-final": {
+      "command": [
+        "bash",
+        "-c",
+        "set -euo pipefail\nsource scripts/env.sh\npython3 -m unittest discover -s tests -v\npython3 scripts/verify_architecture.py"
+      ],
+      "cwd": "/home/coder/LOFT-mobile",
+      "started_utc": "2026-12-23T12:44:12.577901+00:00",
+      "finished_utc": "2026-12-23T12:44:15.310618+00:00",
+      "elapsed_seconds": 2.733,
+      "exit_code": 0,
+      "log": "tmp/loftmobile-1223-01/logs/root-final.log",
+      "log_sha256": "e6683bf1431c815b189d519b2b114d2147a44095fa885cd9e5e4f387e1a64c69"
+    },
+    "hub-host-final": {
+      "command": [
+        "bash",
+        "-c",
+        "set -euo pipefail\nsource scripts/env.sh\ncargo test --manifest-path hub/Cargo.toml --locked\ncargo fmt --manifest-path hub/Cargo.toml --all --check\ncargo clippy --manifest-path hub/Cargo.toml --all-targets --locked -- -D warnings"
+      ],
+      "cwd": "/home/coder/LOFT-mobile",
+      "started_utc": "2026-12-23T12:14:34.113327+00:00",
+      "finished_utc": "2026-12-23T12:15:12.958821+00:00",
+      "elapsed_seconds": 38.845,
+      "exit_code": 0,
+      "log": "tmp/loftmobile-1223-01/logs/hub-host-final.log",
+      "log_sha256": "cc06769e254d9728d56d77004159e2a619d6e8a208d1e274fd2abc88e6f6e23f"
+    },
+    "hub-runtime-final": {
+      "command": [
+        "bash",
+        "-c",
+        "set -euo pipefail\nsource scripts/env.sh\n(cd hub\n /home/coder/.cache/loft-hub/bin/worker-build --release --locked)\npython3 hub/tests/state_sql.py\nnode hub/tests/worker.mjs"
+      ],
+      "cwd": "/home/coder/LOFT-mobile",
+      "started_utc": "2026-12-23T12:16:21.967775+00:00",
+      "finished_utc": "2026-12-23T12:17:34.000140+00:00",
+      "elapsed_seconds": 72.032,
+      "exit_code": 0,
+      "log": "tmp/loftmobile-1223-01/logs/hub-runtime-final.log",
+      "log_sha256": "3bf5aeb92da3dc46952be7dcc794588956656b89430ce543d6b9330fe01f2433"
+    },
+    "hub-final-pinned": {
+      "command": [
+        "bash",
+        "-c",
+        "set -euo pipefail\nsource scripts/env.sh\ncargo test --manifest-path hub/Cargo.toml --locked\ncargo fmt --manifest-path hub/Cargo.toml --all --check\ncargo clippy --manifest-path hub/Cargo.toml --all-targets --locked -- -D warnings\ncargo audit --file hub/Cargo.lock --no-fetch --json\n(cd hub\n /home/coder/.cache/loft-hub/bin/worker-build --release --locked)\npython3 hub/tests/state_sql.py\nnode hub/tests/worker.mjs"
+      ],
+      "cwd": "/home/coder/LOFT-mobile",
+      "started_utc": "2026-12-23T14:40:48.518101+00:00",
+      "finished_utc": "2026-12-23T14:42:26.913177+00:00",
+      "elapsed_seconds": 98.395,
+      "exit_code": 0,
+      "log": "tmp/loftmobile-1223-01/logs/hub-final-pinned.log",
+      "log_sha256": "7429a1d16f09d3159395123eb7f6733a83ec4f29a0138f8a35bd482858a680ee"
+    }
+  },
+  "known_limits": [
+    "No Android runtime acceptance: API29 platform startup failures and API36 incomplete boot prevented exact APK installation/instrumentation",
+    "Physical ARM64/Fold/TalkBack/PSS/Doze/battery/72-hour and production-node/account verification unexecuted"
+  ],
+  "signing_identity": "Existing local development certificate, SHA256 4fd578439fe8c3bb5ab2abc6c33e494753a965dc47e44d96e313962852a400fc",
+  "source": {
+    "hub": {
+      "files": 37,
+      "sha256": "7621d306e49dfe6b4a7e924ec379ab61f584edfda8067bff6a112b0d0fa19e65"
+    },
+    "hub-install": {
+      "files": 8,
+      "sha256": "8cae521cf83ccfe78fb7d6f7445c3027f4916c627c048fb889a54dd5b7d04a85"
+    },
+    "licenses": {
+      "files": 332,
+      "sha256": "80ac707430e913d184826ef9d769984652af7e53a4a8201e5ec3350b403602e9"
+    },
+    "loft-android": {
+      "files": 244,
+      "sha256": "364c80477cfe9d9ed2e3bd9b4b2788b004d6accb4d628002e1579cc13e443618"
+    },
+    "loft-core-rust": {
+      "files": 64,
+      "sha256": "270c8b3a2235d0152829575f867193dd4bcfbc97d985983773d512ef6b9de662"
+    },
+    "loft-vpn-engine-go": {
+      "files": 575,
+      "sha256": "e94c91bb8d7fb2eb2e53522bf06653f29f4213f296873b7cffec4c92666def52"
+    },
+    "scripts": {
+      "files": 8,
+      "sha256": "c31a6285317a0e7e36b62dc5f76f14086282f9fc238678368ae4317e837bab83"
+    },
+    "tests": {
+      "files": 6,
+      "sha256": "b45219824dea4aa9fba9a7f5e13c71988033ea4dcf05aba9e747ef7c0a6bf10a"
+    },
+    "android-production": {
+      "files": 173,
+      "sha256": "a641679b951066b681d5a5f16d353debdeacadc01af57178b4a586649aab9cfb"
+    }
+  },
+  "hub_audit": {
+    "vulnerabilities": 0,
+    "yanked": 0,
+    "maintenance": [
+      "chrono0.4.45"
+    ],
+    "pin_project_lite": "0.2.19"
+  },
+  "runtime_attempts": "docs/validation/android-0.1.16-runtime.json",
+  "android_instrumentation_passed": 0,
+  "cloudflare_final": "docs/validation/hub-0.1.16-final-deployment.json",
+  "artifact_sha256": "1f6d1ae01e63ea309a90f7b9bdcf7ea07209399c9acbbd845b8dc633046a0b49",
+  "artifact_bytes": 33045962,
+  "canonical_record": "docs/validation/apk-0.1.16-release.json",
+  "canonical_native_libraries": {
+    "lib/arm64-v8a/libandroidx.graphics.path.so": {
+      "sha256": "41e9a793c43a0f4fddb19e33f346bace464f30f888ba7b9eaf96294ea115bfb6",
+      "bytes": 10096,
+      "machine": "AArch64",
+      "load_segments": 3,
+      "alignment": "16KiB-compatible"
+    },
+    "lib/arm64-v8a/libgojni.so": {
+      "sha256": "292a12e8aeea2d776e7e4cadd7b1095280f2507e8300e8eb63e9d70db9ec6e70",
+      "bytes": 17357672,
+      "machine": "AArch64",
+      "load_segments": 4,
+      "alignment": "16KiB-compatible"
+    },
+    "lib/arm64-v8a/libimage_processing_util_jni.so": {
+      "sha256": "f0e4611db0d6b68942d8ba6977519f3dd1cdbffa87b7fc16d8006696ba954af4",
+      "bytes": 32544,
+      "machine": "AArch64",
+      "load_segments": 3,
+      "alignment": "16KiB-compatible"
+    },
+    "lib/arm64-v8a/libjnidispatch.so": {
+      "sha256": "ddfc6c965bbe366615c000ec1f06552ddf0bb2b4f9d921d0bff8c75b3cb2ca4c",
+      "bytes": 165992,
+      "machine": "AArch64",
+      "load_segments": 2,
+      "alignment": "16KiB-compatible"
+    },
+    "lib/arm64-v8a/libloft_ffi.so": {
+      "sha256": "2cf0c2fe32c1e3cc971358b61141ff37e720ddeda47ca9dcccb40ac5d5b1629e",
+      "bytes": 8537672,
+      "machine": "AArch64",
+      "load_segments": 4,
+      "alignment": "16KiB-compatible"
+    },
+    "lib/arm64-v8a/libsurface_util_jni.so": {
+      "sha256": "6cb2eac3c68e6a82ce2a5ea5aba86749eb8c609914392e125f6cdfbc208992f8",
+      "bytes": 4896,
+      "machine": "AArch64",
+      "load_segments": 2,
+      "alignment": "16KiB-compatible"
+    }
+  },
+  "final_secret_scan": "docs/validation/secrets-0.1.16-handoff.json",
+  "cleanup": {
+    "rust_incremental_removed_bytes": 3566504622,
+    "temporary_emulator_files_removed": 23,
+    "temporary_emulator_logical_bytes": 15530750000,
+    "scope": "This task/project only; sparse logical sizes are not reclaimed-space measurements"
+  },
+  "packaged_go": {
+    "version": "go1.27.5",
+    "libgojni_sha256": "292a12e8aeea2d776e7e4cadd7b1095280f2507e8300e8eb63e9d70db9ec6e70",
+    "buildinfo_log_sha256": "ea3a3a7851505f3003a481280ee6b13ed30de29bb78215afb71da539a3dfc877"
+  }
+}

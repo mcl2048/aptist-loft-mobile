@@ -56,14 +56,15 @@ internal class WorkspacePresentation(private val client: CoreServiceClient) {
     private var pickerSequence = 0L
     private var pickerResultInFlight = false
 
-    fun bindScope(scope: String?) {
-        if (owner == scope) return
+    fun bindScope(scope: String?): Boolean {
+        if (owner == scope) return false
         pickerHold = null
         pickerResultInFlight = false
         invalidate()
         owner = scope
         mutable.value = WorkspaceUiState(signedIn = scope != null, assistant = mutable.value.assistant)
         if (visible && scope != null) show(mutable.value.assistant)
+        return true
     }
 
     fun show(assistant: Boolean) {

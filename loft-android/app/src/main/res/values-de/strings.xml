@@ -53,7 +53,8 @@
     <string name="hyraken_security">Authentifizierung und Transport werden erst durch eine echte Verbindung geprüft.</string>
     <string name="udp_range">Geprüfte UDP-Nutzlast des Upstreams: %1$d–%2$d Byte; mobiler Transport ist nicht angebunden.</string>
     <string name="complete_link">Vollständiger Knotenlink</string>
-    <string name="link_help">Fügen Sie einen vollständigen SOCKS5-, HyrakenX- oder Hyraken-Pro-Link ein. Externe Links werden nicht automatisch abgerufen.</string>
+    <string name="protocol_hyraken_nw">Hyraken N(W)</string>
+    <string name="link_help">Fügen Sie einen vollständigen Link für SOCKS5, HyrakenX, Hyraken Pro oder Hyraken N(W) ein. Externe Links werden nicht automatisch abgerufen.</string>
     <string name="import_limit">Dieses Grundgerüst akzeptiert vollständige Links bis 60 KiB. Längere Links benötigen einen begrenzten Dateiadapter; Zugangsdaten dürfen nicht gekürzt werden.</string>
     <string name="read_clipboard">Zwischenablage lesen</string>
     <string name="camera_unavailable">QR-Scannen ist noch nicht angebunden. Verwenden Sie einen vollständigen Link.</string>
@@ -63,7 +64,7 @@
     <string name="cancel">Abbrechen</string>
     <string name="confirm">Bestätigen</string>
     <string name="discard_title">Änderungen verwerfen?</string>
-    <string name="discard_body">Diese Änderungen wurden noch nicht übermittelt. Verlassen Sie die Seite oder bearbeiten Sie weiter.</string>
+    <string name="discard_body">Beim Verlassen dieser Seite wird Ihr lokaler Entwurf verworfen. Sie können auch hier weiterarbeiten.</string>
     <string name="discard">Änderungen verwerfen</string>
     <string name="keep_editing">Weiter bearbeiten</string>
     <string name="routing_title">App-Routing-Entwurf</string>
@@ -147,7 +148,7 @@
     <string name="ok_control_stopped">VPN-Deskriptoren und eigene Ressourcen sind geschlossen.</string>
     <string name="err_input_too_large">Eingabe oder dekodierte Daten sind zu groß. Besorgen Sie einen vollständigen unterstützten Link innerhalb der Grenze.</string>
     <string name="err_invalid_uri">Der Link ist ungültig. Fügen Sie einen vollständigen Knotenlink ein.</string>
-    <string name="err_unsupported_protocol">Dieses Protokoll wird nicht unterstützt. Verwenden Sie SOCKS5, HyrakenX oder Hyraken Pro.</string>
+    <string name="err_unsupported_protocol">Dieses Protokoll wird nicht unterstützt. Verwenden Sie SOCKS5, HyrakenX, Hyraken Pro oder Hyraken N(W).</string>
     <string name="err_missing_field">Erforderliche Knoteninformationen fehlen. Besorgen Sie die vollständige Konfiguration.</string>
     <string name="err_duplicate_parameter">Der Link enthält doppelte Parameter. Besorgen Sie einen eindeutigen vollständigen Link.</string>
     <string name="err_unknown_parameter">Der Link enthält einen nicht unterstützten Parameter.</string>
@@ -366,6 +367,8 @@
     <string name="vault_refresh">Einträge aktualisieren</string>
     <string name="vault_code_expired">Der Code ist abgelaufen. Tippe erneut auf „Code anzeigen“.</string>
     <string name="overview_title">Übersicht</string>
+    <string name="passport_name">LOFT REISEPASS</string>
+    <string name="passport_turn_hint">Wischen Sie auf der Seite nach links oder rechts, um den Tab in der Seitenleiste zu wechseln.</string>
     <string name="overview_shortcuts">Schnellzugriff</string>
     <string name="overview_traffic">VPN-App-Datenverkehr</string>
     <string name="overview_traffic_unavailable">Datenverbrauch nicht verfügbar</string>

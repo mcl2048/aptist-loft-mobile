@@ -9,11 +9,11 @@ ROOT = Path(__file__).resolve().parents[1]
 if (ROOT / 'third_party/SOURCE-LOCK.json').exists():
     raise SystemExit('existing owned source snapshot: update source pins and mobile patches through a reviewed refresh, not an overwrite')
 GATEWAY = Path('/home/coder/Loft-Gateway')
-PIN = 'a984911c8aa0e932c885bb298134031432eb82b7'
+PIN = 'c3d18da8127eee2b3cc5ddb9da23e02f4e913fe8'
 PRODUCTION_SUFFIXES = {'.go', '.s', '.S', '.h', '.c', '.proto'}
-MODULE_FILES = {'go.mod', 'go.sum', 'LICENSE', 'LICENSE.md', 'COPYING', 'NOTICE', 'THIRD_PARTY_NOTICES.md', 'UPSTREAM-SHA256SUMS', 'README.loft.md'}
+MODULE_FILES = {'go.mod', 'go.sum', 'LICENSE', 'LICENSE.md', 'LICENSE.opensnell.md', 'PROVENANCE.md', 'COPYING', 'NOTICE', 'THIRD_PARTY_NOTICES.md', 'UPSTREAM-SHA256SUMS', 'README.loft.md'}
 COMPONENTS = (
-    'modules/hyrakenx', 'pkg/hyrakenpro', 'pkg/hyrakenquic',
+    'modules/hyrakenx', 'pkg/hyrakenpro', 'pkg/hyrakenquic', 'pkg/hyrakennw',
     'modules/firewall/hydra', 'pkg/trafficprofile',
     'GhostX-core-main/transport/beastprofile',
 )
@@ -22,7 +22,7 @@ def production_file(relative):
     path = Path(relative)
     if any(part in {'testdata', 'integrationtests', '.git'} for part in path.parts):
         return False
-    return not path.name.endswith('_test.go') and (path.suffix in PRODUCTION_SUFFIXES or path.name in MODULE_FILES)
+    return not path.name.endswith('_test.go') and (path.suffix in PRODUCTION_SUFFIXES or path.name in MODULE_FILES or relative == 'pkg/hyrakennw/LOFT-SOURCE-SHA256SUMS')
 
 receipts = []
 for component in COMPONENTS:

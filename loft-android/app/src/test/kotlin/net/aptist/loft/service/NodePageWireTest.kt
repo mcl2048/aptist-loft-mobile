@@ -6,6 +6,16 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class NodePageWireTest {
+    @Test fun mixedDirectoryKeepsCdnNwDatagramLimitAndPreviousProtocol() {
+        val cdn = node(1).copy(protocol = ProtocolKind.HYRAKEN_NW, udpMin = 0u, udpMax = 16000u)
+        val original = NodePage(1u, 7uL, 0u, 2u, listOf(node(0), cdn), null)
+        val decoded = NodePageWire.decode(NodePageWire.encode(original))
+        assertEquals(ProtocolKind.HYRAKEN_X, decoded.nodes.first().protocol)
+        assertEquals(ProtocolKind.HYRAKEN_NW, decoded.nodes.last().protocol)
+        assertEquals(16000u, decoded.nodes.last().udpMax)
+        assertEquals(original, decoded)
+    }
+
     private fun node(index: Int) = NodeSummary("n-$index", "東京 $index", ProtocolKind.HYRAKEN_X,
         "example.invalid:443", 1u, 1024u, true)
     private fun lastPage() = NodePage(1u, ULong.MAX_VALUE, 150u, 200u, (150..199).map(::node), null)

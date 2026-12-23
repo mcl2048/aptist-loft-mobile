@@ -75,6 +75,7 @@ import net.aptist.loft.R
 import net.aptist.loft.core.generated.NoteSummary
 import net.aptist.loft.core.generated.NoteTag
 import net.aptist.loft.core.generated.NotesPage
+import net.aptist.loft.foundation.PageDraftGuard
 import net.aptist.loft.foundation.PaneBounds
 import net.aptist.loft.service.NotesCommand
 import net.aptist.loft.service.NotesResult
@@ -88,6 +89,8 @@ import kotlin.math.roundToInt
 internal fun SecureNotesScreen(
     modifier: Modifier,
     execute: (NotesCommand, (String, NotesResult?) -> Unit) -> Boolean,
+    draftGuard: PageDraftGuard,
+    protectionEpoch: Long,
     primary: PaneBounds? = null,
     secondary: PaneBounds? = null,
     refreshGeneration: Long = 0,
@@ -96,6 +99,10 @@ internal fun SecureNotesScreen(
     val requests = remember { NotesRequests() }
     val search = remember { TextFieldState() }
     var editor by remember { mutableStateOf<NotesEditor?>(null) }
+    DisposableEffect(draftGuard, protectionEpoch) {
+        val detach = draftGuard.attach(protectionEpoch) { editor?.edited == true }
+        onDispose { detach() }
+    }
     var archived by remember { mutableStateOf(false) }
     var activeTag by remember { mutableStateOf<String?>(null) }
     var tags by remember { mutableStateOf<List<NoteTag>?>(null) }

@@ -157,16 +157,34 @@ func (p *androidPolicy) Resolve(ctx context.Context, hostname string) ([]netip.A
 
 // VPNRuntimeInfo reports compiled implementation capabilities, not an active VPN.
 func VPNRuntimeInfo() string {
-	return descriptionJSON(struct {
-		SchemaVersion   int    `json:"schema_version"`
-		Scope           string `json:"schema_scope"`
-		EngineVersion   string `json:"engine_version"`
-		SourcePin       string `json:"gateway_source_pin"`
-		GVisor          bool   `json:"gvisor_built"`
-		DataPlaneLinked bool   `json:"linked_into_mobile_data_plane"`
-		GoMaxProcs      int    `json:"gomaxprocs"`
-		TransportReady  bool   `json:"transport_ready"`
-		IPv6            bool   `json:"ipv6_forwarded"`
-		DNSMode         string `json:"dns_mode"`
-	}{SchemaVersion: 1, Scope: "vpn_transport_runtime", EngineVersion: engineVersion, SourcePin: vpnGatewaySourcePin, GVisor: vpn.GVisorBuilt, DataPlaneLinked: vpn.GVisorBuilt, GoMaxProcs: runtime.GOMAXPROCS(0), DNSMode: "node_domain_fake_ip"})
+	info := struct {
+		SchemaVersion   int      `json:"schema_version"`
+		Scope           string   `json:"schema_scope"`
+		EngineVersion   string   `json:"engine_version"`
+		SourcePin       string   `json:"gateway_source_pin"`
+		GVisor          bool     `json:"gvisor_built"`
+		DataPlaneLinked bool     `json:"linked_into_mobile_data_plane"`
+		GoMaxProcs      int      `json:"gomaxprocs"`
+		TransportReady  bool     `json:"transport_ready"`
+		IPv6            bool     `json:"ipv6_forwarded"`
+		DNSMode         string   `json:"dns_mode"`
+		Protocols       []string `json:"linked_protocols"`
+		NWCarriers      []string `json:"hyraken_nw_carriers"`
+	}{
+		SchemaVersion:   schemaVersion,
+		Scope:           "vpn_transport_runtime",
+		EngineVersion:   vpnEngineVersion,
+		SourcePin:       vpnGatewaySourcePin,
+		GVisor:          vpn.GVisorBuilt,
+		DataPlaneLinked: vpn.GVisorBuilt,
+		GoMaxProcs:      runtime.GOMAXPROCS(0),
+		DNSMode:         "node_domain_fake_ip",
+		Protocols:       []string{},
+		NWCarriers:      []string{},
+	}
+	if vpn.GVisorBuilt {
+		info.Protocols = []string{"hyrakenx", "hyraken-pro", "hyraken-nw", "socks5"}
+		info.NWCarriers = []string{"direct", "wss", "http2", "http3", "http2_http3"}
+	}
+	return descriptionJSON(info)
 }

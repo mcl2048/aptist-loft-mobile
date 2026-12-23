@@ -1,0 +1,35 @@
+{
+  "version": "0.1.16-LYNX",
+  "checked_at_utc": "2026-12-23T15:01:04.726831+00:00",
+  "scope": "Attempted disposable x86 software Android execution; no physical handset",
+  "api29": {
+    "boot_and_services": "initially verified",
+    "trust_setup": "public synthetic CA visible in init/zygote,138 stock certs preserved, SELinux Enforcing",
+    "installation": "failed before commit: package-service Broken pipe32",
+    "reason": "stock Android10 system_server repeated AppStandbyController.waitForAdminData fatal failures before LOFT installation",
+    "energy_experiment": "one stopped-guest app_standby_enabled=0 change did not establish stable services; no power/Doze acceptance"
+  },
+  "api36": {
+    "source": "fresh stock system/read-only AVD with unchanged energy/security settings",
+    "readiness": "bounded comparison did not reach sys.boot_completed=1",
+    "installation": "non-streaming attempt pushed the exact x86 Debug APK, then returned device is still booting",
+    "app_sha256": "ae7b0a6da45a2eefa58b8502c3fc5ee048a2a173049c08a6998de81200d8bd39"
+  },
+  "instrumentation": {
+    "executed": 0,
+    "passed": 0,
+    "skipped": 0,
+    "status": "not admitted without boot/install/hash receipts"
+  },
+  "compiled_scenarios": [
+    "HyrakenNwIntegrationTest four real synthetic carriers/Overview/VPN/Privacy/Fake-IP/HTTP/joined Stop",
+    "Passport actual rail selection/cancellation/fixed Stop/workspace draft",
+    "Notes/sensitive/native boundary regressions"
+  ],
+  "limits": [
+    "No Android N(W) or page-turn execution accepted in this release; host and compiled evidence remain separate",
+    "Physical ARM64/Fold/TalkBack/Doze/PSS/battery/72-hour/production-node and account verification unexecuted"
+  ],
+  "failed_guests": "Both task-owned API29 instances stopped before the next instance; no prior userdata/overlay copied",
+  "source_test_change": "Only supported-emulator SDK guard changed from29 to29..36; rebuilt Debug/test APK; production APK source identical"
+}

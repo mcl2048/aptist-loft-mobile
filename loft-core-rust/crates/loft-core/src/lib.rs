@@ -125,6 +125,7 @@ pub enum ProtocolKind {
     Socks5,
     HyrakenX,
     HyrakenPro,
+    HyrakenNw,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

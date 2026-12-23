@@ -36,7 +36,7 @@ func TestProHTTP2WriteBudget(t *testing.T) {
 	}
 }
 
-func TestProClosedPooledSessionIsReplacedWithinOriginalDial(t *testing.T) {
+func TestProWriterOwnedOpenIsNotReplayed(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 	client, err := NewClient(ctx, ClientConfig{
@@ -65,8 +65,11 @@ func TestProClosedPooledSessionIsReplacedWithinOriginalDial(t *testing.T) {
 		connection.Close()
 		t.Fatal("replacement fixture cannot establish a socket")
 	}
-	if !errors.Is(err, errReplacementDialObserved{}) {
-		t.Fatalf("wanted replacement dial, received %v", err)
+	if !errors.Is(err, net.ErrClosed) || errors.Is(err, errReplacementDialObserved{}) {
+		t.Fatalf("writer-owned OPEN must fail without a replacement dial: %v", err)
+	}
+	if _, err = client.DialContext(ctx, "tcp", "destination.example.test:443"); !errors.Is(err, errReplacementDialObserved{}) {
+		t.Fatalf("fresh dial did not retire stale session: %v", err)
 	}
 }
 

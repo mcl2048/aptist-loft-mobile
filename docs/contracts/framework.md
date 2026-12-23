@@ -1,6 +1,6 @@
 # Framework contract · CoreSnapshot 2 / Android envelope 3
 
-Product `loft`, Android package `net.aptist.loft`, target version `0.1.8-LYNX`. This contract covers the application framework and its VPN resource adapter. Policy JSON and NodePage use schema 1. Their numbers are independent of the snapshot and envelope versions. [Requirements and verification](../requirements.md)
+Product `loft`, Android package `net.aptist.loft`, target version `0.1.16-LYNX`. This contract covers the application framework and its VPN resource adapter. Policy JSON and NodePage use schema 1. Their numbers are independent of the snapshot and envelope versions. [Requirements and verification](../requirements.md)
 
 ## Owners and generated boundaries
 
@@ -60,7 +60,7 @@ The real Go constructor may publish Running with authentication/TUN/protection f
 
 The stack forwards IPv4, explicitly drops IPv6 in VPN scope and exposes synthetic DNS at `198.18.0.2`. The0.1.2 default is node-domain Fake-IP routing: return a bounded synthetic alias and restore the original FQDN before the selected proxy OPEN. These are routing answers, not validated public resolver answers. Explicit `wire_tcp` uses an approved literal IPv4 resolver over the selected proxy and validates real answers separately; historical failures on that path remain failures without physical fallback. Authentication/literal-IP TLS cannot establish DNS acceptance. Actual query→alias→original-hostname TLS/HTTP200 and bootstrap-only physical resolution are required; neither test substitutes for node-side DNS/Firewall policy receipts.
 
-X preserves fixed-target application UDP 1–1024 bytes. Pro preserves 0–65,507-byte application UDP, including empty packets; 66,023 bytes is the XUDP envelope ceiling. SOCKS5 capability/authentication and TCP/UDP are tested independently; SOCKS5 has no tunnel encryption. Protocol implementations remain source-pinned adapters, including their existing TLS and authenticated cryptography.
+X preserves fixed-target application UDP 1–1024 bytes. Pro preserves 0–65,507-byte application UDP, including empty packets; 66,023 bytes is the XUDP envelope ceiling. N(W) adds direct, WSS, HTTP2 and HTTP3 with seed-authenticated preparation, strict verified TLS, protected physical sockets and the same privacy/Stop receipts. Its framed UDP is 0–16000 bytes; direct native UDP is 0–65507 bytes. SOCKS5 capability/authentication and TCP/UDP are tested independently; SOCKS5 has no tunnel encryption. Protocol implementations remain source-pinned adapters, including their existing TLS and authenticated cryptography. [N(W) contract](hyraken-nw.md)
 
 ## Optional modules and verification boundary
 

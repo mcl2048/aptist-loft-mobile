@@ -86,7 +86,8 @@ type Decision struct{ Payload, Padding, Batch int }
 // of capacity or budget; neither field denotes achieved total padding incidence.
 // AlgorithmVersion is 0 for the legacy New API (domain Version=1), or 2 for
 // NewEnhanced, 3 for NewTraffic, 4 for NewAdaptive, 5 for NewDynamic, or 6 for
-// NewDynamicV2. Additional zero fields
+// NewDynamicV2, or 7 for NewDynamicV3. Domain7 leaves mode/geometry parameters
+// that its sender does not use at zero. Additional zero fields
 // preserve legacy values, not struct layout.
 type Snapshot struct {
 	Generation                                            uint64
@@ -136,12 +137,12 @@ func New(config Config, protocol string, seed [32]byte, limits Limits) (*Shaper,
 	return newShaper(config, protocol, seed, limits, 0, Framing{})
 }
 
-func newShaper(config Config, protocol string, seed [32]byte, limits Limits, algorithm uint16, framing Framing) (*Shaper, error) {
+func newShaper(config Config, protocol string, seed [32]byte, limits Limits, algorithm uint16, framing Framing, options ...TrafficOptions) (*Shaper, error) {
 	c, err := Normalize(config)
 	if err != nil {
 		return nil, err
 	}
-	if algorithm != AdaptiveVersion && algorithm != DynamicVersion && algorithm != DynamicV2Version && c.Advanced() {
+	if algorithm != AdaptiveVersion && algorithm != DynamicVersion && algorithm != DynamicV2Version && algorithm != DynamicV3Version && c.Advanced() {
 		return nil, fmt.Errorf("hydra: advanced parameters require adaptive sender")
 	}
 	if len(protocol) == 0 || len(protocol) > 256 {
@@ -154,6 +155,11 @@ func newShaper(config Config, protocol string, seed [32]byte, limits Limits, alg
 		return nil, fmt.Errorf("hydra: limits out of range (maximum 1 MiB)")
 	}
 	s := &Shaper{config: c, limits: limits, seed: seed, protocol: protocol, tokens: int64(limits.PaddingBurst) * 1e9, algorithm: algorithm, framing: framing}
+	// Domain7 specializes its first profile using the actual adapter geometry.
+	// Legacy constructors pass no options and retain their exact initialization.
+	if len(options) != 0 {
+		s.traffic.options = options[0]
+	}
 	s.derive(0)
 	return s, nil
 }
@@ -216,6 +222,10 @@ func (s *Shaper) digest(domain string, epoch, counter uint64) [32]byte {
 }
 
 func (s *Shaper) derive(epoch uint64) {
+	if s.algorithm == DynamicV3Version {
+		s.deriveDynamicV3(epoch)
+		return
+	}
 	if s.algorithm == DynamicV2Version {
 		s.deriveDynamicV2(epoch)
 		return
@@ -307,7 +317,7 @@ func (s *Shaper) advance(now time.Time) {
 	s.last = now
 	elapsedOrigin := now.Sub(s.origin)
 	epoch := uint64(elapsedOrigin / (time.Duration(s.config.RotationSeconds) * time.Second))
-	if (s.algorithm == AdaptiveVersion || s.algorithm == DynamicVersion || s.algorithm == DynamicV2Version) && s.config.RotationJitterPercent > 0 {
+	if (s.algorithm == AdaptiveVersion || s.algorithm == DynamicVersion || s.algorithm == DynamicV2Version || s.algorithm == DynamicV3Version) && s.config.RotationJitterPercent > 0 {
 		epoch = s.adaptiveEpoch(elapsedOrigin)
 	}
 	if epoch > s.profile.Generation {
@@ -326,7 +336,7 @@ func (s *Shaper) Next(now time.Time, available int) Decision {
 		return Decision{Payload: min(max(available, 0), s.limits.MaxPayload), Batch: 8}
 	}
 	s.advance(now)
-	if s.algorithm == trafficVersion || s.algorithm == AdaptiveVersion || s.algorithm == DynamicVersion || s.algorithm == DynamicV2Version {
+	if s.algorithm == trafficVersion || s.algorithm == AdaptiveVersion || s.algorithm == DynamicVersion || s.algorithm == DynamicV2Version || s.algorithm == DynamicV3Version {
 		return s.nextTraffic(available)
 	}
 	if s.algorithm == enhancedVersion {

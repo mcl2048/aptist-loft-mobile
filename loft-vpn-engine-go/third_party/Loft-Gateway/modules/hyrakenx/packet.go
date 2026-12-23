@@ -290,6 +290,12 @@ func (s *Session) sealAppendLocked(dst, payload []byte, padding int, workspace *
 // consume only the receive-key failure budget, never replay state. Once that
 // budget is exhausted, even malformed input requires a new key domain.
 func (s *Session) Open(packet []byte) ([]byte, error) {
+	return s.openInto(nil, packet)
+}
+
+// A nil dst gives Open an independently owned result. Otherwise the caller
+// owns dst, keeps it disjoint from packet and drains the result before reuse.
+func (s *Session) openInto(dst, packet []byte) ([]byte, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.rxFailedOpens >= s.suite.failedOpenLimit() {
@@ -312,9 +318,10 @@ func (s *Session) Open(packet []byte) ([]byte, error) {
 		return nil, ErrReplay
 	}
 	nonce := packetNonce(s.rx, counter)
-	plain, err := s.rx.aead.Open(nil, nonce[:s.rx.aead.NonceSize()], packet[HeaderSize:], header[:])
+	plain, err := s.rx.aead.Open(dst[:0], nonce[:s.rx.aead.NonceSize()], packet[HeaderSize:], header[:])
 	if err != nil {
 		clear(plain)
+		clear(dst[:cap(dst)])
 		// Keep the counter saturating even if future policies change. The
 		// last permitted failed attempt returns the authentication error;
 		// every subsequent Open is rejected by the budget gate above.
@@ -333,6 +340,11 @@ func (s *Session) Open(packet []byte) ([]byte, error) {
 		return nil, ErrAuthentication
 	}
 	s.replay.advance(counter)
+	if dst != nil {
+		clear(plain[:2])
+		clear(plain[n+2:])
+		return plain[2 : n+2 : n+2], nil
+	}
 	return plain[2 : n+2], nil
 }
 

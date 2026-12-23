@@ -13,7 +13,7 @@ import sys
 
 
 DIGEST = re.compile(r"[0-9a-f]{64}\Z")
-GATEWAY_PIN = "a984911c8aa0e932c885bb298134031432eb82b7"
+GATEWAY_PIN = "c3d18da8127eee2b3cc5ddb9da23e02f4e913fe8"
 
 
 class SourceError(Exception):

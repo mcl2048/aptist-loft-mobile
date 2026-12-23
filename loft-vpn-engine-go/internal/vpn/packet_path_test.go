@@ -33,6 +33,7 @@ import (
 	"net.aptist.loft/loft-vpn-engine-go/internal/networkprivacy"
 	"net.aptist.loft/loft-vpn-engine-go/internal/nodeconfig"
 	"net.aptist.loft/loft-vpn-engine-go/internal/testsupport"
+	"net.aptist.loft/loft-vpn-engine-go/internal/testsupport/nwfixture"
 )
 
 type memoryTUN struct {
@@ -388,6 +389,19 @@ func routedNodeMaterialAt(t *testing.T, address string, id testsupport.Identity,
 // forwarding while preserving Go's TUN ownership until an actual Stop.
 func TestProtocolLossDisablesForwardingAndPublishesCapturedLoss(t *testing.T) {
 	cfg, shutdown := routedNodeWithShutdown(t)
+	exerciseProtocolLoss(t, cfg, shutdown)
+}
+
+func TestNWLossDisablesForwardingAndJoinsOriginalSession(t *testing.T) {
+	for _, mode := range []string{"direct", "wss", "h2", "h3"} {
+		t.Run(mode, func(t *testing.T) {
+			cfg, server := nwfixture.New(t, mode, "")
+			exerciseProtocolLoss(t, cfg, func() { _ = server.Close() })
+		})
+	}
+}
+
+func exerciseProtocolLoss(t *testing.T, cfg *nodeconfig.Config, shutdown func()) {
 	device := &memoryTUN{endpoint: channel.New(64, 1280, ""), done: make(chan struct{})}
 	options := tun.Options{Name: "controlled-packet-link", Inet4Address: []netip.Prefix{netip.MustParsePrefix("198.18.0.1/30")}, MTU: 1280, DNSMode: tun.DNSModeDisabled, EXP_DisableDNSHijack: true}
 	lost := make(chan string, 1)

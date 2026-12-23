@@ -1,6 +1,6 @@
 # LOFT Go VPN and control SDK
 
-Version `0.1.6-LYNX` includes real HyrakenX, Hyraken Pro and SOCKS5 adapters plus the `with_gvisor` Android IPv4 packet stack. Rust owns client business state. The private Android `:vpn` service owns the Go runtime, platform permission, original TUN descriptor and captured underlying Network. Constructing or inspecting either Go runtime performs no network or TUN startup.
+VPN adapter `0.1.16-LYNX` includes HyrakenX, Hyraken Pro, Hyraken N(W) and SOCKS5 plus the `with_gvisor` Android IPv4 packet stack. Rust owns client business state. The private Android `:vpn` service owns the Go runtime, platform permission, original TUN descriptor and captured underlying Network. Constructing or inspecting either Go runtime performs no network or TUN startup.
 
 The real Java binding package is `net.aptist.loft.engine`:
 
@@ -26,7 +26,7 @@ Explicit `wire_tcp` mode requires a literal IPv4/port and validates actual DNS I
 
 The map is bounded to256 entries/256 KiB. Stable same-domain renewal preserves its address and never shortens the latest advertised deadline. DNS replies atomically acquire a mapping lease before unlocking and retain it through final possible I/O; business copies retain leases until both directions join. The fixed65,534-slot process-owned quarantine table reserves528 KiB, contains only deadlines/slot state and retains no domains, payloads or credentials. Passive allocation recovers slots only after final references and advertised TTL end; exhaustion returns a temporary typed overload/SERVFAIL. Current-map authorization and current proof are required in every epoch. Arbitrary clients ignoring already expired TTLs cannot be distinguished in TCP/IP packets.
 
-Hydra is disabled unless Rust explicitly selects it. The existing X logical-stream and Pro ordinary-TCP shapers are installed before stream/session creation; Pro packet-only XUDP stays unshaped, and enabled Hydra with SOCKS is Unsupported before I/O. Requested/applied scope and actual accepted DATA/PAD counters remain separate. Local nonblocking observations change no wire version, authentication, encryption or pacing.
+Hydra is disabled unless Rust explicitly selects it. The existing X logical-stream and Pro ordinary-TCP shapers are installed before stream/session creation; Pro packet-only XUDP stays unshaped. Enabled Hydra with SOCKS or N(W) is unsupported before I/O. Requested/applied scope and actual accepted DATA/PAD counters remain separate. Local nonblocking observations change no wire version, authentication, encryption or pacing.
 
 The snapshot always emits Boolean `ownership_pending`. While it is true, construction/Ready/TUN cleanup still owns resources and zero counters are incomplete facts. `tun_owned` records Go's duplicate only; Android keeps its original descriptor until platform Stop. `resources_released` becomes true only after the actual TUN close, protocol/copy/netstack workers and pending construction/shutdown operations join. A timeout or native close error retains unconfirmed ownership. Unexpected X/Pro peer or TUN reader loss disables forwarding and publishes the captured generation, which cannot reopen or be relabeled into a later Start.
 
@@ -37,7 +37,7 @@ Snapshots always include the25 privacy configuration/enforcement/resource/outcom
 | Resource | Admission or deadline |
 | --- | --- |
 | Pending plus active business/DNS flows | At most 64; byte admission can reject earlier. |
-| Physical sockets | X 1; Pro 2 (ordinary plus packet-only XUDP); SOCKS 128 with the shared flow cap. |
+| Physical sockets | X 1; Pro 2 (ordinary plus packet-only XUDP); N(W) 8 including pending, authenticated and retiring owners; SOCKS 128 with the shared flow cap. |
 | Added mobile memory ledger | 8 MiB total:528 KiB fixed quarantine reservation plus7,847,936 dynamic bytes for mappings/guards/queues/copies. |
 | UDP NAT packet queue | 16 slots per association, also subject to the global byte ledger. |
 | TCP endpoint buffers | 16 KiB default, 32 KiB maximum per direction. |
@@ -50,29 +50,46 @@ Snapshots always include the25 privacy configuration/enforcement/resource/outcom
 
 These are specific owned reservations and queues, not a total Go/Android RSS limit. SOCKS authenticates a real protected UDP_ASSOCIATE during Ready and closes the warm association; subsequent sockets are demand-driven. Its authenticated TUN-ready snapshot can therefore legitimately have `physical_open=0`. SOCKS UDP payload also has to fit its standard address envelope. X fixed-target stream UDP accepts 1–1,024 bytes. Pro UDP/XUDP accepts 0–65,507 bytes; 66,023 bytes is the full XUDP envelope bound.
 
-The preserved local `Runtime` API remains a legacy control boundary. `Engine.newRuntime()`, `Engine.runtimeInfo()` and `Engine.sourceLock()` describe that controller: its `transport_ready=false`, unlinked review flags and typed `loft.engine.data_plane_unavailable` remain accurate for that API. They do not describe `VPNRuntime` capabilities. Its original admission/deadline/drain tests are retained. The legacy [engine/source-lock.json](engine/source-lock.json) identifies 27 reviewed inputs. The real adapter's [third_party/SOURCE-LOCK.json](third_party/SOURCE-LOCK.json) records 440 owned source/module/license/test files, original and owned SHA256 values, and 14 changes/additions in seven explicit patch groups.
+The preserved `Runtime` API remains a legacy control boundary at `0.1.6-LYNX`. `Engine.newRuntime()`, `Engine.runtimeInfo()` and `Engine.sourceLock()` describe that controller: its `transport_ready=false`, unlinked review flags and typed `loft.engine.data_plane_unavailable` remain accurate for that API. They do not describe `VPNRuntime` capabilities. The legacy [engine/source-lock.json](engine/source-lock.json) identifies 27 reviewed inputs. The real adapter's [third_party/SOURCE-LOCK.json](third_party/SOURCE-LOCK.json) records 510 owned source/module/license/test files, original and owned SHA256 values, and 21 changes/additions in eight explicit patch groups.
 
-The real build uses owned local module replacements. `tools/verify_owned_sources.py` verifies complete owned-byte and patch coverage without reading provenance paths or upstream checkouts. `tools/snapshot_sources.py` refuses to overwrite an existing reviewed snapshot. The Gateway 8.0.36-LYNX source pin is `a984911c8aa0e932c885bb298134031432eb82b7`. Combined Android/Go distribution follows the root GPL-3.0-or-later license and original notices. The independent Rust crates retain their Apache-2.0 metadata.
+The real build uses owned local module replacements. `tools/verify_owned_sources.py` verifies complete owned-byte and patch coverage without reading provenance paths or upstream checkouts. `tools/snapshot_sources.py` refuses to overwrite an existing reviewed snapshot. The Gateway 8.0.99-LYNX source pin is `c3d18da8127eee2b3cc5ddb9da23e02f4e913fe8`. Combined Android/Go distribution follows the root GPL-3.0-or-later license and original notices. The independent Rust crates retain their Apache-2.0 metadata.
+
+## Hyraken N(W) and Gateway refresh
+
+`VPNRuntimeInfo` preserves schema 1 and adds `linked_protocols` and `hyraken_nw_carriers`. Both lists are empty without `with_gvisor`. A compiled carrier never establishes active readiness. The [mobile N(W) contract](../docs/contracts/hyraken-nw.md) covers canonical Rust input, static ECH, mandatory certificate checks and unsupported options. Direct, WSS and HTTP/2 use protected TCP; HTTP/3 owns a protected fixed-peer UDP socket. Only explicit dual mode permits HTTP/2 after a successful UDP write, no received datagrams and QUIC handshake silence. The authenticated fallback persists for that client. Certificate, protection and authentication failures cannot authorize downgrade. No business request is replayed.
+
+Readiness requires a live authenticated carrier. Dedicated mode admits up to `connections` business carriers in addition to the liveness owner, subject to the eight-owner and byte limits. Elastic mode includes the liveness carrier in `connections`. Direct native UDP has separately counted owners. Framed UDP accepts 0–16,000 bytes; native accepts 0–65,507. Client mux keepalive runs at 30 seconds; no separate periodic HTTP/2 or QUIC keepalive is enabled.
+
+N(W) reserves another 64 KiB per business or wire-DNS flow. Each direct/WSS carrier reserves 768 KiB including a 256 KiB mux receive window (128 KiB per stream). HTTP/2 and HTTP/3 reserve 1,280 KiB each, including another 256 KiB receive window (128 KiB per stream) and 256 KiB for split queues and headroom. Native UDP reserves 1,152 KiB per association for packet queues, reassembly, replay state and workspace. With 164 KiB charged per simulated TCP flow, host tests admitted seven direct/WSS or four split business carriers in addition to the liveness owner. These are isolated admission tests, not handset memory or throughput measurements.
+
+The refresh also updates X, Pro, Hydra, traffic profiles and the selected QUIC and Beast sources. Pro does not replay a writer-owned OPEN after an uncertain failure. A new caller may dial a fresh carrier.
 
 The lazily loaded Android engine sets process `GOMAXPROCS=2` in its Android-only initializer; `VPNRuntimeInfo` exposes the actual value for JNI verification. Host consumers retain their scheduler policy. The 8 MiB ledger is an explicit reservation/queue limit; no fixed GC soft target or total RSS claim is imposed.
 
-Use pinned Go `1.27.4`, `golang.org/x/mobile v0.0.0-20261117202452-47699113848a`, two build workers, and the root environment script. Host verification commands are:
+Use the root-pinned Go `1.27.5` compiler and `golang.org/x/mobile v0.0.0-20261117202452-47699113848a`. The main module's `go 1.27.4` line is a compatibility minimum, not the release compiler. `GOTOOLCHAIN=local` keeps the selected compiler in use across the owned module replacements. Run these host checks from `loft-vpn-engine-go/`, using one build slot:
 
 ```bash
 source ../scripts/env.sh
+export GOMAXPROCS=1 GOFLAGS=-p=1
+test "$(go env GOVERSION)" = go1.27.5
 python3 tools/verify_owned_sources.py
 python3 -m unittest discover -s tools -p 'test_*.py' -v
-go test -tags=with_gvisor -p=2 ./... -count=1
-go test -race -tags=with_gvisor -p=2 ./... -count=1
-go test -p=2 ./... -count=1
-go vet -tags=with_gvisor -p=2 ./...
+go test -json -p=1 -tags with_gvisor -mod=readonly -count=1 ./... loft.local/hyrakenpro -timeout 150s
+go test -json -p=1 -race -tags with_gvisor -mod=readonly -count=1 ./... loft.local/hyrakenpro -timeout 180s
+go test -json -p=1 -mod=readonly -count=1 ./... -timeout 120s
+go vet -p=1 -tags with_gvisor ./... loft.local/hyrakenpro
 go mod verify
-go tool gobind -tags=with_gvisor -lang=java -javapkg=net.aptist.loft -outdir=build/gobind ./engine
+go mod tidy -diff
+go list -mod=readonly -m all
+gofmt -l engine internal cmd
 ```
+
+The Go 1.27.5 rerun passed the same 134 tests and 179 subtests in both tagged modes, and 99 tests and 163 subtests without the tag. The local `govulncheck` v1.10.0 recheck reported no findings. The [verification record](VERIFICATION.md) distinguishes these host results from the earlier Go 1.27.4 run, whose five standard-library findings block release with that compiler. The module graph, owned source lock, eight-owner cap and 8 MiB reservation ledger are unchanged.
 
 Use the module-locked generator for a matching AAR; the root pipeline serializes large native/Gradle builds and owns final APK/16 KiB alignment verification:
 
 ```bash
+go tool gobind -tags=with_gvisor -lang=java -javapkg=net.aptist.loft -outdir=build/gobind ./engine
 LOFT_GOBIND="$(go tool -n gobind)"
 export PATH="$(dirname -- "${LOFT_GOBIND}"):${PATH}"
 go tool gomobile bind -tags=with_gvisor -target=android/arm64 -androidapi=29 \
@@ -83,6 +100,26 @@ go tool gomobile bind -tags=with_gvisor -target=android/arm64 -androidapi=29 \
 The private desktop command bounds an entire file at 1 MiB and at most three matching nodes, rejects empty/unrecognized/oversized input, and emits aliases plus redacted stage classifications. `--mode=protocol` performs the authorized domain HTTPS/DNS diagnostic; `--mode=literal-https` performs the separately authorized host-resolved literal-IP HTTPS transfer, preserving verified SNI/Host, refusing redirects and bounding the body at 4 KiB. Input nodes and receipts are excluded from Git and APK packaging.
 
 [VERIFICATION.md](VERIFICATION.md) records executed host tests, meaningful red/green failures, pinned govulncheck and binding results. ARM64 JNI/TUN/protection, actual Android traffic and DNS, foldable devices, Doze and 72-hour battery acceptance are recorded by the root release independently.
+
+## Android N(W) loopback fixture
+
+For `HyrakenNwIntegrationTest` on a disposable supported API29–36 emulator only. Build and run from `loft-vpn-engine-go/` on Linux with the pinned Go 1.27.5 toolchain:
+
+```bash
+source ../scripts/env.sh
+export GOMAXPROCS=1 GOFLAGS=-p=1
+out=../tmp/loftmobile-1223-01/android-fixture
+mkdir -p -m 700 "$out"
+go build -p=1 -mod=readonly -tags=with_gvisor -o "$out/launcher" ./tools/android_fixture
+go build -p=1 -race -mod=readonly -tags=with_gvisor -o "$out/launcher-race" ./tools/android_fixture
+python3 tools/android_fixture/selftest.py
+python3 tools/android_fixture/selftest.py --race
+"$out/launcher"
+```
+
+Wait for `ready` before using `fixtures.json` and `certificate.pem` from `$out`. Stage the manifest at `/data/local/tmp/loft-nw-fixtures.json` and trust the public test certificate only on the isolated emulator. Every launch chooses new loopback ports. Direct, WSS, HTTP/2 and HTTP/3 probes require HTTP 200 and the original `Stream.Target()` despite a different HTTP Host. No business lookup or outbound destination is needed.
+
+Ctrl-C, SIGTERM or the 30-minute deadline stops and joins the launcher. It removes its own outputs, preserves a matching pre-staged certificate and refuses an existing manifest. After an abnormal exit, confirm no launcher is using that directory before removing stale fixture files. The host self-tests do not establish Android acceptance.
 
 ## 0.1.5 transport source refresh
 

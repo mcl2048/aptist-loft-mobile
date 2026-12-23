@@ -2,7 +2,7 @@
 set -euo pipefail
 source "$(dirname -- "$0")/env.sh"
 LOFT_LLVM="${ANDROID_NDK_HOME}/toolchains/llvm/prebuilt/linux-x86_64/bin"
-test "$(go env GOVERSION)" = go1.27.4
+test "$(go env GOVERSION)" = go1.27.5
 LOFT_NATIVE_ABI="${LOFT_NATIVE_ABI:-arm64-v8a}"
 case "${LOFT_NATIVE_ABI}" in
   arm64-v8a)

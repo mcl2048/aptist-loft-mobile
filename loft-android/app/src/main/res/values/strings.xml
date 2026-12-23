@@ -53,7 +53,8 @@
     <string name="hyraken_security">Authentication and transport support remain unverified until an actual connection.</string>
     <string name="udp_range">Reviewed upstream UDP payload: %1$d–%2$d bytes; mobile transport is not linked.</string>
     <string name="complete_link">Complete node link</string>
-    <string name="link_help">Paste a complete SOCKS5, HyrakenX or Hyraken Pro link. No external link is fetched automatically.</string>
+    <string name="protocol_hyraken_nw">Hyraken N(W)</string>
+    <string name="link_help">Paste a complete SOCKS5, HyrakenX, Hyraken Pro or Hyraken N(W) link. No external link is fetched automatically.</string>
     <string name="import_limit">This framework accepts complete links up to 60 KiB. Longer links need a bounded file adapter; never shorten their credentials.</string>
     <string name="read_clipboard">Read clipboard</string>
     <string name="camera_unavailable">QR scanning is not connected in this framework. Use a complete link.</string>
@@ -63,7 +64,7 @@
     <string name="cancel">Cancel</string>
     <string name="confirm">Confirm</string>
     <string name="discard_title">Discard these edits?</string>
-    <string name="discard_body">These changes have not been submitted. Leave the page or keep editing.</string>
+    <string name="discard_body">Leaving this page discards your local draft. You can stay and keep editing.</string>
     <string name="discard">Discard edits</string>
     <string name="keep_editing">Keep editing</string>
     <string name="routing_title">App routing draft</string>
@@ -147,7 +148,7 @@
     <string name="ok_control_stopped">VPN descriptors and owned resources are closed.</string>
     <string name="err_input_too_large">The input or decoded material is too large. Obtain a complete supported link within the size limit.</string>
     <string name="err_invalid_uri">The link is malformed. Paste a complete node link.</string>
-    <string name="err_unsupported_protocol">This protocol is not supported. Use SOCKS5, HyrakenX or Hyraken Pro.</string>
+    <string name="err_unsupported_protocol">This protocol is not supported. Use SOCKS5, HyrakenX, Hyraken Pro or Hyraken N(W).</string>
     <string name="err_missing_field">Required node material is missing. Obtain the complete configuration.</string>
     <string name="err_duplicate_parameter">The link repeats a parameter. Obtain an unambiguous complete link.</string>
     <string name="err_unknown_parameter">The link contains an unsupported parameter.</string>
@@ -366,6 +367,8 @@
     <string name="vault_refresh">Refresh entries</string>
     <string name="vault_code_expired">The code expired. Tap Show code again.</string>
     <string name="overview_title">Overview</string>
+    <string name="passport_name">LOFT PASSPORT</string>
+    <string name="passport_turn_hint">Swipe left or right on the page to switch sidebar tabs.</string>
     <string name="overview_shortcuts">Quick access</string>
     <string name="overview_traffic">VPN app traffic</string>
     <string name="overview_traffic_unavailable">Traffic totals unavailable</string>

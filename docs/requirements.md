@@ -1,6 +1,6 @@
 # LOFT framework requirement status
 
-The 0.1.8-LYNX task adds Secure Notes pairing-key reset, ordinary Hub sign-in recognition and concurrent sync handling for Secure Notes and TOTP. [Current task report](../report/loftmobile-1128-03-progress.md) · [0.1.7 report](../report/loftmobile-1128-02-progress.md)
+The current0.1.16-LYNX task adds Hyraken N(W), native passport navigation and Gateway8.0.99 X/Pro synchronization. [Current report](../report/loftmobile-1223-01.md) records matching source/build/artifact/runtime scope. The table below retains historical framework checkpoints; they are not relabeled as current-device acceptance.
 
 | Requirement | Implementation / owner | Verified boundary and remaining work |
 | --- | --- | --- |
@@ -46,3 +46,14 @@ My Vault archive separation is implemented through authoritative pre-pagination 
 - Resources: byte/count bounds, lazy long-text layout, unchanged-row/image reuse, at most two bounded raster previews, off-main projections, exact-sized wiping assembly buffers, cancellation-safe FD ownership and finite idle workers. TOTP native generation once per validity window; background pages release work.
 - VPN: initial transient node failures recover with retained blocking, multiple captured DNS candidates share the opening deadline without socket overlap, cancellation/auth/cert/protect failures terminate appropriately, and offline recovery waits for OS network events. Existing cold-start-without-network failure cleanup remains; no established TUN exists to retain in that case.
 - Physical Android PSS, battery/Doze/thermal behavior, third-party provider-account feature support and enterprise load remain separately measured acceptance, not assertions derived from host tests or APK compilation.
+
+## 0.1.16 N(W), passport and source synchronization
+
+| Requirement | Current implementation and evidence |
+| --- | --- |
+| N(W) import and durable restart | Fourth Rust/UniFFI enum, existing SQLCipher row/IDs, bounded nine-field/carrier validation and once-only service ticket; Rust198 full tests pass. |
+| N(W) four carriers and lifecycle | Actual host direct/WSS/H2/H3 peers, protected physical admission, authenticated preparation/loss, original-name forwarding, half-close/UDP bounds and joined cleanup; tagged Go313 normal/313 race cases pass. Android native and Release builds pass; actual runtime scope is in the current report. |
+| Passport Overview/module turns | Native stock/engraving/binding/stamps and tracked curl, main-content scope, fixed Stop/header exclusion and ordinary navigation/protection/draft admission;134 foundation/166 APP JVM tests pass. |
+| Current X/Pro | Gateway8.0.99-LYNX/C3 snapshot,344 upstream blobs/seven trees/21 owned changes and510 owned paths verified; current normal/race/module/source checks pass. |
+| Artifact/server/source handoff | Actual signed ARM64/code17 bin/loft.apk and final existing-Hub update are verified; final source/build/deployment/artifact identities are in the report and validation records. Android runtime acceptance remains unexecuted after documented platform failures. |
+| Unimplemented or unexecuted boundaries | N(W) automatic ECH/insecure TLS/enabled Hydra/runtime IPv6 are typed unsupported paths. Physical ARM64/Fold/TalkBack/PSS/Doze/battery/72-hour, production nodes/accounts and the complete P0–P5 roadmap remain separate acceptance. |

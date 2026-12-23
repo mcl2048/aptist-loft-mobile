@@ -6,9 +6,11 @@ import (
 	"io"
 	"net"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -29,6 +31,7 @@ type Client struct {
 	mu            sync.Mutex
 	dialGate      chan struct{}
 	pool          []*session
+	retired       chan struct{} // Broadcast under mu when a retiring physical owner leaves the pool.
 	closed        bool
 	lastExpand    time.Time
 	roundRobin    uint64
@@ -100,6 +103,28 @@ func (c *Client) DialContext(ctx context.Context, network, target string) (net.C
 	if err := validateTarget(target); err != nil {
 		return nil, err
 	}
+	for {
+		conn, err := c.dial(ctx, network, target)
+		wait, ok := err.(waitForRetirement)
+		if !ok {
+			return conn, err
+		}
+		// Never hold the dial gate while an unrelated physical Close is pending.
+		select {
+		case <-wait:
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-c.ctx.Done():
+			return nil, net.ErrClosed
+		}
+	}
+}
+
+type waitForRetirement <-chan struct{}
+
+func (waitForRetirement) Error() string { return "hyrakenpro: physical session retiring" }
+
+func (c *Client) dial(ctx context.Context, network, target string) (net.Conn, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -118,11 +143,13 @@ func (c *Client) DialContext(ctx context.Context, network, target string) (net.C
 	if err != nil {
 		return nil, err
 	}
-	stream, err := s.open(ctx, network, target)
-	if err != nil && reused && c.url != nil && !s.active() && errors.Is(err, net.ErrClosed) && ctx.Err() == nil && c.ctx.Err() == nil {
-		// Pooled physical session went stale between selection and frameOpen
-		// (e.g., idle NAT drop or peer recycle). Evict it and try once more.
-		s.abort()
+	var openState atomic.Uint32
+	stream, err := s.openWithState(ctx, network, target, &openState)
+	if err != nil && reused && c.url != nil && !s.active() && errors.Is(err, net.ErrClosed) && ctx.Err() == nil && c.ctx.Err() == nil && openState.CompareAndSwap(0, 2) {
+		// Only the queued-to-canceled CAS proves this OPEN was never writer-owned
+		// and prevents late output on the old carrier. A physical write may have
+		// delivered the complete OPEN even if TLS/gRPC reports zero and an error;
+		// unknown or partial submission must never create the target twice.
 		s, _, err = c.sessionFor(ctx, network == "xudp")
 		if err != nil {
 			return nil, err
@@ -170,15 +197,11 @@ func (c *Client) sessionFor(ctx context.Context, packetKinds ...bool) (*session,
 	totalStreams := 0
 	var selected *session
 	selectedLoad := maxStreams + 1
-	retained := make([]*session, 0, len(c.pool))
-	for _, sess := range c.pool {
-		if sess.active() {
-			retained = append(retained, sess)
-		}
-	}
-	c.pool = retained
 	for i := 0; i < len(c.pool); i++ {
 		sess := c.pool[(i+int(c.roundRobin%uint64(max(1, len(c.pool)))))%len(c.pool)]
+		if !sess.active() {
+			continue
+		}
 		active++
 		load := sess.streamCount()
 		totalStreams += load
@@ -201,30 +224,31 @@ func (c *Client) sessionFor(ctx context.Context, packetKinds ...bool) (*session,
 		}
 	}
 	needNew := active < minSessions || (c.cfg.ElasticMux && active < desired && (c.lastExpand.IsZero() || time.Since(c.lastExpand) >= 2*time.Second)) || selected == nil
-	if !needNew {
+	if !needNew || (selected != nil && active < len(c.pool)) {
 		c.mu.Unlock()
 		return selected, true, nil
 	}
-	if active >= maxSessions {
-		// A missing packet kind may replace an idle session, within the same budget.
-		var idle *session
-		if selected == nil {
-			for i, sess := range c.pool {
+	if len(c.pool) >= maxSessions {
+		retiring := active < len(c.pool)
+		if !retiring {
+			for _, sess := range c.pool {
 				if sess.streamCount() == 0 {
-					idle = sess
-					c.pool = append(c.pool[:i], c.pool[i+1:]...)
-					active--
+					sess.cancel()
+					retiring = true
 					break
 				}
 			}
 		}
-		c.mu.Unlock()
-		if idle == nil {
-			return nil, false, errors.New("hyrakenpro: session capacity exhausted")
+		if retiring {
+			if c.retired == nil {
+				c.retired = make(chan struct{})
+			}
+			wait := waitForRetirement(c.retired)
+			c.mu.Unlock()
+			return nil, false, wait
 		}
-		_ = idle.Close()
-		s, err := c.createSession(ctx, packetOnly)
-		return s, false, err
+		c.mu.Unlock()
+		return nil, false, errors.New("hyrakenpro: session capacity exhausted")
 	}
 	count := 1
 	if active < minSessions {
@@ -235,7 +259,7 @@ func (c *Client) sessionFor(ctx context.Context, packetKinds ...bool) (*session,
 	if packetOnly {
 		count = 1
 	}
-	count = min(count, maxSessions-active)
+	count = min(count, maxSessions-len(c.pool))
 	c.mu.Unlock()
 	var first *session
 	if count == 1 {
@@ -243,6 +267,9 @@ func (c *Client) sessionFor(ctx context.Context, packetKinds ...bool) (*session,
 		var err error
 		first, err = c.createSession(ctx, packetOnly)
 		if err != nil {
+			if selected != nil && selected.active() && ctx.Err() == nil && c.ctx.Err() == nil {
+				return selected, true, nil
+			}
 			return nil, false, err
 		}
 	} else {
@@ -263,25 +290,7 @@ func (c *Client) sessionFor(ctx context.Context, packetKinds ...bool) (*session,
 			canceled = net.ErrClosed
 		}
 		if canceled != nil {
-			// A completed handshake belongs to c.ctx, so explicitly remove only this
-			// canceled batch's new sessions. Existing pool streams retain their owner.
-			c.mu.Lock()
-			retained := c.pool[:0]
-			for _, pooled := range c.pool {
-				created := false
-				for _, result := range results[:count] {
-					if result.session == pooled {
-						created = true
-						break
-					}
-				}
-				if !created {
-					retained = append(retained, pooled)
-				}
-			}
-			clear(c.pool[len(retained):])
-			c.pool = retained
-			c.mu.Unlock()
+			// Only this batch's successful handshakes belong to the canceled call.
 			for _, result := range results[:count] {
 				if result.session != nil {
 					result.session.Close()
@@ -299,6 +308,9 @@ func (c *Client) sessionFor(ctx context.Context, packetKinds ...bool) (*session,
 			}
 		}
 		if first == nil {
+			if selected != nil && selected.active() && ctx.Err() == nil && c.ctx.Err() == nil {
+				return selected, true, nil
+			}
 			if firstErr == nil {
 				firstErr = net.ErrClosed
 			}
@@ -359,14 +371,14 @@ func (c *Client) createSession(ctx context.Context, packetKinds ...bool) (*sessi
 		pc.Close()
 		return nil, err
 	}
-	s, err := newSession(c.ctx, pc, keys, true, "", nil, physicalConfig.Profile, physicalConfig.Hydra, carrier, releasePhysical, sessionOptions{xudpEnabled: c.cfg.PacketEncoding == "xudp", packetOnly: packetOnly, hydraObserver: physicalConfig.HydraObserver})
+	s, err := newSession(c.ctx, pc, keys, true, "", nil, physicalConfig.Profile, physicalConfig.Hydra, carrier, releasePhysical, sessionOptions{xudpEnabled: c.cfg.PacketEncoding == "xudp", packetOnly: packetOnly, hydraSeed: c.cfg.hydraSeed, hydraObserver: physicalConfig.HydraObserver, onStopped: c.removeSession})
 	if err != nil {
 		pc.Close()
 		return nil, err
 	}
 	leased = false
 	c.mu.Lock()
-	if c.closed {
+	if c.closed || !s.active() {
 		c.mu.Unlock()
 		s.Close()
 		return nil, net.ErrClosed
@@ -379,6 +391,21 @@ func (c *Client) createSession(ctx context.Context, packetKinds ...bool) (*sessi
 	}
 	c.mu.Unlock()
 	return s, nil
+}
+
+func (c *Client) removeSession(s *session) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for i, pooled := range c.pool {
+		if pooled == s {
+			c.pool = slices.Delete(c.pool, i, i+1)
+			if c.retired != nil {
+				close(c.retired)
+				c.retired = nil
+			}
+			break
+		}
+	}
 }
 
 func (c *Client) reapLoop() {
@@ -402,21 +429,20 @@ func (c *Client) reapIdle(now time.Time) {
 		return
 	}
 	c.mu.Lock()
-	keep := c.pool[:0]
-	var stale []*session
+	active := 0
 	for _, s := range c.pool {
-		if len(c.pool)-len(stale) > c.cfg.Connections && s.idleFor(now) >= 30*time.Second {
-			stale = append(stale, s)
-		} else {
-			keep = append(keep, s)
+		if s.active() {
+			active++
 		}
 	}
-	c.pool = keep
+	for _, s := range c.pool {
+		if active > c.cfg.Connections && s.active() && s.idleFor(now) >= 30*time.Second {
+			s.cancel()
+			active--
+		}
+	}
 	c.mu.Unlock()
 	<-c.dialGate
-	for _, s := range stale {
-		_ = s.Close()
-	}
 }
 
 // Close stops all physical sessions and waits for their workers.

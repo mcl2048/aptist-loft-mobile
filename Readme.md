@@ -1,4 +1,14 @@
-# LOFT mobile · 0.1.15-LYNX
+# LOFT mobile · 0.1.16-LYNX
+
+## 0.1.16-LYNX · Hyraken N(W) and passport navigation
+
+LOFT adds strict Hyraken N(W) link import and encrypted restoration with direct, WSS, HTTP2 and HTTP3 carriers. The private service retains Rust-owned state, protected sockets, authenticated readiness, shared DNS/RTC policy and actual joined Stop. Explicit dual/static ECH/native UDP have bounded source-tested behavior; automatic ECH, insecure TLS and enabled N(W) Hydra return the current typed capability boundary. X/Pro follow Gateway8.0.99-LYNX at `c3d18da8127eee2b3cc5ddb9da23e02f4e913fe8`, preserving mobile lifecycle and accounting patches.
+
+Overview uses native passport paper, binding, engraving and stamp shortcuts. Left/right main-content gestures request the adjacent sidebar module with a finger-tracked curl. The persistent rail and fixed Stop remain available; Notes and Assistant/Ping preserve protected draft and uncertain-send decisions. Neighbor previews contain public module identity.
+
+Current validation: Rust198 tests, tagged Go313 normal/313 race cases, APP166 and foundation134 JVM tests, source/architecture guards, ARM64 and separate x86 builds, R8/shrink and lint0 errors. Rust/Go dependency findings were addressed with Serde1.0.230/serde_json1.0.157 and Go1.27.5; host maintenance notices remain explicit. API29/API36 software-guest platform failures prevented installation/runtime acceptance; compiled scenarios and failed receipts are recorded. Physical ARM64/Fold/PSS/Doze/battery/72-hour scope remains unexecuted. This release does not complete the guide's entire P0–P5 roadmap.
+
+Signed ARM64 Release at `bin/loft.apk`: code17, SHA256 `1f6d1ae01e63ea309a90f7b9bdcf7ea07209399c9acbbd845b8dc633046a0b49`. The canonical file was replaced atomically and exact-verified for version/signature/manifest/alignment/private-credential boundaries. The source handoff preserves repository history. Signing uses the existing local development certificate. [Task report](report/loftmobile-1223-01.md) · [Build receipts](docs/validation/build-0.1.16.json) · [Exact APK](docs/validation/apk-0.1.16-release.json) · [N(W) contract](docs/contracts/hyraken-nw.md) · [Live Hub](https://aptist-loft-hub.pages.dev)
 
 ## 0.1.15-LYNX · Offline My Vault, Assistant, Ping and weak-network recovery
 
@@ -78,7 +88,7 @@ The private `:vpn` process owns one Rust core, the Android TUN and the lazy Go r
 
 | Available foundation | Actual boundary |
 | --- | --- |
-| Strict SOCKS5/X/Pro link parsing | Atomic, bounded imports; certificate/name/pin/key checks; redacted metadata; credentials stay encrypted across restarts |
+| Strict SOCKS5/X/Pro/N(W) link parsing | Atomic, bounded imports; certificate/name/pin/key checks; redacted metadata; credentials stay encrypted across restarts |
 | Complete bounded node directory | 200 nodes exposed in 50-row generation-bound pages; stable selection across pages |
 | Rust VPN state and private IPC | Frozen startup scope, one-use credential delivery, actual routing/privacy/closure receipts; priority Stop and stale-callback fences |
 | Source-pinned IPv4 VPN adapter | gVisor TUN, protected/bound physical sockets, TCP/UDP admission and ownership; real authentication and host packet tests |
@@ -96,7 +106,7 @@ DNS and recognized WebRTC traffic use shared `proxy_only`/`block` rules before a
 
 The added-memory ledger is 8 MiB, including a fixed 528 KiB non-domain address quarantine reservation; dynamic capacity is 7,847,936 bytes. Mappings are limited to 256 entries/256 KiB and retain identity through live I/O and advertised TTL. Passive recovery needs no periodic restart or extra polling. These allocation limits do not establish handset PSS or battery performance.
 
-QR, the 512 KiB Android FD-import path, live TUN replacement, automatic reconnect, Shield/attestation and Gateway policy integration remain roadmap items. Portal confidential OAuth keeps the administrator client secret and upstream user bearer in the Worker. The APP confirms compatibility over HTTPS and stores a durable Hub-only session after user consent. Portal mail access retains its own short deadline.
+QR, the 512 KiB Android FD-import path, live TUN replacement, Shield/attestation and Gateway policy integration remain roadmap items. Bounded OS-network-driven reconnect is implemented; physical radio/power acceptance remains separate. Portal confidential OAuth keeps the administrator client secret and upstream user bearer in the Worker. The APP confirms compatibility over HTTPS and stores a durable Hub-only session after user consent. Portal mail access retains its own short deadline.
 
 Portal `notifyUnread` writes a database marker, not a mobile event. Real new-mail push still needs a successful-publication event source, Rust subscription authority and an actual configured provider. Mail now checks the first Inbox page every 60 seconds while the Mail screen is visible and authenticated. It stops on backgrounding, account change, message detail, Trash and later pages; it does not initialize an unconfigured push service. API29 passed actual Blocked/Connected foreground notifications, four-language text, hidden-UI continuity and notification PendingIntent Stop/removal; API33+ denial, status-bar rendering and physical background survival remain separate acceptance.
 
@@ -106,7 +116,7 @@ Read [AGENTS.md](AGENTS.md), the [framework contract](docs/contracts/framework.m
 
 The task-local design files are `/home/coder/LOFT-mobile/guide/guide.md` and `/home/coder/LOFT-mobile/guide/ui-design.md`. Git delivery excludes guide, Prompt, tmp, local keys, caches and compiled artifacts. The local canonical APK is a separate delivery at `bin/loft.apk`. A clean clone uses the owned protocol snapshot and source manifest; it does not need either upstream checkout.
 
-`toolchain-lock.json` pins Rust1.100.0, Go1.27.4, JDK21, Gradle8.13, AGP8.13.2, Kotlin2.3.21, Compose2026.03.01, WindowManager1.5.1, SDK36/build-tools36 and NDK28.2.13676358. Minimum Android is29; production ABI is ARM64 with16 KiB native alignment.
+`toolchain-lock.json` pins Rust1.100.0, Go1.27.5, JDK21, Gradle8.13, AGP8.13.2, Kotlin2.3.21, Compose2026.03.01, WindowManager1.5.1, SDK36/build-tools36 and NDK28.2.13676358. Minimum Android is29; production ABI is ARM64 with16 KiB native alignment.
 
 ```bash
 source scripts/env.sh
@@ -121,7 +131,7 @@ Native builds require `with_gvisor` and matching UniFFI/library inputs. The Grad
 
 ## Source and verification
 
-The linked Gateway adapter is pinned to 8.0.36-LYNX at `a984911c8aa0e932c885bb298134031432eb82b7`; Portal2.2.0-PUMA review input is `4ab2b37d08f9d7e304ae4d420d36d15c54dffa36`. Both are read-only source inputs. The owned Go snapshot preserves the existing X/Pro authentication and payload boundaries: X1–1024-byte application UDP; Pro0–65,507, including empty packets. Pro's66,023-byte XUDP envelope is not application payload. Ordinary SOCKS5 has no tunnel encryption.
+The linked Gateway adapter is pinned to8.0.99-LYNX at `c3d18da8127eee2b3cc5ddb9da23e02f4e913fe8`; Portal2.2.0-PUMA review input is `4ab2b37d08f9d7e304ae4d420d36d15c54dffa36`. Both are read-only source inputs. The owned Go snapshot preserves the existing X/Pro authentication and payload boundaries: X1–1024-byte application UDP; Pro0–65,507, including empty packets. Pro's66,023-byte XUDP envelope is not application payload. Ordinary SOCKS5 has no tunnel encryption.
 
 [Requirements and remaining acceptance](docs/requirements.md), [task progress](report/loftmobile-1125-01-progress.md), [trust boundaries](docs/threat-model/framework.md) and [privacy](docs/privacy/framework.md) distinguish host, Android and physical-device results. The repaired node-directory finding retains its [original and post-fix evidence](docs/validation/spec-compliance/requirements/REQ-NODE-01.md).
 

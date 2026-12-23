@@ -6,6 +6,7 @@ import (
 	"context"
 	"io"
 	"net"
+	"sync"
 	"time"
 
 	"github.com/sagernet/sing/common/buf"
@@ -14,6 +15,7 @@ import (
 	x "loft.local/hyrakenx"
 	"net.aptist.loft/loft-vpn-engine-go/internal/nodeconfig"
 	"net.aptist.loft/loft-vpn-engine-go/internal/testsupport"
+	"net.aptist.loft/loft-vpn-engine-go/internal/testsupport/nwfixture"
 	"testing"
 )
 
@@ -112,6 +114,61 @@ func privacyXNode(t *testing.T, admit func(string, string) bool) *nodeconfig.Con
 }
 
 type privacySocksRouter struct{ admit func(string, string) bool }
+
+func privacyNWNode(t *testing.T, mode string, admit func(string, string) bool) *nodeconfig.Config {
+	t.Helper()
+	cfg, server := nwfixture.New(t, mode, "")
+	ctx, cancel := context.WithCancel(context.Background())
+	var workers sync.WaitGroup
+	t.Cleanup(func() { cancel(); _ = server.Close(); workers.Wait() })
+	workers.Go(func() {
+		for {
+			stream, err := server.Accept(ctx)
+			if err != nil {
+				return
+			}
+			workers.Go(func() {
+				defer stream.Close()
+				network, target := stream.Network(), stream.Target()
+				if !admit(network, target) {
+					return
+				}
+				address, err := fixtureTarget(target)
+				if err != nil {
+					return
+				}
+				remote, err := net.DialTimeout(network, address, time.Second)
+				if err != nil {
+					return
+				}
+				defer remote.Close()
+				if network == "tcp" {
+					relayFixtureTCP(stream, remote)
+					return
+				}
+				data := make([]byte, 65507)
+				for {
+					count, destination, err := stream.ReadPacketFrom(data)
+					if err != nil || destination.String() != target {
+						return
+					}
+					_ = remote.SetDeadline(time.Now().Add(3 * time.Second))
+					if _, err := remote.Write(data[:count]); err != nil {
+						return
+					}
+					count, err = remote.Read(data)
+					if err != nil {
+						return
+					}
+					if _, err := stream.WritePacketTo(data[:count], remote.RemoteAddr()); err != nil {
+						return
+					}
+				}
+			})
+		}
+	})
+	return cfg
+}
 
 func (h privacySocksRouter) NewConnectionEx(ctx context.Context, conn net.Conn, source, destination M.Socksaddr, onClose N.CloseHandlerFunc) {
 	defer func() { _ = conn.Close() }()

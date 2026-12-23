@@ -231,7 +231,9 @@ func writeFull(w io.Writer, p []byte) error {
 		if err != nil {
 			return err
 		}
-		if n <= 0 {
+		// Custom dialers/carriers must not turn an invalid Writer count into
+		// a slice panic during an authenticated handshake or record write.
+		if n <= 0 || n > len(p) {
 			return io.ErrShortWrite
 		}
 		p = p[n:]

@@ -1,7 +1,7 @@
 {
   "rust": "1.100.0",
   "rust_target": "aarch64-linux-android",
-  "go": "1.27.4",
+  "go": "1.27.5",
   "java_major": 21,
   "gradle": "8.13",
   "gradle_sha256": "20f1b1176237254a6fc204d8434196fa11a4cfb387567519c61556e8710aed78",

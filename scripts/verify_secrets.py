@@ -18,6 +18,11 @@ MAX_INDEX_BYTES = 4 * 1024 * 1024
 MAX_ENTRIES = 20000
 READ_CHUNK = 64 * 1024
 KNOWN_PAT = re.compile(rb"(?:github_pat_|gh[pousr]_)[A-Za-z0-9_]{10,512}")
+PROVIDER_CREDENTIAL = re.compile(
+    r'''(?:\[\s*(?:api[\s_-]*(?:key|token)|access[\s_-]*token|authorization)\s*\][\s:：=]*'''
+    r'''|(?:api[\s_-]*(?:key|token)|access[\s_-]*token|authorization)\s*[:：=]\s*)'''
+    r'''(?:Bearer\s+)?["']?([^\s"'，,；;）)]+)''', re.I,
+)
 
 
 class InspectionError(ValueError):
@@ -45,6 +50,7 @@ def private_key_forms(value: str) -> list[bytes]:
 
 def extract_credentials(text: str) -> list[bytes]:
     values = [m.group().encode() for m in re.finditer(r"(?:github_pat_|gh[pousr]_)[A-Za-z0-9_]{10,512}", text)]
+    values.extend(match[1].encode() for match in PROVIDER_CREDENTIAL.finditer(text))
     # PHP task inputs also carry inline VPS/WordPress passwords, rather than
     # standalone API fields. Match values privately; never echo credential lines.
     for match in re.finditer(r'''(?i)(?:密码|password|passwd|client[_ -]?secret)\s*(?:[:：=]|是|为)\s*["']?([^\s"'，,；;）)]+)''', text):
@@ -53,14 +59,14 @@ def extract_credentials(text: str) -> list[bytes]:
         values.append(match[1].encode())
     for match in re.finditer(r'"(?:secret|PORTAL_CLIENT_SECRET|HUB_ENCRYPTION_KEY)"\s*:\s*"([A-Za-z0-9_-]{30,128})"', text):
         values.append(match[1].encode())
-    for match in re.finditer(r"(?:socks5|socks|hyrakenx|hyraken-pro)://[^\s<>\"']+", text, re.I):
+    for match in re.finditer(r"(?:socks5|socks|hyrakenx|hyraken-pro|hyraken-nw)://[^\s<>\"']+", text, re.I):
         uri = match.group()
         values.append(uri.encode())
         try:
             parsed = urlsplit(uri)
             for value in (parsed.username, parsed.password):
                 if value:
-                    values.append(unquote(value).encode())
+                    values.extend((value.encode(), unquote(value).encode()))
             for key, value in parse_qsl(parsed.query):
                 if key.lower() in ("key", "password", "seed", "client_secret") and value:
                     values.append(value.encode())

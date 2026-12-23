@@ -130,6 +130,47 @@ fn all_protocol_material_and_options_survive_reopen() {
     );
 }
 
+#[test]
+fn hyraken_nw_exported_carriers_survive_sqlcipher_reopen_and_service_delivery() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("nw.db");
+    let path = path.to_str().unwrap();
+    let key = vec![94; 32];
+    let core = AppCore::open_persistent(path.into(), key.clone(), true).unwrap();
+    let legacy = core.import_node("socks5://legacy.example".into()).unwrap();
+    drop(core);
+    let core = AppCore::open_persistent(path.into(), key.clone(), false).unwrap();
+    let seed = format!("{}%40%3A%2B", "k".repeat(32));
+    let root = format!("hyraken-nw://{seed}@node.example");
+    let base = "sni=inner.example&obfs=http&mode=beast&bandwidth_mbps=100000&connections=8&elastic_mux=1&engine=naive&udp_transport=tcp&traffic_profile=wechat_voice";
+    let ws = "&websocket_cdn_mode=1&ws_path=%2Fsocket%2Btest&ws_host=cdn.example&ws_server_name=tls.example";
+    let h2 = "&http2_cdn_mode=1&h2_path=%2Fstream&h2_host=cdn.example&h2_server_name=tls.example";
+    let cases = [
+        format!("{root}:10995?{}", base.replace("tcp", "native")),
+        format!("{root}:443?{base}{ws}#Hyraken%20N(W)"),
+        format!("{root}:8443?{base}{h2}"),
+        format!(
+            "{root}:443?{base}&edge_http3=1&ech=1&ech_config=AAX%2BDQAB%2Bw%3D%3D{h2}#Edge%203"
+        ),
+    ];
+    let mut nodes = vec![legacy];
+    for input in &cases {
+        nodes.push(core.import_node(input.clone()).unwrap());
+    }
+    drop(core);
+    let restored = AppCore::open_persistent(path.into(), key, false).unwrap();
+    assert_eq!(
+        restored.snapshot().connection_state,
+        ConnectionState::Disconnected
+    );
+    assert_eq!(restored.snapshot().nodes, nodes);
+    assert_eq!(nodes[4].label, "Edge 3");
+    for (node, input) in nodes[1..].iter().zip(&cases) {
+        assert_eq!(node.protocol, loft_ffi::ProtocolKind::HyrakenNw);
+        ticket_digest(&restored, &node.id, input);
+    }
+}
+
 fn ticket_digest(core: &AppCore, node_id: &str, expected_uri: &str) -> [u8; 32] {
     use loft_ffi::VpnStoppedReceipt;
     use sha2::{Digest, Sha256};
@@ -141,8 +182,12 @@ fn ticket_digest(core: &AppCore, node_id: &str, expected_uri: &str) -> [u8; 32] 
     support::freeze(&ticket, vec![]);
     let raw = Zeroizing::new(ticket.take_raw_node().unwrap());
     let actual: [u8; 32] = Sha256::digest(raw.as_bytes()).into();
+    assert!(matches!(
+        ticket.take_raw_node(),
+        Err(CoreError::TicketExpired)
+    ));
     let expected: [u8; 32] =
-        Sha256::digest(expected_uri.split_once('#').unwrap().0.as_bytes()).into();
+        Sha256::digest(expected_uri.split('#').next().unwrap().as_bytes()).into();
     assert!(
         actual == expected,
         "engine ticket material differs from the expected normalized fixture"

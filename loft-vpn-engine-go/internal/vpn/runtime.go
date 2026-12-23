@@ -175,7 +175,7 @@ func (r *Runtime) start(raw, prefix string, mtu int, create func(context.Context
 		return result
 	}
 	defer clear(cfg.Seed)
-	if cfg.Protocol == "socks5" && networkPolicy.Hydra.Enabled {
+	if (cfg.Protocol == "socks5" || cfg.Protocol == "hyraken-nw") && networkPolicy.Hydra.Enabled {
 		result = errors.New("loft.vpn.hydra_unsupported_transport")
 		return result
 	}

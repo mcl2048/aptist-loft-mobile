@@ -27,7 +27,7 @@ import net.aptist.loft.core.generated.NodeSummary
 import net.aptist.loft.foundation.Page
 
 @Composable
-internal fun VpnNodesPage(state: LoftUiState, model: LoftViewModel, dual: Boolean, modifier: Modifier) {
+internal fun VpnNodesPage(state: LoftUiState, model: LoftViewModel, dual: Boolean, modifier: Modifier, turnBody: Modifier) {
     val core = state.native?.core
     val selectedId = state.presentation.selectedNodeId
     val activeId = core?.takeIf { it.connectionState == ConnectionState.CONNECTED }?.activeNodeId
@@ -48,7 +48,7 @@ internal fun VpnNodesPage(state: LoftUiState, model: LoftViewModel, dual: Boolea
                 NodeMenu(canNavigate, canRefresh, model)
             }
             LazyColumn(
-                Modifier.weight(1f).fillMaxWidth().selectableGroup(), state = listState,
+                Modifier.weight(1f).fillMaxWidth().then(turnBody).selectableGroup(), state = listState,
                 contentPadding = PaddingValues(top = 4.dp, bottom = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {

@@ -17,6 +17,7 @@ internal class ProtectionDisplay(
 internal class ProtectionPresentation(
     private val client: CoreServiceClient,
     private val vault: VaultPresentation,
+    private val onNotesRevoked: () -> Unit,
     private val onNoteCommand: (NotesCommand) -> Unit,
 ) {
     private val mutable = MutableStateFlow(ProtectionDisplay())
@@ -27,6 +28,7 @@ internal class ProtectionPresentation(
 
     fun select(area: ProtectedArea?, force: Boolean = false) {
         if (!force && mutable.value.area == area) return
+        if (mutable.value.area == ProtectedArea.NOTES) onNotesRevoked()
         pending = null
         vault.setActive(null)
         epoch = Math.incrementExact(epoch)

@@ -30,6 +30,24 @@ class TaskContextTests(unittest.TestCase):
         self.assertNotIn(private, redacted)
         self.assertIn("Safe task description", redacted)
 
+    def test_provider_access_token_and_repeated_value_are_redacted(self):
+        private = "SyntheticProviderAccessToken_123456789"
+        for field in ("[ Access Token ]", "[ Access Token ] :", "[ API Key ] =", "API_KEY:", "Authorization: Bearer"):
+            value = f"{field} {private}\nA repeated value {private}\n"
+            redacted = task_context.redact_text(value)
+            self.assertNotIn(private, redacted)
+            self.assertIn("A repeated value", redacted)
+
+    def test_nw_uri_and_its_decoded_seed_are_redacted(self):
+        seed = "Synthetic/NwSeed_12345678901234567890"
+        encoded_seed = seed.replace("/", "%2F")
+        uri = f"hyraken-nw://{encoded_seed}@node.example.test:443?http2_cdn_mode=1"
+        redacted = task_context.redact_text(f"Import this node {uri}\nRepeated seed {seed}\nEncoded seed {encoded_seed}\n")
+        self.assertNotIn(uri, redacted)
+        self.assertNotIn(encoded_seed, redacted)
+        self.assertNotIn(seed, redacted)
+        self.assertIn("Import this node", redacted)
+
     def test_public_context_preserves_task_and_repository_without_secret(self):
         result = task_context.public_context(TASK)
         self.assertEqual(result["task_no"], "loftmobile-1125-01")

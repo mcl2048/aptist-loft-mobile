@@ -58,7 +58,15 @@ func (s *session) reserveRX(stream *Stream, n int) bool {
 }
 
 func (s *session) releaseRX(stream *Stream, n int) {
-	bytes := int64(receiveCharge(n))
+	s.releaseRXCharge(stream, receiveCharge(n))
+}
+
+// releaseRXCharge accepts the exact sum of charges reserved for consumed records. TCP Read calls it under readMu before returning the matching WINDOW grant, so reset cannot release those records twice.
+func (s *session) releaseRXCharge(stream *Stream, charge int) {
+	if charge <= 0 {
+		return
+	}
+	bytes := int64(charge)
 	stream.rxQueued.Add(-bytes)
 	s.rxQueued.Add(-bytes)
 	processRXQueued.Add(-bytes)

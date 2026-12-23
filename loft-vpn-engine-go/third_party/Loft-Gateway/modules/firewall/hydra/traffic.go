@@ -42,6 +42,9 @@ func newTraffic(config Config, protocol string, seed [32]byte, limits Limits, op
 		return nil, fmt.Errorf("hydra: traffic geometry out of range")
 	}
 	// Bounded fields make every geometry sum safe even on 32-bit platforms.
+	if algorithm == DynamicV3Version {
+		return newShaper(config, protocol, seed, limits, algorithm, f, options)
+	}
 	s, err := newShaper(config, protocol, seed, limits, algorithm, f)
 	if err != nil {
 		return nil, err
@@ -92,6 +95,12 @@ func (s *Shaper) deriveTraffic(epoch uint64) {
 }
 
 func (s *Shaper) nextTraffic(available int) Decision {
+	if s.algorithm == DynamicV3Version {
+		if s.config.AutoJitter {
+			return s.nextDynamicV2(available)
+		}
+		return s.nextDynamicV3Fixed(available)
+	}
 	if s.algorithm == DynamicV2Version && s.config.AutoJitter {
 		return s.nextDynamicV2(available)
 	}
@@ -223,10 +232,16 @@ func (s *Shaper) adjustStandaloneMaximum() {
 // as Next. A failed send retains its charge. An infeasible minimum is skipped;
 // no attempt rounds the budget up. Inline, disabled, and invalid calls do nothing.
 func (s *Shaper) NextStandalonePadding(now time.Time, payload int) int {
-	if (s.algorithm != trafficVersion && s.algorithm != AdaptiveVersion && s.algorithm != DynamicVersion && s.algorithm != DynamicV2Version) || !s.config.Enabled || s.traffic.options.StandalonePaddingMinimum == 0 || payload <= 0 || payload > s.limits.MaxPayload {
+	if (s.algorithm != trafficVersion && s.algorithm != AdaptiveVersion && s.algorithm != DynamicVersion && s.algorithm != DynamicV2Version && s.algorithm != DynamicV3Version) || !s.config.Enabled || s.traffic.options.StandalonePaddingMinimum == 0 || payload <= 0 || payload > s.limits.MaxPayload {
 		return 0
 	}
 	s.advance(now)
+	if s.algorithm == DynamicV3Version {
+		if s.config.AutoJitter {
+			return s.nextDynamicV2Standalone(payload)
+		}
+		return s.nextDynamicV3FixedStandalone(payload)
+	}
 	if s.algorithm == DynamicV2Version && s.config.AutoJitter {
 		return s.nextDynamicV2Standalone(payload)
 	}

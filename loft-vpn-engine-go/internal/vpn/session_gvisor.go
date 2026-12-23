@@ -74,6 +74,7 @@ type session struct {
 	released                   bool
 	dns                        string
 	udpBytes                   int64
+	protocolFlowBytes          int64
 	udpDownstreamSize          int
 	synthetic                  netip.Addr
 	lost                       func(string)
@@ -115,7 +116,10 @@ func startWithTun(parent context.Context, native tun.Tun, options tun.Options, c
 		dns: networkPolicy.ResolverEndpoint, networkPolicy: networkPolicy, udpBytes: udpBytes, udpDownstreamSize: udpDownstreamSize,
 		synthetic: options.Inet4Address[0].Addr().Next(), lost: lost,
 	}
-	client, err := transport.NewClientWithOptions(ctx, cfg, policy, transport.ClientOptions{Hydra: networkPolicy.Hydra})
+	if cfg != nil && cfg.Protocol == "hyraken-nw" {
+		s.protocolFlowBytes = 64 << 10
+	}
+	client, err := transport.NewClientWithOptions(ctx, cfg, policy, transport.ClientOptions{Hydra: networkPolicy.Hydra, Budget: s.budget})
 	if err != nil {
 		return s.startupFailure("loft.vpn.invalid_node")
 	}
@@ -283,7 +287,7 @@ func (s *session) JudgeFlow(network uint8, source, destination netip.AddrPort, f
 		guard.Close()
 		return tun.FlowVerdict{Action: tun.ActionDrop}
 	}
-	lease, err := s.budget.Acquire(bytes)
+	lease, err := s.budget.Acquire(bytes + s.protocolFlowBytes)
 	if err != nil {
 		guard.Close()
 		return tun.FlowVerdict{Action: tun.ActionReject}
@@ -602,7 +606,11 @@ func (s *session) NewDNSPacket(payload []byte, source, destination M.Socksaddr, 
 		s.mu.Unlock()
 		return
 	}
-	lease, err := s.budget.Acquire(int64(len(payload) + 512))
+	bytes := int64(len(payload) + 512)
+	if s.networkPolicy.DNSMode == "wire_tcp" {
+		bytes += s.protocolFlowBytes
+	}
+	lease, err := s.budget.Acquire(bytes)
 	if err != nil {
 		guard.Close()
 		s.mu.Unlock()

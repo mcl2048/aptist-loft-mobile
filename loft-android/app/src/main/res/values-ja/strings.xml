@@ -53,7 +53,8 @@
     <string name="hyraken_security">認証と通信機能は実際に接続するまで未検証です。</string>
     <string name="udp_range">確認済みの上流 UDP ペイロード：%1$d〜%2$d バイト。モバイル通信は未接続です。</string>
     <string name="complete_link">完全なノードリンク</string>
-    <string name="link_help">完全な SOCKS5、HyrakenX、Hyraken Pro リンクを貼り付けてください。外部リンクを自動取得しません。</string>
+    <string name="protocol_hyraken_nw">Hyraken N(W)</string>
+    <string name="link_help">SOCKS5、HyrakenX、Hyraken Pro、Hyraken N(W) の完全なリンクを貼り付けてください。外部リンクを自動取得しません。</string>
     <string name="import_limit">このフレームワークは最大 60 KiB の完全なリンクに対応します。長いリンクには制限付きファイルアダプターが必要です。認証情報を短縮しないでください。</string>
     <string name="read_clipboard">クリップボードを読む</string>
     <string name="camera_unavailable">このフレームワークでは QR 読み取りが未接続です。完全なリンクを使用してください。</string>
@@ -63,7 +64,7 @@
     <string name="cancel">キャンセル</string>
     <string name="confirm">確認</string>
     <string name="discard_title">編集内容を破棄しますか？</string>
-    <string name="discard_body">変更はまだ送信されていません。ページを離れるか、編集を続けてください。</string>
+    <string name="discard_body">このページを離れると端末上の下書きは破棄されます。このまま編集を続けることもできます。</string>
     <string name="discard">編集を破棄</string>
     <string name="keep_editing">編集を続ける</string>
     <string name="routing_title">アプリルーティングの下書き</string>
@@ -147,7 +148,7 @@
     <string name="ok_control_stopped">VPN の記述子と所有するリソースを終了しました。</string>
     <string name="err_input_too_large">入力または復号情報が上限を超えています。対応する完全なリンクを制限内で取得してください。</string>
     <string name="err_invalid_uri">リンク形式が正しくありません。完全なノードリンクを貼り付けてください。</string>
-    <string name="err_unsupported_protocol">このプロトコルは未対応です。SOCKS5、HyrakenX、Hyraken Pro を使用してください。</string>
+    <string name="err_unsupported_protocol">このプロトコルは未対応です。SOCKS5、HyrakenX、Hyraken Pro、Hyraken N(W) を使用してください。</string>
     <string name="err_missing_field">必要なノード情報がありません。完全な設定を取得してください。</string>
     <string name="err_duplicate_parameter">リンクに重複したパラメーターがあります。曖昧さのない完全なリンクを取得してください。</string>
     <string name="err_unknown_parameter">リンクに未対応のパラメーターがあります。</string>
@@ -365,6 +366,8 @@
     <string name="vault_refresh">項目を更新</string>
     <string name="vault_code_expired">コードの有効期限が切れました。もう一度コードを表示してください。</string>
     <string name="overview_title">概要</string>
+    <string name="passport_name">LOFT パスポート</string>
+    <string name="passport_turn_hint">ページを左右にスワイプしてサイドバーのタブを切り替えます。</string>
     <string name="overview_shortcuts">クイックアクセス</string>
     <string name="overview_traffic">VPN のアプリ通信量</string>
     <string name="overview_traffic_unavailable">通信量を取得できません</string>

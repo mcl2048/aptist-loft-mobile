@@ -171,7 +171,12 @@ class LoftViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private var notesSyncScheduled = false
-    internal val protection = ProtectionPresentation(client, vault) { command ->
+    internal val notesDraft = PageDraftGuard()
+    internal val protection = ProtectionPresentation(client, vault, onNotesRevoked = {
+        notesDraft.clear()
+        val navigation = mutable.value.presentation.navigation
+        if (navigation.page == Page.NOTES && navigation.pendingPage != null) keepEditing()
+    }) { command ->
         when (command) {
             is NotesCommand.SyncConfigure -> updateNotesSchedule(true, edited = true)
             NotesCommand.SyncDisable -> updateNotesSchedule(false)
@@ -238,7 +243,11 @@ class LoftViewModel(application: Application) : AndroidViewModel(application) {
     }
     private fun bindWorkspaceScope(snapshot: HubSnapshot?) {
         val account = snapshot?.wpAccount?.takeIf { it.username != null }
-        workspace.bindScope(account?.let { "${it.baseUrl}|${it.username}|${it.generation}" })
+        if (workspace.bindScope(account?.let { "${it.baseUrl}|${it.username}|${it.generation}" })) clearWorkspaceDiscard()
+    }
+    private fun clearWorkspaceDiscard() {
+        val navigation = mutable.value.presentation.navigation
+        if (navigation.pendingPage != null && (navigation.page == Page.ASSISTANT || navigation.page == Page.PING)) keepEditing()
     }
     fun setVisible(value: Boolean) {
         visible = value
@@ -246,6 +255,7 @@ class LoftViewModel(application: Application) : AndroidViewModel(application) {
         client.setVisible(value)
         refreshProtection()
         if (!value) {
+            clearWorkspaceDiscard()
             cancelApps(); cancelNodePage(); cancelVpnTraffic()
             if (mutable.value.presentation.navigation.page == Page.MAIL && !hubExportInProgress()) clearMail()
         }
@@ -289,6 +299,7 @@ class LoftViewModel(application: Application) : AndroidViewModel(application) {
     }
     fun discardEdits() {
         val state = mutable.value
+        if (state.presentation.navigation.pendingPage == null) return
         val clean = state.copy(importText = "", importConfirmation = false, serverText = state.native?.core?.serverAddress.orEmpty(),
             presentation = state.presentation.copy(routingDraft = state.native?.core?.let { RoutingDraft.from(it.routingEnabled, it.selectedApps.toSet()) }))
         mutable.value = clean
@@ -299,6 +310,10 @@ class LoftViewModel(application: Application) : AndroidViewModel(application) {
         mutable.value = state.copy(presentation = state.presentation.copy(navigation = state.presentation.navigation.keepEditing()))
     }
     private fun dirty(state: LoftUiState): Boolean = when (state.presentation.navigation.page) {
+        Page.NOTES -> notesDraft.dirty(protection.state.value.epoch)
+        Page.ASSISTANT, Page.PING -> workspace.ui.value.let { draft ->
+            workspaceDraftPending(draft.draft.isNotEmpty(), draft.attachment != null, draft.uncertainSend)
+        }
         Page.MY_VAULT -> myVault.editorOpen
         Page.IMPORT_NODE -> state.importText.isNotBlank()
         Page.ROUTING -> state.presentation.routingDraft?.dirty == true
@@ -552,7 +567,7 @@ class LoftViewModel(application: Application) : AndroidViewModel(application) {
                 oldHub?.session?.durable != latest?.session?.durable
             if (state.presentation.navigation.page == Page.NOTES) {
                 val discoveryChangedScope = action == HubAction.DISCOVER && scopeChanged
-                if ((identityChanged && oldHub?.session != null) || discoveryChangedScope) {
+                if ((identityChanged && oldHub != null) || discoveryChangedScope) {
                     refreshProtection(force = true)
                 } else if (identityChanged || oldHub?.notesDiscoveryRequired != latest?.notesDiscoveryRequired) {
                     advanceNotesRefresh()
@@ -636,7 +651,7 @@ class LoftViewModel(application: Application) : AndroidViewModel(application) {
         mutable.value = mutable.value.copy(hubBusy = false, mailLoadingFolder = null)
     }
     private fun clearHub() {
-        workspace.bindScope(null)
+        bindWorkspaceScope(null)
         notesDiscoveryAttempt = null
         clearMail()
         cancelHubUiWork()
