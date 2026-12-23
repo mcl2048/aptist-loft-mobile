@@ -1,0 +1,91 @@
+{
+  "task": "loftmobile-1223-01",
+  "version": "0.1.16-LYNX",
+  "checked_at_utc": "2026-12-23T22:35:16.744119+00:00",
+  "source_record": "docs/validation/source-0.1.16-review.json",
+  "source_tree_sha256": "2e19bb6d1ca0398899fb0540f84b8b44c5e9d4759b2ff7f49c59640264e5073d",
+  "finding": {
+    "severity": "P2",
+    "trigger": "Percent-encoded C1 control in an active ws_path/h2_path",
+    "before": "Rust import admitted it; Go Start rejected decoded Unicode controls",
+    "after": "Rust returns InvalidOption before node publication or ID allocation",
+    "schema_change": false,
+    "valid_existing_records": "unchanged",
+    "pre_review_invalid_records": "May fail authenticated restore; remove the invalid node with the preserved pre-review reader before update, with joined Stop and confirmed encrypted commit"
+  },
+  "checks": {
+    "initial_empty_selection": {
+      "log": "tmp/loftmobile-1223-01/logs/nw-path-red.log",
+      "log_sha256": "a790bf67c9ca6a0fd6568ab5c3d1d11ff4b6253234d6c90af607b61211060f99",
+      "command": "cargo test --manifest-path loft-core-rust/Cargo.toml --locked -p loft-core --test hyraken_nw carrier_path_controls_fail_without_consuming_node_ids -- --exact",
+      "exit_code": 0,
+      "passed": 0,
+      "failed": 0,
+      "ignored": 0
+    },
+    "red": {
+      "log": "tmp/loftmobile-1223-01/logs/nw-path-red-2.log",
+      "log_sha256": "792f615cd7d904fc2a66f9361e679679620344c0e3f7ac7b387736e86b0fba79",
+      "command": "cargo test --manifest-path loft-core-rust/Cargo.toml --locked -p loft-core --test hyraken_nw carrier_path_controls_fail_without_consuming_node_ids -- --exact",
+      "exit_code": 101,
+      "passed": 0,
+      "failed": 1,
+      "ignored": 0
+    },
+    "focused_green": {
+      "log": "tmp/loftmobile-1223-01/logs/nw-path-green.log",
+      "log_sha256": "297864b0b5dc6d9eb78f0bfccf8184ac9393be4ea21097f5fcd6fbe33e2576b4",
+      "command": "cargo test --manifest-path loft-core-rust/Cargo.toml --locked -p loft-core --test hyraken_nw carrier_path_controls_fail_without_consuming_node_ids -- --exact",
+      "exit_code": 0,
+      "passed": 1,
+      "failed": 0,
+      "ignored": 0
+    },
+    "nw_suite": {
+      "log": "tmp/loftmobile-1223-01/logs/nw-path-all.log",
+      "log_sha256": "9feae7c254125ceee046fbea57686196acf5fbb7db9bd45dad2ab7791e21dace",
+      "command": "cargo test --manifest-path loft-core-rust/Cargo.toml --locked -p loft-core --test hyraken_nw",
+      "exit_code": 0,
+      "passed": 7,
+      "failed": 0,
+      "ignored": 0
+    },
+    "workspace": {
+      "log": "tmp/loftmobile-1223-01/logs/nw-path-workspace.log",
+      "log_sha256": "5cc262f015fd03708a8be19b44ed6f247f63b10cc3f128f47d49a98f9b3235a6",
+      "command": "cargo test --manifest-path loft-core-rust/Cargo.toml --workspace --locked --no-fail-fast",
+      "exit_code": 0,
+      "passed": 199,
+      "failed": 0,
+      "ignored": 0
+    },
+    "fmt": {
+      "log": "tmp/loftmobile-1223-01/logs/nw-path-fmt.log",
+      "log_sha256": "5d7fbfdf0b5eea550bdff663eba57e3220de56387d9260feb5ae7ef2cade3df5",
+      "command": "cargo fmt --manifest-path loft-core-rust/Cargo.toml --all --check",
+      "exit_code": 0,
+      "passed": 0,
+      "failed": 0,
+      "ignored": 0
+    },
+    "clippy": {
+      "log": "tmp/loftmobile-1223-01/logs/nw-path-clippy.log",
+      "log_sha256": "72adc60a29608bbb540de430740b397f6c36c31a815844bdea3ebb697e69ca84",
+      "command": "cargo clippy --manifest-path loft-core-rust/Cargo.toml --workspace --all-targets --locked -- -D warnings",
+      "exit_code": 0,
+      "passed": 0,
+      "failed": 0,
+      "ignored": 0
+    }
+  },
+  "independent_review": {
+    "profile": "viki-profile-anyrouter-me",
+    "model": "gpt-6.1-sol",
+    "reasoning_effort": "max",
+    "initial_compiled_ffi_sha256": "e3674813760aba2725446bf197840574b328dca08f04984baa8d87a9930e7dd6",
+    "repair": "Accepted after source diff, red/green evidence and diff whitespace review",
+    "scope": "Read-only; no device/build acceptance inferred"
+  },
+  "initial_empty_selection_is_not_red_evidence": true,
+  "runtime_device_scope": "Unexecuted; prior platform failures remain recorded separately"
+}

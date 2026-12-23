@@ -214,6 +214,36 @@ fn invalid_options_never_downgrade_or_silently_discard_inactive_fields() {
         .unwrap();
 }
 
+#[test]
+fn carrier_path_controls_fail_without_consuming_node_ids() {
+    for carrier in [
+        "websocket_cdn_mode=1&ws_path",
+        "http2_cdn_mode=1&h2_path",
+        "http2_cdn_mode=1&edge_http3=1&h2_path",
+    ] {
+        let mut core = CoreState::new();
+        let before = core.snapshot();
+        for control in ["\u{80}", "\u{85}", "\u{9f}"] {
+            assert_eq!(
+                core.import_node(link(&format!("?{carrier}=/a{control}b"))),
+                Err(CoreError::InvalidUri)
+            );
+        }
+        for encoded in ["%00", "%1F", "%7F", "%C2%85", "%C2%80", "%C2%9F"] {
+            assert_eq!(
+                core.import_node(link(&format!("?{carrier}=/a{encoded}b"))),
+                Err(CoreError::InvalidOption),
+                "{carrier}: {encoded}"
+            );
+        }
+        assert_eq!(core.snapshot(), before);
+        let node = core
+            .import_node(link(&format!("?{carrier}=/東京/caf%C3%A9")))
+            .unwrap();
+        assert_eq!(node.id, "node-0000000000000001");
+    }
+}
+
 fn ech_list(length: usize) -> String {
     let mut list = Vec::new();
     list.extend_from_slice(&((length - 2) as u16).to_be_bytes());

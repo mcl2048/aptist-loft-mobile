@@ -42,6 +42,8 @@ Use real validation/receipt/packet/cancellation tests where behavior matters. Ke
 
 For Hyraken N(W), current Gateway refreshes and native passport turns, read the [N(W)/passport lessons](references/hyraken-nw-passport.md). Preserve authenticated carrier ownership and the shared privacy/budget/Stop receipts; measure the content boundary so the fixed shield stays outside the curl. Protected neighboring pages and draft-leave decisions remain owned by ordinary navigation.
 
+Interrupted release continuation must verify the actual canonical APK and authorized remote SHA against source/build receipts. A late import validation repair needs fresh native/APK evidence, including decoded Unicode controls at both Rust and Go boundaries; retain the earlier artifact and failed/empty test-selection receipts separately.
+
 - Pair the WordPress IDP credentials exchange with a separate encrypted session record. Apply the user-selected certificate policy only to the configured WordPress connection and bind the request to the active VPN Network. Preserve previously enrolled certificate pins across upgrades until the next enrollment. Validate SQLCipher migration, renewal without mailbox state invalidation, and local removal before network revocation. A mobile WordPress session does not authorize Hub Notes or Vault sync.
 
 - Project the IDP PVS challenge and invalid-factor response separately from Hub state. Test Unicode factors and the actual HTTPS error body. Fixed-length streaming can hide a 401 body on JVM HTTPS, so buffer the bounded WordPress credential request and keep redirects disabled.

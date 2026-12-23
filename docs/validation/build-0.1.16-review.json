@@ -1,0 +1,723 @@
+{
+  "task": "loftmobile-1223-01",
+  "version": "0.1.16-LYNX",
+  "version_code": 17,
+  "checked_at_utc": "2026-12-23T22:53:45.568654+00:00",
+  "implementation_commit_before_review": "94726e752704caebc67e6dbc778d45d379682ae3",
+  "source_record": "docs/validation/source-0.1.16-review.json",
+  "source_tree_sha256": "2e19bb6d1ca0398899fb0540f84b8b44c5e9d4759b2ff7f49c59640264e5073d",
+  "source_trees": {
+    "hub": {
+      "files": 37,
+      "sha256": "7621d306e49dfe6b4a7e924ec379ab61f584edfda8067bff6a112b0d0fa19e65"
+    },
+    "hub-install": {
+      "files": 8,
+      "sha256": "8cae521cf83ccfe78fb7d6f7445c3027f4916c627c048fb889a54dd5b7d04a85"
+    },
+    "licenses": {
+      "files": 332,
+      "sha256": "80ac707430e913d184826ef9d769984652af7e53a4a8201e5ec3350b403602e9"
+    },
+    "loft-android": {
+      "files": 244,
+      "sha256": "364c80477cfe9d9ed2e3bd9b4b2788b004d6accb4d628002e1579cc13e443618"
+    },
+    "loft-core-rust": {
+      "files": 64,
+      "sha256": "612b3dbb882ef9b37e35f0de955c1b7d1a3b1d7b7e9bc3a8ce751ee5f412456e"
+    },
+    "loft-vpn-engine-go": {
+      "files": 575,
+      "sha256": "e94c91bb8d7fb2eb2e53522bf06653f29f4213f296873b7cffec4c92666def52"
+    },
+    "scripts": {
+      "files": 8,
+      "sha256": "c31a6285317a0e7e36b62dc5f76f14086282f9fc238678368ae4317e837bab83"
+    },
+    "tests": {
+      "files": 6,
+      "sha256": "b45219824dea4aa9fba9a7f5e13c71988033ea4dcf05aba9e747ef7c0a6bf10a"
+    },
+    "android-production": {
+      "files": 173,
+      "sha256": "a641679b951066b681d5a5f16d353debdeacadc01af57178b4a586649aab9cfb"
+    }
+  },
+  "native_inputs": {
+    "arm64_rust": {
+      "path": "loft-android/app/build/generated/jniLibs/arm64-v8a/libloft_ffi.so",
+      "bytes": 10409328,
+      "sha256": "2f3c9b9033e2d9596600ec85e1a163ebb23e660e440a12a8c7a24cf226fca8d9"
+    },
+    "arm64_go_aar": {
+      "path": "loft-android/app/build/generated/gomobile/loft-engine.aar",
+      "bytes": 12183937,
+      "sha256": "949efc28dec4105eedbdee77f32faa24606535b54809b9aa56a9e5ddd5dc0187"
+    },
+    "arm64_kotlin": {
+      "path": "loft-android/app/build/generated/uniffi/net/aptist/loft/core/generated/loft_ffi.kt",
+      "bytes": 288798,
+      "sha256": "d7d0acefc464255345c8c7d5db626ca85a4f916acf444a09ace472dcd660653a"
+    },
+    "x86_rust": {
+      "path": "tmp/loftmobile-1223-01/continuation-release/native-x86/jniLibs/x86_64/libloft_ffi.so",
+      "bytes": 10651936,
+      "sha256": "2701950dfea3b10f8c7d5123553ab702fc3eb75363e5a240eb906753d48657a3"
+    },
+    "x86_go_aar": {
+      "path": "tmp/loftmobile-1223-01/continuation-release/native-x86/gomobile/loft-engine.aar",
+      "bytes": 13077032,
+      "sha256": "ffc6de807888625a624636d745abce5779d48b7b578c888790d50d02ff6c49da"
+    },
+    "x86_kotlin": {
+      "path": "tmp/loftmobile-1223-01/continuation-release/native-x86/uniffi/net/aptist/loft/core/generated/loft_ffi.kt",
+      "bytes": 288798,
+      "sha256": "d7d0acefc464255345c8c7d5db626ca85a4f916acf444a09ace472dcd660653a"
+    }
+  },
+  "matching_kotlin_bindings": true,
+  "rust_tests": 199,
+  "python_tests": 49,
+  "rust_review_record": "docs/validation/nw-path-0.1.16-review.json",
+  "app_jvm": {
+    "tests": 166,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "xml": [
+      {
+        "path": "loft-android/app/build/test-results/testReleaseUnitTest/TEST-net.aptist.loft.service.CoreAvailabilityGuardTest.xml",
+        "bytes": 637,
+        "sha256": "507a92edc431683924b14fe633bcf196515ffc1410348c374fda172f528b21df"
+      },
+      {
+        "path": "loft-android/app/build/test-results/testReleaseUnitTest/TEST-net.aptist.loft.service.GoNetworkPolicyTest.xml",
+        "bytes": 1068,
+        "sha256": "d301a6d4b1daafc12763b6e87186b9c266b6f3c951bda15dd56d6d0019eb986f"
+      },
+      {
+        "path": "loft-android/app/build/test-results/testReleaseUnitTest/TEST-net.aptist.loft.service.GoPendingStartupReceiptTest.xml",
+        "bytes": 1274,
+        "sha256": "9d534b327aad253c7d14a2f6e687e74317292a3d3b46d7f508a54cebf27a8a1f"
+      },
+      {
+        "path": "loft-android/app/build/test-results/testReleaseUnitTest/TEST-net.aptist.loft.service.GoRuntimeInfoTest.xml",
+        "bytes": 777,
+        "sha256": "b3b82ad2bfc6c1541d9058c5ac3ea5f910549051c6bdfe7eb0171f4ff6ca97e9"
+      },
+      {
+        "path": "loft-android/app/build/test-results/testReleaseUnitTest/TEST-net.aptist.loft.service.GoSnapshotAdmissionTest.xml",
+        "bytes": 1403,
+        "sha256": "1ac4509ba652172a1b0e6233a8aa1ae26cd2332a940bafcfcf804f45a5a69805"
+      },
+      {
+        "path": "loft-android/app/build/test-results/testReleaseUnitTest/TEST-net.aptist.loft.service.GoVpnSnapshotTest.xml",
+        "bytes": 2219,
+        "sha256": "862fa02b082e1c9e8e46d36d5437ca9720933d46c5bc432873685480e79612d8"
+      },
+      {
+        "path": "loft-android/app/build/test-results/testReleaseUnitTest/TEST-net.aptist.loft.service.HubInputAdmissionTest.xml",
+        "bytes": 620,
+        "sha256": "39614f14ec2ef2fb79e21c1c4e9fe10e066cf1894d4b5114c085841fa62139e5"
+      },
+      {
+        "path": "loft-android/app/build/test-results/testReleaseUnitTest/TEST-net.aptist.loft.service.HubTransportTest.xml",
+        "bytes": 751,
+        "sha256": "791d4e4f2e9039cf3bcead259fc5a5a1f1d6aad8359d45045a3496f4c72fbb17"
+      },
+      {
+        "path": "loft-android/app/build/test-results/testReleaseUnitTest/TEST-net.aptist.loft.service.HubWireTest.xml",
+        "bytes": 1533,
+        "sha256": "5fbe1dd6c350e1f3423a38873f2bbbaba344b97c8efbd83cc495e4a477f59ee3"
+      },
+      {
+        "path": "loft-android/app/build/test-results/testReleaseUnitTest/TEST-net.aptist.loft.service.NetworkPrivacyReceiptsTest.xml",
+        "bytes": 952,
+        "sha256": "3cb2830b6f9f89b68e1012965b94d5d0fcf0074030b2099d736e1f03e7b759cb"
+      },
+      {
+        "path": "loft-android/app/build/test-results/testReleaseUnitTest/TEST-net.aptist.loft.service.NetworkResourceSnapshotTest.xml",
+        "bytes": 784,
+        "sha256": "4f0c7968ced5e3f305355f1880d0df0235baddf4e3d64ee4b48effe21624e3a0"
+      },
+      {
+        "path": "loft-android/app/build/test-results/testReleaseUnitTest/TEST-net.aptist.loft.service.NodePageSelectionTest.xml",
+        "bytes": 644,
+        "sha256": "4d649bd7dfa93e4b01f5c253c14861ecf2ab153b49efe7b64535053be300d38e"
+      },
+      {
+        "path": "loft-android/app/build/test-results/testReleaseUnitTest/TEST-net.aptist.loft.service.NodePageWireTest.xml",
+        "bytes": 1015,
+        "sha256": "9c0ce7c97232f11874a7e7de08d1947e8c5a750bcf84e6cb02ab570cef406359"
+      },
+      {
+        "path": "loft-android/app/build/test-results/testReleaseUnitTest/TEST-net.aptist.loft.service.SnapshotPublicationTest.xml",
+        "bytes": 1116,
+        "sha256": "6f48088214b306b15f64468355b657af86b3ce3cdb3084aebf91df4f3b9d949e"
+      },
+      {
+        "path": "loft-android/app/build/test-results/testReleaseUnitTest/TEST-net.aptist.loft.service.SnapshotWireTest.xml",
+        "bytes": 2921,
+        "sha256": "eb867a5c34bda6b14bff570d147e4f35dc8c9fd16b53904c44a9c61eafff717d"
+      },
+      {
+        "path": "loft-android/app/build/test-results/testReleaseUnitTest/TEST-net.aptist.loft.service.VaultWireTest.xml",
+        "bytes": 723,
+        "sha256": "886f2841e63c806af461be95a31a6aa92d343eb0fe1b09f865faeded091fca2a"
+      },
+      {
+        "path": "loft-android/app/build/test-results/testReleaseUnitTest/TEST-net.aptist.loft.service.VpnNotificationProjectionTest.xml",
+        "bytes": 1124,
+        "sha256": "1e08052124eb831be4c68aaa3c3f0cb3c21d18773c51f6b1d852f16e50e1e827"
+      },
+      {
+        "path": "loft-android/app/build/test-results/testReleaseUnitTest/TEST-net.aptist.loft.service.VpnRecoverySchedulingTest.xml",
+        "bytes": 652,
+        "sha256": "3306a0f2e37231ee8dbb6e192778c6e8845aad3f8d0a64cc2e6d44f8165f84c7"
+      },
+      {
+        "path": "loft-android/app/build/test-results/testReleaseUnitTest/TEST-net.aptist.loft.service.VpnTrafficSampleTest.xml",
+        "bytes": 611,
+        "sha256": "ac5886fc7924dd947f8bb2e06c13207652e0f868db1500850107453f4cabdab6"
+      },
+      {
+        "path": "loft-android/app/build/test-results/testReleaseUnitTest/TEST-net.aptist.loft.testing.BoundedPrivateInputTest.xml",
+        "bytes": 782,
+        "sha256": "b23159cd5fe0b6efb556821f08ff17d7065d6be15e84b7a776807a3da654723b"
+      },
+      {
+        "path": "loft-android/app/build/test-results/testReleaseUnitTest/TEST-net.aptist.loft.ui.MailRefreshTest.xml",
+        "bytes": 827,
+        "sha256": "bc96d12e9529511b5464be1335ed230163cb182467f38788f198938e7074ecb1"
+      },
+      {
+        "path": "loft-android/app/build/test-results/testReleaseUnitTest/TEST-net.aptist.loft.ui.MyVaultDocumentTest.xml",
+        "bytes": 872,
+        "sha256": "27fd4444d6519a62dbb1e4f75894f84d1b3715f2e29715b4c8f9d1198e418e38"
+      },
+      {
+        "path": "loft-android/app/build/test-results/testReleaseUnitTest/TEST-net.aptist.loft.ui.MyVaultEditorModelTest.xml",
+        "bytes": 891,
+        "sha256": "70b52a298a88057d431147ba4f615ed9533806d808d8ebbc89ff630b86343db4"
+      },
+      {
+        "path": "loft-android/app/build/test-results/testReleaseUnitTest/TEST-net.aptist.loft.ui.MyVaultPageWindowTest.xml",
+        "bytes": 612,
+        "sha256": "acbf590a87e340fc052e22cdf0ef1e31299b835b3728ee068ca49577c1a3f1d7"
+      },
+      {
+        "path": "loft-android/app/build/test-results/testReleaseUnitTest/TEST-net.aptist.loft.ui.MyVaultPagingTest.xml",
+        "bytes": 1223,
+        "sha256": "dd34f6541167c067f2602b2667efe0349ce55d4be9a4f0300f8dc6be487dcef7"
+      },
+      {
+        "path": "loft-android/app/build/test-results/testReleaseUnitTest/TEST-net.aptist.loft.ui.MyVaultPresentationTest.xml",
+        "bytes": 2153,
+        "sha256": "4ad7098b039c604b7a7a8111cc96f0f38187a931ae23acf130f2790a04a958ca"
+      },
+      {
+        "path": "loft-android/app/build/test-results/testReleaseUnitTest/TEST-net.aptist.loft.ui.MyVaultRecordModelTest.xml",
+        "bytes": 1016,
+        "sha256": "76064d74520ef25fc922aaeadad1aaa16f7504b8e4af524164ebbc187fe9a40c"
+      },
+      {
+        "path": "loft-android/app/build/test-results/testReleaseUnitTest/TEST-net.aptist.loft.ui.MyVaultTotpWindowTest.xml",
+        "bytes": 464,
+        "sha256": "6ea75e619aa81735043e3cf074589149420b628bffcc6b85697198ea5cd6fc86"
+      },
+      {
+        "path": "loft-android/app/build/test-results/testReleaseUnitTest/TEST-net.aptist.loft.ui.VpnShieldPresentationTest.xml",
+        "bytes": 1524,
+        "sha256": "17127acb65cc7e48478d6e6de1e0825ce17b61847302d55604cd3e574d063646"
+      },
+      {
+        "path": "loft-android/app/build/test-results/testReleaseUnitTest/TEST-net.aptist.loft.ui.notes.NotesMarkdownTest.xml",
+        "bytes": 1326,
+        "sha256": "3f1b31f09ee77b993718cbd980717a37318af2e1cebec79e2fdad6c40e96021f"
+      },
+      {
+        "path": "loft-android/app/build/test-results/testReleaseUnitTest/TEST-net.aptist.loft.ui.notes.NotesSyncDisplayTest.xml",
+        "bytes": 789,
+        "sha256": "dcba547f0599f0a364949acf70fc44cb3f66618c3f6ff531951f4c20fe9ed2c6"
+      },
+      {
+        "path": "loft-android/app/build/test-results/testReleaseUnitTest/TEST-net.aptist.loft.ui.workspace.WorkspaceBoundsTest.xml",
+        "bytes": 1072,
+        "sha256": "a0e0c59c1c5afa6d322e14189bc076455b3514dabdbb8418e30beb5decf75c21"
+      }
+    ]
+  },
+  "foundation_jvm": {
+    "tests": 134,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "xml": [
+      {
+        "path": "loft-android/ui-foundation/build/test-results/test/TEST-net.aptist.loft.foundation.AdaptiveLayoutTest.xml",
+        "bytes": 1576,
+        "sha256": "5e789535631d7654b2aba2456066959d93e6add97ab35cf4677fa378bc2c09c5"
+      },
+      {
+        "path": "loft-android/ui-foundation/build/test-results/test/TEST-net.aptist.loft.foundation.ControlCodecTest.xml",
+        "bytes": 1567,
+        "sha256": "d03b5ee20d3a540c08fd9089e361d8fc6f872f52d86de2038fc72b0e0f1af0ac"
+      },
+      {
+        "path": "loft-android/ui-foundation/build/test-results/test/TEST-net.aptist.loft.foundation.FailureDispatchTest.xml",
+        "bytes": 622,
+        "sha256": "5663e6a2b052d3ae061e99f033b3403c9ab2ce7d040d0f973a61a64d0f278839"
+      },
+      {
+        "path": "loft-android/ui-foundation/build/test-results/test/TEST-net.aptist.loft.foundation.ForegroundPublicationTest.xml",
+        "bytes": 796,
+        "sha256": "806dedbd24526e936d3ac86411a4e09a6e35ed97e4a8ef60ebfbece967da899e"
+      },
+      {
+        "path": "loft-android/ui-foundation/build/test-results/test/TEST-net.aptist.loft.foundation.FrozenUidScopeTest.xml",
+        "bytes": 1582,
+        "sha256": "fe642bd8b98a79477b41074140c9d3fa3afcc22e24328e8f07f5f6d85d93a517"
+      },
+      {
+        "path": "loft-android/ui-foundation/build/test-results/test/TEST-net.aptist.loft.foundation.MailNotificationEventsTest.xml",
+        "bytes": 1884,
+        "sha256": "bd9f1448ac3f9f7f0bf1791d6ed1f3ca7bf27060e67c685e8254788af67d98e0"
+      },
+      {
+        "path": "loft-android/ui-foundation/build/test-results/test/TEST-net.aptist.loft.foundation.NativeResourcesTest.xml",
+        "bytes": 1720,
+        "sha256": "3f696b359451916176a99f79d58f8a100d231d4a19ac0cc4416e41f1b12f12b2"
+      },
+      {
+        "path": "loft-android/ui-foundation/build/test-results/test/TEST-net.aptist.loft.foundation.NavigationTest.xml",
+        "bytes": 2070,
+        "sha256": "8aaacfff9673a8208657fdcb1e82bc3f101543ce30a221abb7f6d486fdd1241a"
+      },
+      {
+        "path": "loft-android/ui-foundation/build/test-results/test/TEST-net.aptist.loft.foundation.NetworkPrivacyCommandTest.xml",
+        "bytes": 938,
+        "sha256": "83fd890b9a152e9b2cf27544b2717fde9db334ba568b241f1c1ef02dcb07f583"
+      },
+      {
+        "path": "loft-android/ui-foundation/build/test-results/test/TEST-net.aptist.loft.foundation.NodeResolutionOwnershipTest.xml",
+        "bytes": 668,
+        "sha256": "44dce20c40a2deeaeadbc5da8c4694b7d76e12acf9e5bb998f3bd6d41c720207"
+      },
+      {
+        "path": "loft-android/ui-foundation/build/test-results/test/TEST-net.aptist.loft.foundation.NotificationAccessTest.xml",
+        "bytes": 934,
+        "sha256": "9bc7db44cd7e7fed184f68c11773cbc6f9c301ebc1ddcfc00e596240d6ff6ae3"
+      },
+      {
+        "path": "loft-android/ui-foundation/build/test-results/test/TEST-net.aptist.loft.foundation.ObscuredTouchGateTest.xml",
+        "bytes": 1371,
+        "sha256": "ddc37e5c26b7b776bb8bbbff532f15fc3bb19ac6a46d2bf645cab8a5eccf1195"
+      },
+      {
+        "path": "loft-android/ui-foundation/build/test-results/test/TEST-net.aptist.loft.foundation.OriginalTunOwnershipTest.xml",
+        "bytes": 915,
+        "sha256": "ebd9945e348e7ac19bb303b5d5a41186f8bbdbb4aebca00cb22ea8d0de13e19d"
+      },
+      {
+        "path": "loft-android/ui-foundation/build/test-results/test/TEST-net.aptist.loft.foundation.PageLeaveTest.xml",
+        "bytes": 918,
+        "sha256": "c1ad68ed3c2e6372732b0b71065b4cba48ec614ed46e4c8a6c73bf04f245fc64"
+      },
+      {
+        "path": "loft-android/ui-foundation/build/test-results/test/TEST-net.aptist.loft.foundation.PageTurnTest.xml",
+        "bytes": 1154,
+        "sha256": "12470f1a42a889a9286ad4f0ad9e4f5253a19cd5078ed2cf9009ce3e304946a4"
+      },
+      {
+        "path": "loft-android/ui-foundation/build/test-results/test/TEST-net.aptist.loft.foundation.PriorityControlQueueTest.xml",
+        "bytes": 496,
+        "sha256": "48194184569ee39940b17e5e03bcd438258310775f2fa477e040bebb02a848e0"
+      },
+      {
+        "path": "loft-android/ui-foundation/build/test-results/test/TEST-net.aptist.loft.foundation.QueryGateTest.xml",
+        "bytes": 1368,
+        "sha256": "d537da85b57043e110f982d0f42704879fc02e4607d34ad75a4c10deb703c6f8"
+      },
+      {
+        "path": "loft-android/ui-foundation/build/test-results/test/TEST-net.aptist.loft.foundation.RoutingDraftTest.xml",
+        "bytes": 1142,
+        "sha256": "e1a3fc7b60ea84153a6c12f2588d7e3d1616d58a88e58427826f10052fd5ecac"
+      },
+      {
+        "path": "loft-android/ui-foundation/build/test-results/test/TEST-net.aptist.loft.foundation.SharedUidScopeTest.xml",
+        "bytes": 1425,
+        "sha256": "6e2006fdafb59f7446f30cf9f836c70df20d15be6cc81fdabe4979bf060db481"
+      },
+      {
+        "path": "loft-android/ui-foundation/build/test-results/test/TEST-net.aptist.loft.foundation.SnapshotSequenceTest.xml",
+        "bytes": 1046,
+        "sha256": "7a9b618a5b1f922542d8255c09e2b23831328f23a70e24d0743a0342729352de"
+      },
+      {
+        "path": "loft-android/ui-foundation/build/test-results/test/TEST-net.aptist.loft.foundation.StartOwnershipTest.xml",
+        "bytes": 776,
+        "sha256": "c1fa7a18358aebadbd83f079ed444d2181b115fbd32982805e66248a2803867e"
+      },
+      {
+        "path": "loft-android/ui-foundation/build/test-results/test/TEST-net.aptist.loft.foundation.StopDispatchTest.xml",
+        "bytes": 614,
+        "sha256": "fee3a5b9fb5706b04abe469bca7562c0bf8e01d10ad86e3ff611ab0115b8fa93"
+      },
+      {
+        "path": "loft-android/ui-foundation/build/test-results/test/TEST-net.aptist.loft.foundation.VisibilityEpochTest.xml",
+        "bytes": 613,
+        "sha256": "e7111f655d12b51405b3c4f5056dc8e0cd4c623994bed7bdc03421d8a3232c8d"
+      },
+      {
+        "path": "loft-android/ui-foundation/build/test-results/test/TEST-net.aptist.loft.foundation.VpnPermissionDraftTest.xml",
+        "bytes": 792,
+        "sha256": "9fbb8099a424d2a2ac65bd43c8efea76700b3d7b80391e78b9f6a1ea22a6dcc0"
+      }
+    ]
+  },
+  "lint": {
+    "errors": 0,
+    "warnings": 66,
+    "hints": 2,
+    "report": {
+      "path": "loft-android/app/build/reports/lint-results-release.xml",
+      "bytes": 81464,
+      "sha256": "7032f997b6f5bd7690f18fc0b9456d3d7d89a9a5228596b6dc30ac840ee0201d"
+    }
+  },
+  "checks": {
+    "native-arm64-continuation": {
+      "command": [
+        "bash",
+        "scripts/build-native.sh"
+      ],
+      "cwd": "/home/coder/LOFT-mobile",
+      "started_utc": "2026-12-23T22:34:23.866645+00:00",
+      "finished_utc": "2026-12-23T22:36:20.747573+00:00",
+      "elapsed_seconds": 116.881,
+      "exit_code": 0,
+      "log": "tmp/loftmobile-1223-01/logs/native-arm64-continuation.log",
+      "log_sha256": "badded782256cfbc075dcec73874994ddf677e3480cecc5578830bc646fe1aaa"
+    },
+    "native-x86-continuation": {
+      "command": [
+        "bash",
+        "-c",
+        "set -euo pipefail\nexport LOFT_NATIVE_ABI=x86_64\nexport LOFT_NATIVE_OUTPUT_ROOT=/home/coder/LOFT-mobile/tmp/loftmobile-1223-01/continuation-release/native-x86\nbash scripts/build-native.sh"
+      ],
+      "cwd": "/home/coder/LOFT-mobile",
+      "started_utc": "2026-12-23T22:37:30.898777+00:00",
+      "finished_utc": "2026-12-23T22:39:18.729929+00:00",
+      "elapsed_seconds": 107.831,
+      "exit_code": 0,
+      "log": "tmp/loftmobile-1223-01/logs/native-x86-continuation.log",
+      "log_sha256": "a1779adda5234b81af04fe1935176754aa0eace1ff31c22275ae2021d7f350fd"
+    },
+    "android-arm64-continuation": {
+      "command": [
+        "bash",
+        "scripts/build-android.sh"
+      ],
+      "cwd": "/home/coder/LOFT-mobile",
+      "started_utc": "2026-12-23T22:40:32.709276+00:00",
+      "finished_utc": "2026-12-23T22:49:41.182711+00:00",
+      "elapsed_seconds": 548.473,
+      "exit_code": 0,
+      "log": "tmp/loftmobile-1223-01/logs/android-arm64-continuation.log",
+      "log_sha256": "524aefb37673374211795e49a0fe04a18f81132b658873f60e476b343be24e6d"
+    },
+    "android-x86-continuation": {
+      "command": [
+        "bash",
+        "-c",
+        "set -euo pipefail\nsource scripts/env.sh\npython3 scripts/run_gradle.py -p loft-android --no-daemon --max-workers=2 -PloftTestAbi=x86_64 -PloftNativeGeneratedRoot=/home/coder/LOFT-mobile/tmp/loftmobile-1223-01/continuation-release/native-x86 :app:assembleDebug :app:assembleDebugAndroidTest"
+      ],
+      "cwd": "/home/coder/LOFT-mobile",
+      "started_utc": "2026-12-23T22:50:47.446542+00:00",
+      "finished_utc": "2026-12-23T22:51:48.612639+00:00",
+      "elapsed_seconds": 61.166,
+      "exit_code": 0,
+      "log": "tmp/loftmobile-1223-01/logs/android-x86-continuation.log",
+      "log_sha256": "a44f20c614dc278238fca479bedf020c462ba2ed015e69b15c0772305528bd6f"
+    },
+    "root-continuation-final": {
+      "command": [
+        "bash",
+        "-c",
+        "set -euo pipefail\nsource scripts/env.sh\npython3 -m unittest discover -s tests -v\npython3 scripts/verify_architecture.py\npython3 tmp/loftmobile-1223-01/freeze_source_review.py verify"
+      ],
+      "cwd": "/home/coder/LOFT-mobile",
+      "started_utc": "2026-12-23T22:48:42.184152+00:00",
+      "finished_utc": "2026-12-23T22:48:45.781068+00:00",
+      "elapsed_seconds": 3.597,
+      "exit_code": 0,
+      "log": "tmp/loftmobile-1223-01/logs/root-continuation-final.log",
+      "log_sha256": "2780b4247e3d1d8585db5adb815c8fd954240f4f643b1676b912158340632643"
+    }
+  },
+  "gradle_task_receipts": [
+    "> Task :ui-foundation:checkKotlinGradlePluginConfigurationErrors SKIPPED",
+    "> Task :ui-foundation:processResources NO-SOURCE",
+    "> Task :ui-foundation:processTestResources NO-SOURCE",
+    "> Task :app:buildKotlinToolingMetadata UP-TO-DATE",
+    "> Task :app:prepareLicenseAssets UP-TO-DATE",
+    "> Task :app:preBuild UP-TO-DATE",
+    "> Task :app:preReleaseBuild UP-TO-DATE",
+    "> Task :app:compileReleaseAidl",
+    "> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED",
+    "> Task :app:generateReleaseBuildConfig UP-TO-DATE",
+    "> Task :app:checkReleaseAarMetadata UP-TO-DATE",
+    "> Task :app:processReleaseNavigationResources UP-TO-DATE",
+    "> Task :app:compileReleaseNavigationResources UP-TO-DATE",
+    "> Task :app:generateReleaseResValues UP-TO-DATE",
+    "> Task :app:mapReleaseSourceSetPaths",
+    "> Task :app:generateReleaseResources UP-TO-DATE",
+    "> Task :app:mergeReleaseResources",
+    "> Task :app:packageReleaseResources",
+    "> Task :app:parseReleaseLocalResources",
+    "> Task :app:createReleaseCompatibleScreenManifests UP-TO-DATE",
+    "> Task :app:extractDeepLinksRelease UP-TO-DATE",
+    "> Task :app:processReleaseMainManifest",
+    "> Task :app:processReleaseManifest UP-TO-DATE",
+    "> Task :app:processReleaseManifestForPackage UP-TO-DATE",
+    "> Task :app:processReleaseResources",
+    "> Task :app:javaPreCompileRelease UP-TO-DATE",
+    "> Task :app:preReleaseUnitTestBuild UP-TO-DATE",
+    "> Task :app:javaPreCompileReleaseUnitTest UP-TO-DATE",
+    "> Task :app:extractProguardFiles UP-TO-DATE",
+    "> Task :app:mergeReleaseJniLibFolders",
+    "> Task :app:checkReleaseDuplicateClasses UP-TO-DATE",
+    "> Task :app:mergeReleaseArtProfile UP-TO-DATE",
+    "> Task :app:mergeReleaseStartupProfile UP-TO-DATE",
+    "> Task :app:mergeReleaseShaders UP-TO-DATE",
+    "> Task :app:compileReleaseShaders NO-SOURCE",
+    "> Task :app:generateReleaseAssets UP-TO-DATE",
+    "> Task :app:mergeReleaseAssets UP-TO-DATE",
+    "> Task :app:compressReleaseAssets UP-TO-DATE",
+    "> Task :app:extractReleaseVersionControlInfo UP-TO-DATE",
+    "> Task :app:collectReleaseDependencies",
+    "> Task :app:sdkReleaseDependencyData",
+    "> Task :app:writeReleaseAppMetadata UP-TO-DATE",
+    "> Task :app:writeReleaseSigningConfigVersions UP-TO-DATE",
+    "> Task :ui-foundation:compileKotlin",
+    "> Task :ui-foundation:compileJava NO-SOURCE",
+    "> Task :ui-foundation:classes UP-TO-DATE",
+    "> Task :ui-foundation:jar",
+    "> Task :ui-foundation:compileTestKotlin UP-TO-DATE",
+    "> Task :ui-foundation:compileTestJava NO-SOURCE",
+    "> Task :ui-foundation:testClasses UP-TO-DATE",
+    "> Task :ui-foundation:test UP-TO-DATE",
+    "> Task :app:mergeReleaseNativeLibs",
+    "> Task :app:stripReleaseDebugSymbols",
+    "> Task :app:extractReleaseNativeSymbolTables",
+    "> Task :app:mergeReleaseNativeDebugMetadata",
+    "> Task :app:compileReleaseKotlin",
+    "> Task :app:compileReleaseJavaWithJavac",
+    "> Task :app:bundleReleaseClassesToCompileJar",
+    "> Task :app:bundleReleaseClassesToRuntimeJar",
+    "> Task :app:compileReleaseUnitTestKotlin UP-TO-DATE",
+    "> Task :app:compileReleaseUnitTestJavaWithJavac NO-SOURCE",
+    "> Task :app:processReleaseJavaRes",
+    "> Task :app:processReleaseUnitTestJavaRes UP-TO-DATE",
+    "> Task :app:testReleaseUnitTest",
+    "> Task :app:generateReleaseLintReportModel",
+    "> Task :app:generateReleaseUnitTestLintModel",
+    "> Task :app:lintAnalyzeRelease",
+    "> Task :app:lintAnalyzeReleaseUnitTest",
+    "> Task :app:expandReleaseArtProfileWildcards UP-TO-DATE",
+    "> Task :app:mergeReleaseGeneratedProguardFiles UP-TO-DATE",
+    "> Task :app:mergeReleaseJavaResource",
+    "> Task :app:minifyReleaseWithR8",
+    "> Task :app:lintReportRelease",
+    "> Task :app:lintRelease",
+    "> Task :app:produceReleaseComposeMapping UP-TO-DATE",
+    "> Task :app:reportReleaseComposeMappingErrors",
+    "> Task :app:generateReleaseLintVitalReportModel",
+    "> Task :app:mergeReleaseComposeMapping",
+    "> Task :app:compileReleaseArtProfile",
+    "> Task :app:convertShrunkResourcesToBinaryRelease UP-TO-DATE",
+    "> Task :app:optimizeReleaseResources UP-TO-DATE",
+    "> Task :app:lintVitalAnalyzeRelease",
+    "> Task :app:lintVitalReportRelease SKIPPED",
+    "> Task :app:lintVitalRelease SKIPPED",
+    "> Task :app:packageRelease",
+    "> Task :app:createReleaseApkListingFileRedirect",
+    "> Task :app:assembleRelease"
+  ],
+  "x86_compiled_apks": [
+    {
+      "path": "loft-android/app/build/test-x86_64/outputs/apk/debug/app-debug.apk",
+      "bytes": 85296361,
+      "sha256": "e0d7b00d15dea79fdfbe1be9ec34c27be647d3cc4db1dd4b359b766d5d872b53"
+    },
+    {
+      "path": "loft-android/app/build/test-x86_64/outputs/apk/androidTest/debug/app-debug-androidTest.apk",
+      "bytes": 1330028,
+      "sha256": "c901ea9206cd1e2a88618ad47d9308090340241b5d5a16d836ab3a37d4110ea1"
+    }
+  ],
+  "preserved_pre_review_x86_apks": {
+    "app-debug.apk": {
+      "path": "tmp/loftmobile-1223-01/continuation-release/pre-review-x86/app-debug.apk",
+      "bytes": 66726083,
+      "sha256": "ae7b0a6da45a2eefa58b8502c3fc5ee048a2a173049c08a6998de81200d8bd39"
+    },
+    "app-release-unsigned.apk": {
+      "path": "tmp/loftmobile-1223-01/continuation-release/pre-review-x86/app-release-unsigned.apk",
+      "bytes": 35104880,
+      "sha256": "f70f17484bf607d3953e96065c0838ab1d0fc2e22e2916b684c1922fec05d52c"
+    },
+    "app-debug-androidTest.apk": {
+      "path": "tmp/loftmobile-1223-01/continuation-release/pre-review-x86/app-debug-androidTest.apk",
+      "bytes": 1330028,
+      "sha256": "c901ea9206cd1e2a88618ad47d9308090340241b5d5a16d836ab3a37d4110ea1"
+    }
+  },
+  "unsigned_arm64": {
+    "path": "loft-android/app/build/outputs/apk/release/app-release-unsigned.apk",
+    "bytes": 33040498,
+    "sha256": "8470099b46aa3be59b7be8e5df85ba978b5315cabf7c4da219cf720857cc4eeb"
+  },
+  "retained_go_and_hub_checks": {
+    "checked_at_utc": "2026-12-23T22:42:05.839998+00:00",
+    "source_record": "docs/validation/source-0.1.16-review.json",
+    "go": {
+      "source_tree": {
+        "files": 575,
+        "sha256": "e94c91bb8d7fb2eb2e53522bf06653f29f4213f296873b7cffec4c92666def52"
+      },
+      "compiler": "go version go1.27.5 linux/amd64",
+      "same_source_as_original_checks": true,
+      "original_receipt_sha256": "cbe8e45a65e89b6c56f3aabac603c8314f9e2e084bc2aed9bbc301b0caebfaf6",
+      "checks": [
+        {
+          "command": "go test -json -p=1 -tags with_gvisor -mod=readonly -count=1 ./... loft.local/hyrakenpro -timeout 150s",
+          "exit_code": 0,
+          "log": "tmp/loftmobile-1223-01/logs/go1275-normal.log",
+          "log_sha256": "994ea5d1487f26396bb241528371a773c65b8d1ffa5117b690c671f2cc512ac1",
+          "pass": {
+            "packages": 7,
+            "top_level": 134,
+            "including_subtests": 313
+          },
+          "fail": {
+            "packages": 0,
+            "top_level": 0,
+            "including_subtests": 0
+          },
+          "skip": {
+            "packages": 2,
+            "top_level": 0,
+            "including_subtests": 0
+          }
+        },
+        {
+          "command": "go test -json -p=1 -race -tags with_gvisor -mod=readonly -count=1 ./... loft.local/hyrakenpro -timeout 180s",
+          "exit_code": 0,
+          "log": "tmp/loftmobile-1223-01/logs/go1275-race.log",
+          "log_sha256": "041405a98cafee6cf054d3fbe754a8f7498d8e62905c32f3be23eee14b0d153f",
+          "pass": {
+            "packages": 7,
+            "top_level": 134,
+            "including_subtests": 313
+          },
+          "fail": {
+            "packages": 0,
+            "top_level": 0,
+            "including_subtests": 0
+          },
+          "skip": {
+            "packages": 2,
+            "top_level": 0,
+            "including_subtests": 0
+          }
+        },
+        {
+          "command": "go test -json -p=1 -mod=readonly -count=1 ./... -timeout 120s",
+          "exit_code": 0,
+          "log": "tmp/loftmobile-1223-01/logs/go1275-no-tag.log",
+          "log_sha256": "5a82d99520d83b8f5b10db6f060cef27848b516ad0bc7ca71eb792acdea5cf57",
+          "pass": {
+            "packages": 6,
+            "top_level": 99,
+            "including_subtests": 262
+          },
+          "fail": {
+            "packages": 0,
+            "top_level": 0,
+            "including_subtests": 0
+          },
+          "skip": {
+            "packages": 2,
+            "top_level": 0,
+            "including_subtests": 0
+          }
+        },
+        {
+          "command": "go vet -p=1 -tags with_gvisor ./... loft.local/hyrakenpro",
+          "exit_code": 0,
+          "log": "tmp/loftmobile-1223-01/logs/go1275-vet.log",
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "command": "go mod verify",
+          "exit_code": 0,
+          "log": "tmp/loftmobile-1223-01/logs/go1275-mod-verify.log",
+          "log_sha256": "b4537ed75f533f993f371954de47e42a793b8e5b0587577de7e27fb3e50696bd"
+        },
+        {
+          "command": "go mod tidy -diff",
+          "exit_code": 0,
+          "log": "tmp/loftmobile-1223-01/logs/go1275-mod-tidy.log",
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "command": "go list -mod=readonly -m all",
+          "exit_code": 0,
+          "log": "tmp/loftmobile-1223-01/logs/go1275-modules.log",
+          "log_sha256": "8d7db80d0cfffe78902661d24531f04c89ae3ccc1f7f2b6d799fd17d93a1fe8a"
+        },
+        {
+          "command": "gofmt -l engine internal cmd",
+          "exit_code": 0,
+          "log": "tmp/loftmobile-1223-01/logs/go1275-fmt.log",
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "command": "python3 tools/verify_owned_sources.py",
+          "exit_code": 0,
+          "log": "tmp/loftmobile-1223-01/logs/go1275-source.log",
+          "log_sha256": "c0aa55abecc24b0eb062e4e55599fe15ecff1177c5b568d923ae3b7334d91fcb"
+        },
+        {
+          "command": "python3 -m unittest discover -s tools -v",
+          "exit_code": 0,
+          "log": "tmp/loftmobile-1223-01/logs/go1275-source-tests.log",
+          "log_sha256": "fc6a5f5a7d795f656343a48f7089fb6789233ff93cbe4a0b5f3ed304491801e0"
+        }
+      ]
+    },
+    "hub": {
+      "source_tree": {
+        "files": 37,
+        "sha256": "7621d306e49dfe6b4a7e924ec379ab61f584edfda8067bff6a112b0d0fa19e65"
+      },
+      "installer_source_tree": {
+        "files": 8,
+        "sha256": "8cae521cf83ccfe78fb7d6f7445c3027f4916c627c048fb889a54dd5b7d04a85"
+      },
+      "final_deployment_record": "docs/validation/hub-0.1.16-final-deployment.json",
+      "current_wasm_matches_deployed": true,
+      "current_index_js_matches_deployed": true,
+      "descriptor_status": 200,
+      "unauthenticated_notes_status": 401,
+      "public_response_bodies_match_deployment_record": true,
+      "scope": "The recorded existing Hub update is retained; unchanged source/artifacts and current public responses verified. No deployment replay or production account acceptance."
+    }
+  },
+  "known_limits": [
+    "No current-candidate Android runtime acceptance; earlier platform failures have separate identities",
+    "Physical ARM64/Fold/TalkBack/PSS/Doze/battery/72-hour and production-node/account tests unexecuted"
+  ]
+}

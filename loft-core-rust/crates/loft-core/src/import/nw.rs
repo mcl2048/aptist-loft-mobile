@@ -139,8 +139,8 @@ fn append_carrier(
     if !path.starts_with('/')
         || path.len() > 256
         || path
-            .bytes()
-            .any(|byte| byte <= 32 || byte == 127 || b"?#\\".contains(&byte))
+            .chars()
+            .any(|character| character.is_control() || " ?#\\".contains(character))
     {
         return Err(CoreError::InvalidOption);
     }
