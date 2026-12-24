@@ -19,6 +19,7 @@ const replySize = 2 + 32 + 32 + mlkem.CiphertextSize768 + 32
 type handshakeKeys struct {
 	send, recv, sendFinish, recvFinish [32]byte
 	paddingAuth                        bool
+	multipath                          bool
 }
 
 // A keyed capability tag occupies eight bytes of the existing random field.
@@ -39,6 +40,21 @@ func advertisePaddingCapability(seed []byte, shell, name, kind string, random, o
 func hasPaddingCapability(seed []byte, shell, name, kind string, random, offer []byte) bool {
 	mac := paddingCapability(seed, shell, name, kind, random, offer)
 	return hmac.Equal(random[:8], mac[:8])
+}
+
+// A second transcript-authenticated tag uses the middle random bytes. Legacy
+// readers retain the exact hello geometry. Advertise it before the existing
+// padding capability because that capability authenticates random[8:].
+func bondCapability(seed []byte, shell, name, kind string, random, offer []byte) [32]byte {
+	return authMAC(seed, "multipath-capability/v1/"+kind, shell, name, random[16:], offer)
+}
+func advertiseBond(seed []byte, shell, name, kind string, random, offer []byte) {
+	mac := bondCapability(seed, shell, name, kind, random, offer)
+	copy(random[8:16], mac[:8])
+}
+func hasBond(seed []byte, shell, name, kind string, random, offer []byte) bool {
+	mac := bondCapability(seed, shell, name, kind, random, offer)
+	return hmac.Equal(random[8:16], mac[:8])
 }
 
 func field(w io.Writer, p []byte) {
@@ -94,7 +110,7 @@ func deriveHandshake(seed, x, kem, hello, reply []byte, client bool) (handshakeK
 	return k, nil
 }
 
-func clientKeys(w io.ReadWriter, seed []byte, shell, name string, mux bool) (handshakeKeys, error) {
+func clientKeys(w io.ReadWriter, seed []byte, shell, name string, mux bool, bond ...bool) (handshakeKeys, error) {
 	x, err := ecdh.X25519().GenerateKey(rand.Reader)
 	if err != nil {
 		return handshakeKeys{}, err
@@ -110,6 +126,9 @@ func clientKeys(w io.ReadWriter, seed []byte, shell, name string, mux bool) (han
 	}
 	if _, err := rand.Read(hello[2:34]); err != nil {
 		return handshakeKeys{}, err
+	}
+	if len(bond) > 0 && bond[0] {
+		advertiseBond(seed, shell, name, "offer", hello[2:34], nil)
 	}
 	advertisePaddingCapability(seed, shell, name, "offer", hello[2:34], nil)
 	copy(hello[34:66], x.PublicKey().Bytes())
@@ -145,6 +164,7 @@ func clientKeys(w io.ReadWriter, seed []byte, shell, name string, mux bool) (han
 	if err != nil {
 		return handshakeKeys{}, err
 	}
+	keys.multipath = len(bond) > 0 && bond[0] && hasBond(seed, shell, name, "answer", reply[2:34], hello)
 	keys.paddingAuth = hasPaddingCapability(seed, shell, name, "answer", reply[2:34], hello)
 	finish := authMAC(keys.sendFinish[:], "client-finish", shell, name, hello, reply)
 	if err := writeFull(w, finish[:]); err != nil {
@@ -163,7 +183,7 @@ func clientKeys(w io.ReadWriter, seed []byte, shell, name string, mux bool) (han
 	return keys, nil
 }
 
-func serverKeys(w io.ReadWriter, seed []byte, shell, name string) (handshakeKeys, bool, error) {
+func serverKeys(w io.ReadWriter, seed []byte, shell, name string, bond ...bool) (handshakeKeys, bool, error) {
 	hello := make([]byte, helloSize)
 	if _, err := io.ReadFull(w, hello); err != nil {
 		return handshakeKeys{}, false, err
@@ -198,6 +218,10 @@ func serverKeys(w io.ReadWriter, seed []byte, shell, name string) (handshakeKeys
 	if _, err := rand.Read(reply[2:34]); err != nil {
 		return handshakeKeys{}, false, err
 	}
+	multipath := len(bond) > 0 && bond[0] && hasBond(seed, shell, name, "offer", hello[2:34], nil)
+	if multipath {
+		advertiseBond(seed, shell, name, "answer", reply[2:34], hello)
+	}
 	paddingAuth := hasPaddingCapability(seed, shell, name, "offer", hello[2:34], nil)
 	if paddingAuth {
 		advertisePaddingCapability(seed, shell, name, "answer", reply[2:34], hello)
@@ -213,6 +237,7 @@ func serverKeys(w io.ReadWriter, seed []byte, shell, name string) (handshakeKeys
 	if err != nil {
 		return handshakeKeys{}, false, err
 	}
+	keys.multipath = multipath
 	keys.paddingAuth = paddingAuth
 	var finish [32]byte
 	if _, err := io.ReadFull(w, finish[:]); err != nil {

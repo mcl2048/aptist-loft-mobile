@@ -1,0 +1,1327 @@
+{
+  "schema_version": 1,
+  "scope": "resolved_go_module_graph_including_tools_tests_and_host_dependencies_with_production_engine_membership",
+  "workspace_version": "0.1.16-LYNX",
+  "compiler": "go1.27.5",
+  "graph_rechecked_at_utc": "2026-12-23T12:24:12.382474+00:00",
+  "command_for_recorded_graph": "go list -m -mod=readonly -json all",
+  "production_command": "go list -mod=readonly -tags=with_gvisor -deps -json ./engine",
+  "inputs": [
+    {
+      "path": "loft-vpn-engine-go/go.mod",
+      "sha256": "aa11d821b61ddf748f15a634bc6158cf2b57bef2b6c2f35ebb1cb4934158b853",
+      "bytes": 2506
+    },
+    {
+      "path": "loft-vpn-engine-go/go.sum",
+      "sha256": "ad6dfbc96ddf863e53984600cc3feab779763b91c33f96b5a2a7a20f103134a9",
+      "bytes": 6754
+    },
+    {
+      "path": "loft-vpn-engine-go/third_party/SOURCE-LOCK.json",
+      "sha256": "5ded0179e8f97a4f99747b540906f445a29cc7d94b52c16fbd8ce006571b283c",
+      "bytes": 200412
+    }
+  ],
+  "graph_stdout_sha256": "1d90b446b4333d8134f958ebfabcb30ff7f2b18f52c9735e0f39918de19da986",
+  "production_stdout_sha256": "fb0dc0bca96684d80686e9466059d103d95e9aa285857b27861b9bf5ac91fd63",
+  "counts": {
+    "resolved_modules": 61,
+    "production_modules": 31,
+    "owned_snapshot_notice_files": 9
+  },
+  "components": [
+    {
+      "name": "net.aptist.loft/loft-vpn-engine-go",
+      "version": null,
+      "main": true,
+      "indirect": false,
+      "go_version": "1.27.4",
+      "sum": null,
+      "go_mod_sum": null,
+      "replacement": null,
+      "production_engine_graph": true,
+      "source_cached": true,
+      "files": [],
+      "license_text_status": "no_module_root_text_observed"
+    },
+    {
+      "name": "github.com/BurntSushi/toml",
+      "version": "v1.4.1-0.20240526193622-a339e1f7089c",
+      "main": false,
+      "indirect": true,
+      "go_version": null,
+      "sum": null,
+      "go_mod_sum": null,
+      "replacement": null,
+      "production_engine_graph": false,
+      "source_cached": false,
+      "files": [],
+      "license_text_status": "no_module_root_text_observed"
+    },
+    {
+      "name": "github.com/andybalholm/brotli",
+      "version": "v1.2.7",
+      "main": false,
+      "indirect": true,
+      "go_version": "1.22",
+      "sum": "h1:UgafRPGMam5ySHfRkhthMqOFA6IFoeF3D7mWIDLjG5A=",
+      "go_mod_sum": "h1:rzTDkvFWvIrjDXZHkuS16NPggd91W3kUSvPlQ1pLaKY=",
+      "replacement": null,
+      "production_engine_graph": true,
+      "source_cached": true,
+      "files": [
+        {
+          "path": "licenses/dependencies/go/github.com_andybalholm_brotli@v1.2.7/LICENSE",
+          "sha256": "3d180008e36922a4e8daec11c34c7af264fed5962d07924aea928c38e8663c94",
+          "bytes": 1084,
+          "source_kind": "cached_module_notice"
+        }
+      ],
+      "license_text_status": "available_original_notices"
+    },
+    {
+      "name": "github.com/davecgh/go-spew",
+      "version": "v1.1.1",
+      "main": false,
+      "indirect": true,
+      "go_version": null,
+      "sum": "h1:vj9j/u1bqnvCEfJOwUhtlOARqs3+rkHYY13jYWTU97c=",
+      "go_mod_sum": "h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=",
+      "replacement": null,
+      "production_engine_graph": false,
+      "source_cached": true,
+      "files": [
+        {
+          "path": "licenses/dependencies/go/github.com_davecgh_go-spew@v1.1.1/LICENSE",
+          "sha256": "1b93a317849ee09d3d7e4f1d20c2b78ddb230b4becb12d7c224c927b9d470251",
+          "bytes": 766,
+          "source_kind": "cached_module_notice"
+        }
+      ],
+      "license_text_status": "available_original_notices"
+    },
+    {
+      "name": "github.com/dvyukov/go-fuzz",
+      "version": "v0.0.0-20210103155950-6a8e9d1f2415",
+      "main": false,
+      "indirect": true,
+      "go_version": null,
+      "sum": null,
+      "go_mod_sum": null,
+      "replacement": null,
+      "production_engine_graph": false,
+      "source_cached": false,
+      "files": [],
+      "license_text_status": "no_module_root_text_observed"
+    },
+    {
+      "name": "github.com/florianl/go-nfqueue/v2",
+      "version": "v2.1.0",
+      "main": false,
+      "indirect": true,
+      "go_version": "1.24.0",
+      "sum": "h1:Fywt30TY/evxyDySpXjxQ1jsRW7nQbLpOhELqpr4068=",
+      "go_mod_sum": "h1:8PKUM5rYoVFO5IZV1bifx4/b0jHAglKkHXr9PRwzi4Y=",
+      "replacement": null,
+      "production_engine_graph": true,
+      "source_cached": true,
+      "files": [
+        {
+          "path": "licenses/dependencies/go/github.com_florianl_go-nfqueue_v2@v2.1.0/LICENSE",
+          "sha256": "5425254065e61bfe5f0b686aebe1132b4a1596e0e14ede729cfc52cc3e187af6",
+          "bytes": 1108,
+          "source_kind": "cached_module_notice"
+        }
+      ],
+      "license_text_status": "available_original_notices"
+    },
+    {
+      "name": "github.com/fsnotify/fsnotify",
+      "version": "v1.9.0",
+      "main": false,
+      "indirect": true,
+      "go_version": "1.17",
+      "sum": "h1:2Ml+OJNzbYCTzsxtv8vKSFD9PbJjmhYF14k/jKC7S9k=",
+      "go_mod_sum": "h1:8jBTzvmWwFyi3Pb8djgCCO5IBqzKJ/Jwo8TRcHyHii0=",
+      "replacement": null,
+      "production_engine_graph": false,
+      "source_cached": true,
+      "files": [
+        {
+          "path": "licenses/dependencies/go/github.com_fsnotify_fsnotify@v1.9.0/LICENSE",
+          "sha256": "2dfbe6d2b5eb18b55148f3805d88648a09e0d17e38428123259afb08c8996e37",
+          "bytes": 1531,
+          "source_kind": "cached_module_notice"
+        }
+      ],
+      "license_text_status": "available_original_notices"
+    },
+    {
+      "name": "github.com/go-ole/go-ole",
+      "version": "v1.3.0",
+      "main": false,
+      "indirect": true,
+      "go_version": "1.12",
+      "sum": "h1:Dt6ye7+vXGIKZ7Xtk4s6/xVdGDQynvom7xCFEdWr6uE=",
+      "go_mod_sum": "h1:5LS6F96DhAwUc7C+1HLexzMXY1xGRSryjyPPKW6zv78=",
+      "replacement": null,
+      "production_engine_graph": false,
+      "source_cached": true,
+      "files": [
+        {
+          "path": "licenses/dependencies/go/github.com_go-ole_go-ole@v1.3.0/LICENSE",
+          "sha256": "d883dbca28769ff23dd4368a8edb7ad9f9f23a8f86adde2875c6e41a828aac62",
+          "bytes": 1119,
+          "source_kind": "cached_module_notice"
+        }
+      ],
+      "license_text_status": "available_original_notices"
+    },
+    {
+      "name": "github.com/google/btree",
+      "version": "v1.1.3",
+      "main": false,
+      "indirect": true,
+      "go_version": "1.18",
+      "sum": "h1:CVpQJjYgC4VbzxeGVHfvZrv1ctoYCAI8vbl07Fcxlyg=",
+      "go_mod_sum": "h1:qOPhT0dTNdNzV6Z/lhRX0YXUafgPLFUh+gZMl761Gm4=",
+      "replacement": null,
+      "production_engine_graph": true,
+      "source_cached": true,
+      "files": [
+        {
+          "path": "licenses/dependencies/go/github.com_google_btree@v1.1.3/LICENSE",
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+          "bytes": 11358,
+          "source_kind": "cached_module_notice"
+        }
+      ],
+      "license_text_status": "available_original_notices"
+    },
+    {
+      "name": "github.com/google/go-cmp",
+      "version": "v0.7.0",
+      "main": false,
+      "indirect": true,
+      "go_version": "1.21",
+      "sum": "h1:wk8382ETsv4JYUZwIsn6YpYiWiBsYLSJiTsyBybVuN8=",
+      "go_mod_sum": "h1:pXiqmnSA92OHEEa9HXL2W4E7lf9JzCmGVUdgjX3N/iU=",
+      "replacement": null,
+      "production_engine_graph": false,
+      "source_cached": true,
+      "files": [
+        {
+          "path": "licenses/dependencies/go/github.com_google_go-cmp@v0.7.0/LICENSE",
+          "sha256": "17b5d209ba8f9684257ecfcff87df6ceda6194143a8fbd074f29727cff6f0c40",
+          "bytes": 1479,
+          "source_kind": "cached_module_notice"
+        }
+      ],
+      "license_text_status": "available_original_notices"
+    },
+    {
+      "name": "github.com/gorilla/websocket",
+      "version": "v1.5.4-0.20240701034025-d67f41855da4",
+      "main": false,
+      "indirect": true,
+      "go_version": "1.20",
+      "sum": "h1:PYKzliEgITjLJoJqbV90S0YRaG8LNAsICH6fp6MApC0=",
+      "go_mod_sum": "h1:r4w70xmWCQKmi1ONH4KIaBptdivuRPyosB9RmPlGEwA=",
+      "replacement": null,
+      "production_engine_graph": true,
+      "source_cached": true,
+      "files": [
+        {
+          "path": "licenses/dependencies/go/github.com_gorilla_websocket@v1.5.4-0.20240701034025-d67f41855da4/LICENSE",
+          "sha256": "2be1b548b0387ca8948e1bb9434e709126904d15f622cc2d0d8e7f186e4d122d",
+          "bytes": 1312,
+          "source_kind": "cached_module_notice"
+        }
+      ],
+      "license_text_status": "available_original_notices"
+    },
+    {
+      "name": "github.com/jordanlewis/gcassert",
+      "version": "v0.0.0-20250430164644-389ef753e22e",
+      "main": false,
+      "indirect": true,
+      "go_version": null,
+      "sum": null,
+      "go_mod_sum": null,
+      "replacement": null,
+      "production_engine_graph": false,
+      "source_cached": false,
+      "files": [],
+      "license_text_status": "no_module_root_text_observed"
+    },
+    {
+      "name": "github.com/jsimonetti/rtnetlink/v2",
+      "version": "v2.2.0",
+      "main": false,
+      "indirect": true,
+      "go_version": "1.24.0",
+      "sum": "h1:/KfZ310gOAFrXXol5VwnFEt+ucldD/0dsSRZwpHCP9w=",
+      "go_mod_sum": "h1:lbjDHxC+5RJ08lzPeA90Ls2pEoId3F08MoEMlhfHxeI=",
+      "replacement": null,
+      "production_engine_graph": false,
+      "source_cached": true,
+      "files": [
+        {
+          "path": "licenses/dependencies/go/github.com_jsimonetti_rtnetlink_v2@v2.2.0/LICENSE.md",
+          "sha256": "1f61baf667aacf74c2d17abcfc0ba6e9267265460a508629307c08020dcae39c",
+          "bytes": 1085,
+          "source_kind": "cached_module_notice"
+        }
+      ],
+      "license_text_status": "available_original_notices"
+    },
+    {
+      "name": "github.com/klauspost/compress",
+      "version": "v1.20.2",
+      "main": false,
+      "indirect": true,
+      "go_version": "1.25",
+      "sum": "h1:v5tiZvm1KGLyg5d5oXdXe3lsSPrbEUiKoXGia//I7Qo=",
+      "go_mod_sum": "h1:LUdAzn7YLVvxLpc7y3V1m40wESHTgc1422pwwBSKYuI=",
+      "replacement": null,
+      "production_engine_graph": true,
+      "source_cached": true,
+      "files": [
+        {
+          "path": "licenses/dependencies/go/github.com_klauspost_compress@v1.20.2/LICENSE",
+          "sha256": "0d9e582ee4bff57bf1189c9e514e6da7ce277f9cd3bc2d488b22fbb39a6d87cf",
+          "bytes": 16733,
+          "source_kind": "cached_module_notice"
+        }
+      ],
+      "license_text_status": "available_original_notices"
+    },
+    {
+      "name": "github.com/mdlayher/netlink",
+      "version": "v1.11.2",
+      "main": false,
+      "indirect": true,
+      "go_version": "1.25.0",
+      "sum": "h1:HKh2jqe+omdSWcQ88nrT7INE61B0NXfiSPFdgL4YbNI=",
+      "go_mod_sum": "h1:uT2Yc/QLaZubzDpZIBi9d4GoeLwtp3x1AMeqSRrK2sA=",
+      "replacement": null,
+      "production_engine_graph": true,
+      "source_cached": true,
+      "files": [
+        {
+          "path": "licenses/dependencies/go/github.com_mdlayher_netlink@v1.11.2/LICENSE.md",
+          "sha256": "756eb71e459f59a9d187b8f6d09181157f8a5fb2b1d30ca359e1d7f35f91cb9d",
+          "bytes": 1075,
+          "source_kind": "cached_module_notice"
+        }
+      ],
+      "license_text_status": "available_original_notices"
+    },
+    {
+      "name": "github.com/mdlayher/socket",
+      "version": "v0.6.0",
+      "main": false,
+      "indirect": true,
+      "go_version": "1.25.0",
+      "sum": "h1:ScZPaAGyO1icQnbFrhPM8mnXyMu9qukC1K4ZoM2IQKU=",
+      "go_mod_sum": "h1:q7vozUAnxSqnjHc12Fik5yUKIzfZ8ITCfMkhOtE9z18=",
+      "replacement": null,
+      "production_engine_graph": true,
+      "source_cached": true,
+      "files": [
+        {
+          "path": "licenses/dependencies/go/github.com_mdlayher_socket@v0.6.0/LICENSE.md",
+          "sha256": "7ac20f598f63dfd35c7c6c3844073af0bebfa436cfe58b91af9ac17cd727ea42",
+          "bytes": 1070,
+          "source_kind": "cached_module_notice"
+        }
+      ],
+      "license_text_status": "available_original_notices"
+    },
+    {
+      "name": "github.com/metacubex/utls",
+      "version": "v1.8.7",
+      "main": false,
+      "indirect": true,
+      "go_version": "1.20",
+      "sum": "h1:Cp+yWkNTFkSihETgGWq34hlVFds5HpYWVOR1xovUVTs=",
+      "go_mod_sum": "h1:kncGGVhFaoGn5M3pFe3SXhZCzsbCJayNOH4UEqTKTko=",
+      "replacement": null,
+      "production_engine_graph": true,
+      "source_cached": true,
+      "files": [
+        {
+          "path": "licenses/dependencies/go/github.com_metacubex_utls@v1.8.7/LICENSE",
+          "sha256": "2d36597f7117c38b006835ae7f537487207d8ec407aa9d9980794b2030cbc067",
+          "bytes": 1479,
+          "source_kind": "cached_module_notice"
+        }
+      ],
+      "license_text_status": "available_original_notices"
+    },
+    {
+      "name": "github.com/opencontainers/runtime-spec",
+      "version": "v1.2.1",
+      "main": false,
+      "indirect": true,
+      "go_version": null,
+      "sum": null,
+      "go_mod_sum": null,
+      "replacement": null,
+      "production_engine_graph": false,
+      "source_cached": false,
+      "files": [],
+      "license_text_status": "no_module_root_text_observed"
+    },
+    {
+      "name": "github.com/pmezard/go-difflib",
+      "version": "v1.0.0",
+      "main": false,
+      "indirect": true,
+      "go_version": null,
+      "sum": "h1:4DBwDE0NGyQoBHbLQYPwSUPoCMWR5BEzIk/f1lZbAQM=",
+      "go_mod_sum": "h1:iKH77koFhYxTK1pcRnkKkqfTogsbg7gZNVY4sRDYZ/4=",
+      "replacement": null,
+      "production_engine_graph": false,
+      "source_cached": true,
+      "files": [
+        {
+          "path": "licenses/dependencies/go/github.com_pmezard_go-difflib@v1.0.0/LICENSE",
+          "sha256": "2eb550be6801c1ea434feba53bf6d12e7c71c90253e0a9de4a4f46cf88b56477",
+          "bytes": 1445,
+          "source_kind": "cached_module_notice"
+        }
+      ],
+      "license_text_status": "available_original_notices"
+    },
+    {
+      "name": "github.com/quic-go/qpack",
+      "version": "v0.6.0",
+      "main": false,
+      "indirect": true,
+      "go_version": "1.24",
+      "sum": "h1:g7W+BMYynC1LbYLSqRt8PBg5Tgwxn214ZZR34VIOjz8=",
+      "go_mod_sum": "h1:lUpLKChi8njB4ty2bFLX2x4gzDqXwUpaO1DP9qMDZII=",
+      "replacement": null,
+      "production_engine_graph": true,
+      "source_cached": true,
+      "files": [
+        {
+          "path": "licenses/dependencies/go/github.com_quic-go_qpack@v0.6.0/LICENSE.md",
+          "sha256": "1b6a897efd39b20b3cdce8cd306160d115dbded39d855ceeffe21dc11e4d53df",
+          "bytes": 1054,
+          "source_kind": "cached_module_notice"
+        }
+      ],
+      "license_text_status": "available_original_notices"
+    },
+    {
+      "name": "github.com/sagernet/fswatch",
+      "version": "v0.1.2",
+      "main": false,
+      "indirect": true,
+      "go_version": "1.20",
+      "sum": "h1:/TT7k4mkce1qFPxamLO842WjqBgbTBiXP2mlUjp9PFk=",
+      "go_mod_sum": "h1:5BpGmpUQVd3Mc5r313HRpvADHRg3/rKn5QbwFteB880=",
+      "replacement": null,
+      "production_engine_graph": false,
+      "source_cached": true,
+      "files": [
+        {
+          "path": "licenses/dependencies/go/github.com_sagernet_fswatch@v0.1.2/LICENSE",
+          "sha256": "2f02b7486bcfa90d115c71a20437f3906b6fd5bef81c5dc0efd341399e89d0fd",
+          "bytes": 674,
+          "source_kind": "cached_module_notice"
+        }
+      ],
+      "license_text_status": "available_original_notices"
+    },
+    {
+      "name": "github.com/sagernet/gvisor",
+      "version": "v0.0.0-20260727.0-sing-box-mod.1",
+      "main": false,
+      "indirect": false,
+      "go_version": "1.25.0",
+      "sum": "h1:IdQ7yTKkB2wv8txwshxUroPlO4npOYAV71xb7xQ7Lys=",
+      "go_mod_sum": "h1:9O3SQskYuCfdHNvHEsWuEAgoyKEF74PiWp4NsNUia8g=",
+      "replacement": null,
+      "production_engine_graph": true,
+      "source_cached": true,
+      "files": [
+        {
+          "path": "licenses/dependencies/go/github.com_sagernet_gvisor@v0.0.0-20260727.0-sing-box-mod.1/LICENSE",
+          "sha256": "0fbab5c58efbdf6d31e8085214f2dd821659c03d73cff3ed2b08e98826ea1cd9",
+          "bytes": 14110,
+          "source_kind": "cached_module_notice"
+        }
+      ],
+      "license_text_status": "available_original_notices"
+    },
+    {
+      "name": "github.com/sagernet/netlink",
+      "version": "v0.0.0-20240612041022-b9a21c07ac6a",
+      "main": false,
+      "indirect": true,
+      "go_version": "1.18",
+      "sum": "h1:ObwtHN2VpqE0ZNjr6sGeT00J8uU7JF4cNUdb44/Duis=",
+      "go_mod_sum": "h1:xLnfdiJbSp8rNqYEdIW/6eDO4mVoogml14Bh2hSiFpM=",
+      "replacement": null,
+      "production_engine_graph": true,
+      "source_cached": true,
+      "files": [
+        {
+          "path": "licenses/dependencies/go/github.com_sagernet_netlink@v0.0.0-20240612041022-b9a21c07ac6a/LICENSE",
+          "sha256": "04cf148229e562c643203d1ee8c43aae2022e5130e95ceb8ba8357a27c1a9abe",
+          "bytes": 10796,
+          "source_kind": "cached_module_notice"
+        }
+      ],
+      "license_text_status": "available_original_notices"
+    },
+    {
+      "name": "github.com/sagernet/nftables",
+      "version": "v0.3.0-mod.4",
+      "main": false,
+      "indirect": true,
+      "go_version": "1.21",
+      "sum": "h1:vnOtcDYeSXv2e5RoRuGH0lrpttQFJ8iC4ICS2nhlDSo=",
+      "go_mod_sum": "h1:8kslHG4VvYNihcco+i6uxIX7qbT8A56T0y5q7U44ZaQ=",
+      "replacement": null,
+      "production_engine_graph": true,
+      "source_cached": true,
+      "files": [
+        {
+          "path": "licenses/dependencies/go/github.com_sagernet_nftables@v0.3.0-mod.4/LICENSE",
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+          "bytes": 11358,
+          "source_kind": "cached_module_notice"
+        }
+      ],
+      "license_text_status": "available_original_notices"
+    },
+    {
+      "name": "github.com/sagernet/quic-go",
+      "version": "v0.61.0-sing-box-mod.7",
+      "main": false,
+      "indirect": false,
+      "go_version": "1.25.0",
+      "sum": null,
+      "go_mod_sum": null,
+      "replacement": "./third_party/Loft-Gateway/pkg/hyrakenquic",
+      "production_engine_graph": true,
+      "source_cached": true,
+      "files": [
+        {
+          "path": "loft-vpn-engine-go/third_party/Loft-Gateway/pkg/hyrakenquic/LICENSE",
+          "sha256": "77d0b7b53e8abb84cf4dd3f9945a7fdf27044240d2e8023966a721a9a46fe96e",
+          "bytes": 1091,
+          "source_kind": "owned_source"
+        }
+      ],
+      "license_text_status": "available_original_notices"
+    },
+    {
+      "name": "github.com/sagernet/sing",
+      "version": "v0.9.6-0.20260922013354-87c33f17688f",
+      "main": false,
+      "indirect": false,
+      "go_version": "1.25.0",
+      "sum": "h1:t2lyXQFJmCPsybxKqYE8YlfDIvxK9Z343HOvAX7pIKA=",
+      "go_mod_sum": "h1:K3Owt3xPhHugvlnlPPxZJ/exXdaJfEPOTNorGk4AXjo=",
+      "replacement": null,
+      "production_engine_graph": true,
+      "source_cached": true,
+      "files": [
+        {
+          "path": "licenses/dependencies/go/github.com_sagernet_sing@v0.9.6-0.20260922013354-87c33f17688f/LICENSE",
+          "sha256": "2f02b7486bcfa90d115c71a20437f3906b6fd5bef81c5dc0efd341399e89d0fd",
+          "bytes": 674,
+          "source_kind": "cached_module_notice"
+        }
+      ],
+      "license_text_status": "available_original_notices"
+    },
+    {
+      "name": "github.com/sagernet/sing-tun",
+      "version": "v0.9.6-0.20260924001923-ddaa4ca25e3b",
+      "main": false,
+      "indirect": false,
+      "go_version": "1.25.0",
+      "sum": null,
+      "go_mod_sum": null,
+      "replacement": "./third_party/sing-tun",
+      "production_engine_graph": true,
+      "source_cached": true,
+      "files": [
+        {
+          "path": "loft-vpn-engine-go/third_party/sing-tun/LICENSE",
+          "sha256": "2f02b7486bcfa90d115c71a20437f3906b6fd5bef81c5dc0efd341399e89d0fd",
+          "bytes": 674,
+          "source_kind": "owned_source"
+        }
+      ],
+      "license_text_status": "available_original_notices"
+    },
+    {
+      "name": "github.com/sagernet/smux",
+      "version": "v1.5.50-sing-box-mod.1",
+      "main": false,
+      "indirect": true,
+      "go_version": null,
+      "sum": null,
+      "go_mod_sum": null,
+      "replacement": null,
+      "production_engine_graph": false,
+      "source_cached": false,
+      "files": [],
+      "license_text_status": "no_module_root_text_observed"
+    },
+    {
+      "name": "github.com/stretchr/testify",
+      "version": "v1.11.1",
+      "main": false,
+      "indirect": true,
+      "go_version": "1.17",
+      "sum": "h1:7s2iGBzp5EwR7/aIZr8ao5+dra3wiQyKjjFuvgVKu7U=",
+      "go_mod_sum": "h1:wZwfW3scLgRK+23gO65QZefKpKQRnfz6sD981Nm4B6U=",
+      "replacement": null,
+      "production_engine_graph": false,
+      "source_cached": true,
+      "files": [
+        {
+          "path": "licenses/dependencies/go/github.com_stretchr_testify@v1.11.1/LICENSE",
+          "sha256": "f8e536c1c7b695810427095dc85f5f80d44ff7c10535e8a9486cf393e2599189",
+          "bytes": 1103,
+          "source_kind": "cached_module_notice"
+        }
+      ],
+      "license_text_status": "available_original_notices"
+    },
+    {
+      "name": "github.com/vishvananda/netns",
+      "version": "v0.0.4",
+      "main": false,
+      "indirect": true,
+      "go_version": "1.17",
+      "sum": "h1:Oeaw1EM2JMxD51g9uhtC0D7erkIjgmj8+JZc26m1YX8=",
+      "go_mod_sum": "h1:SpkAiCQRtJ6TvvxPnOSyH3BMl6unz3xZlaprSwhNNJM=",
+      "replacement": null,
+      "production_engine_graph": true,
+      "source_cached": true,
+      "files": [
+        {
+          "path": "licenses/dependencies/go/github.com_vishvananda_netns@v0.0.4/LICENSE",
+          "sha256": "04cf148229e562c643203d1ee8c43aae2022e5130e95ceb8ba8357a27c1a9abe",
+          "bytes": 10796,
+          "source_kind": "cached_module_notice"
+        }
+      ],
+      "license_text_status": "available_original_notices"
+    },
+    {
+      "name": "github.com/xyproto/randomstring",
+      "version": "v1.0.5",
+      "main": false,
+      "indirect": true,
+      "go_version": "1.17",
+      "sum": "h1:YtlWPoRdgMu3NZtP45drfy1GKoojuR7hmRcnhZqKjWU=",
+      "go_mod_sum": "h1:rgmS5DeNXLivK7YprL0pY+lTuhNQW3iGxZ18UQApw/E=",
+      "replacement": null,
+      "production_engine_graph": false,
+      "source_cached": true,
+      "files": [
+        {
+          "path": "licenses/dependencies/go/github.com_xyproto_randomstring@v1.0.5/LICENSE",
+          "sha256": "600fd527a502cc31df79186bf50db4ed680ec5f57e4ac628e54cbfaa4c8140f2",
+          "bytes": 1466,
+          "source_kind": "cached_module_notice"
+        }
+      ],
+      "license_text_status": "available_original_notices"
+    },
+    {
+      "name": "github.com/yuin/goldmark",
+      "version": "v1.4.13",
+      "main": false,
+      "indirect": true,
+      "go_version": null,
+      "sum": null,
+      "go_mod_sum": null,
+      "replacement": null,
+      "production_engine_graph": false,
+      "source_cached": false,
+      "files": [],
+      "license_text_status": "no_module_root_text_observed"
+    },
+    {
+      "name": "go.uber.org/mock",
+      "version": "v0.5.2",
+      "main": false,
+      "indirect": true,
+      "go_version": null,
+      "sum": null,
+      "go_mod_sum": null,
+      "replacement": null,
+      "production_engine_graph": false,
+      "source_cached": false,
+      "files": [],
+      "license_text_status": "no_module_root_text_observed"
+    },
+    {
+      "name": "go4.org/netipx",
+      "version": "v0.0.0-20231129151722-fdeea329fbba",
+      "main": false,
+      "indirect": true,
+      "go_version": "1.18",
+      "sum": "h1:0b9z3AuHCjxk0x/opv64kcgZLBseWJUpBw5I82+2U4M=",
+      "go_mod_sum": "h1:PLyyIXexvUFg3Owu6p/WfdlivPbZJsZdgWZlrGope/Y=",
+      "replacement": null,
+      "production_engine_graph": true,
+      "source_cached": true,
+      "files": [
+        {
+          "path": "licenses/dependencies/go/go4.org_netipx@v0.0.0-20231129151722-fdeea329fbba/LICENSE",
+          "sha256": "1bfc4f32f4ec8ca8fce54bd2d97784f003786753a69a78ca74ffae1574037fb9",
+          "bytes": 1487,
+          "source_kind": "cached_module_notice"
+        }
+      ],
+      "license_text_status": "available_original_notices"
+    },
+    {
+      "name": "golang.org/x/crypto",
+      "version": "v0.60.0",
+      "main": false,
+      "indirect": true,
+      "go_version": "1.26.0",
+      "sum": "h1:ZZMKc4TJTB73XU6H3cfAlI5bOWTnn47DUwAop52Vv/I=",
+      "go_mod_sum": "h1:NhOHI5RBk/SM9yMD4GtHS6kNo+dnvAWYDXffMinM6+U=",
+      "replacement": null,
+      "production_engine_graph": true,
+      "source_cached": true,
+      "files": [
+        {
+          "path": "licenses/dependencies/go/golang.org_x_crypto@v0.60.0/LICENSE",
+          "sha256": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad",
+          "bytes": 1453,
+          "source_kind": "cached_module_notice"
+        },
+        {
+          "path": "licenses/dependencies/go/golang.org_x_crypto@v0.60.0/PATENTS",
+          "sha256": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc",
+          "bytes": 1303,
+          "source_kind": "cached_module_notice"
+        }
+      ],
+      "license_text_status": "available_original_notices"
+    },
+    {
+      "name": "golang.org/x/exp",
+      "version": "v0.0.0-20250711185948-6ae5c78190dc",
+      "main": false,
+      "indirect": true,
+      "go_version": "1.23.0",
+      "sum": "h1:TS73t7x3KarrNd5qAipmspBDS1rkMcgVG/fS1aRb4Rc=",
+      "go_mod_sum": "h1:A+z0yzpGtvnG90cToK5n2tu8UJVP2XUATh+r+sfOOOc=",
+      "replacement": null,
+      "production_engine_graph": true,
+      "source_cached": true,
+      "files": [
+        {
+          "path": "licenses/dependencies/go/golang.org_x_exp@v0.0.0-20250711185948-6ae5c78190dc/LICENSE",
+          "sha256": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad",
+          "bytes": 1453,
+          "source_kind": "cached_module_notice"
+        },
+        {
+          "path": "licenses/dependencies/go/golang.org_x_exp@v0.0.0-20250711185948-6ae5c78190dc/PATENTS",
+          "sha256": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc",
+          "bytes": 1303,
+          "source_kind": "cached_module_notice"
+        }
+      ],
+      "license_text_status": "available_original_notices"
+    },
+    {
+      "name": "golang.org/x/exp/shiny",
+      "version": "v0.0.0-20261113113407-e3970619a1a4",
+      "main": false,
+      "indirect": true,
+      "go_version": null,
+      "sum": null,
+      "go_mod_sum": null,
+      "replacement": null,
+      "production_engine_graph": false,
+      "source_cached": false,
+      "files": [],
+      "license_text_status": "no_module_root_text_observed"
+    },
+    {
+      "name": "golang.org/x/exp/typeparams",
+      "version": "v0.0.0-20231108232855-2478ac86f678",
+      "main": false,
+      "indirect": true,
+      "go_version": null,
+      "sum": null,
+      "go_mod_sum": null,
+      "replacement": null,
+      "production_engine_graph": false,
+      "source_cached": false,
+      "files": [],
+      "license_text_status": "no_module_root_text_observed"
+    },
+    {
+      "name": "golang.org/x/image",
+      "version": "v0.48.0",
+      "main": false,
+      "indirect": true,
+      "go_version": null,
+      "sum": null,
+      "go_mod_sum": null,
+      "replacement": null,
+      "production_engine_graph": false,
+      "source_cached": false,
+      "files": [],
+      "license_text_status": "no_module_root_text_observed"
+    },
+    {
+      "name": "golang.org/x/mobile",
+      "version": "v0.0.0-20261117202452-47699113848a",
+      "main": false,
+      "indirect": true,
+      "go_version": "1.26.0",
+      "sum": "h1:jYIfLfiCY1/N6kWqBdUak4c1kMN0vKnoQypLZqbGqv4=",
+      "go_mod_sum": "h1:1CQzXnNaNFpaGQOu1QBn5fRZ42ceIiowGw2aQ0I36G4=",
+      "replacement": null,
+      "production_engine_graph": false,
+      "source_cached": true,
+      "files": [
+        {
+          "path": "licenses/dependencies/go/golang.org_x_mobile@v0.0.0-20261117202452-47699113848a/LICENSE",
+          "sha256": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad",
+          "bytes": 1453,
+          "source_kind": "cached_module_notice"
+        },
+        {
+          "path": "licenses/dependencies/go/golang.org_x_mobile@v0.0.0-20261117202452-47699113848a/PATENTS",
+          "sha256": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc",
+          "bytes": 1303,
+          "source_kind": "cached_module_notice"
+        }
+      ],
+      "license_text_status": "available_original_notices"
+    },
+    {
+      "name": "golang.org/x/mod",
+      "version": "v0.43.0",
+      "main": false,
+      "indirect": true,
+      "go_version": "1.26.0",
+      "sum": "h1:MFuq5J6s35W9D3IjkwyWc9vHh0nENOrt5K8Iof4ofmg=",
+      "go_mod_sum": "h1:4ec1JnuyBz5+FIVhg86UsA39YG8BpnrZdJYSNHmGzHY=",
+      "replacement": null,
+      "production_engine_graph": false,
+      "source_cached": true,
+      "files": [
+        {
+          "path": "licenses/dependencies/go/golang.org_x_mod@v0.43.0/LICENSE",
+          "sha256": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad",
+          "bytes": 1453,
+          "source_kind": "cached_module_notice"
+        },
+        {
+          "path": "licenses/dependencies/go/golang.org_x_mod@v0.43.0/PATENTS",
+          "sha256": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc",
+          "bytes": 1303,
+          "source_kind": "cached_module_notice"
+        }
+      ],
+      "license_text_status": "available_original_notices"
+    },
+    {
+      "name": "golang.org/x/net",
+      "version": "v0.64.0",
+      "main": false,
+      "indirect": false,
+      "go_version": "1.26.0",
+      "sum": "h1:53ifrhEzp+ONK30skBCpjs0ucZyn/eIpWUhqQQjrFNM=",
+      "go_mod_sum": "h1:gOcQcV4PHo2QhD63hJ2d6hB5KrznRWNqYXmFsfIVSWc=",
+      "replacement": null,
+      "production_engine_graph": true,
+      "source_cached": true,
+      "files": [
+        {
+          "path": "licenses/dependencies/go/golang.org_x_net@v0.64.0/LICENSE",
+          "sha256": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad",
+          "bytes": 1453,
+          "source_kind": "cached_module_notice"
+        },
+        {
+          "path": "licenses/dependencies/go/golang.org_x_net@v0.64.0/PATENTS",
+          "sha256": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc",
+          "bytes": 1303,
+          "source_kind": "cached_module_notice"
+        }
+      ],
+      "license_text_status": "available_original_notices"
+    },
+    {
+      "name": "golang.org/x/sync",
+      "version": "v0.25.0",
+      "main": false,
+      "indirect": true,
+      "go_version": "1.26.0",
+      "sum": "h1:dJnifr0nMV8/SBnBvdo4eSGGnrc3O4FFx6IqvtLcmRs=",
+      "go_mod_sum": "h1:sUUOizhqBxiL6pEWpqNLUiaJn1ShEbZ6BBqskPbjZm0=",
+      "replacement": null,
+      "production_engine_graph": true,
+      "source_cached": true,
+      "files": [
+        {
+          "path": "licenses/dependencies/go/golang.org_x_sync@v0.25.0/LICENSE",
+          "sha256": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad",
+          "bytes": 1453,
+          "source_kind": "cached_module_notice"
+        },
+        {
+          "path": "licenses/dependencies/go/golang.org_x_sync@v0.25.0/PATENTS",
+          "sha256": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc",
+          "bytes": 1303,
+          "source_kind": "cached_module_notice"
+        }
+      ],
+      "license_text_status": "available_original_notices"
+    },
+    {
+      "name": "golang.org/x/sys",
+      "version": "v0.50.0",
+      "main": false,
+      "indirect": false,
+      "go_version": "1.26.0",
+      "sum": "h1:dkKZEFTEKaLr1sjhs0WiKqoi8Jj5nHbS3Njmx1UoMJs=",
+      "go_mod_sum": "h1:hNLxWAXmnKAxqDtdwIYC4bM9oQPEecfsnNMuSxOs3og=",
+      "replacement": null,
+      "production_engine_graph": true,
+      "source_cached": true,
+      "files": [
+        {
+          "path": "licenses/dependencies/go/golang.org_x_sys@v0.50.0/LICENSE",
+          "sha256": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad",
+          "bytes": 1453,
+          "source_kind": "cached_module_notice"
+        },
+        {
+          "path": "licenses/dependencies/go/golang.org_x_sys@v0.50.0/PATENTS",
+          "sha256": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc",
+          "bytes": 1303,
+          "source_kind": "cached_module_notice"
+        }
+      ],
+      "license_text_status": "available_original_notices"
+    },
+    {
+      "name": "golang.org/x/telemetry",
+      "version": "v0.0.0-20261116191925-e77a43154acb",
+      "main": false,
+      "indirect": true,
+      "go_version": null,
+      "sum": null,
+      "go_mod_sum": null,
+      "replacement": null,
+      "production_engine_graph": false,
+      "source_cached": false,
+      "files": [],
+      "license_text_status": "no_module_root_text_observed"
+    },
+    {
+      "name": "golang.org/x/term",
+      "version": "v0.48.0",
+      "main": false,
+      "indirect": true,
+      "go_version": null,
+      "sum": null,
+      "go_mod_sum": null,
+      "replacement": null,
+      "production_engine_graph": false,
+      "source_cached": false,
+      "files": [],
+      "license_text_status": "no_module_root_text_observed"
+    },
+    {
+      "name": "golang.org/x/text",
+      "version": "v0.44.0",
+      "main": false,
+      "indirect": true,
+      "go_version": "1.26.0",
+      "sum": "h1:YItdp/mQNGnsmrgpcdA5yQ3bnRxCfo/Tj/iByGW9GGo=",
+      "go_mod_sum": "h1:S4FR1waQ9LbjQTls97SyRjDaUUVkaM+cXwwuG/G+MwY=",
+      "replacement": null,
+      "production_engine_graph": true,
+      "source_cached": true,
+      "files": [
+        {
+          "path": "licenses/dependencies/go/golang.org_x_text@v0.44.0/LICENSE",
+          "sha256": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad",
+          "bytes": 1453,
+          "source_kind": "cached_module_notice"
+        },
+        {
+          "path": "licenses/dependencies/go/golang.org_x_text@v0.44.0/PATENTS",
+          "sha256": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc",
+          "bytes": 1303,
+          "source_kind": "cached_module_notice"
+        }
+      ],
+      "license_text_status": "available_original_notices"
+    },
+    {
+      "name": "golang.org/x/time",
+      "version": "v0.15.0",
+      "main": false,
+      "indirect": true,
+      "go_version": "1.25.0",
+      "sum": "h1:bbrp8t3bGUeFOx08pvsMYRTCVSMk89u4tKbNOZbp88U=",
+      "go_mod_sum": "h1:Y4YMaQmXwGQZoFaVFk4YpCt4FLQMYKZe9oeV/f4MSno=",
+      "replacement": null,
+      "production_engine_graph": true,
+      "source_cached": true,
+      "files": [
+        {
+          "path": "licenses/dependencies/go/golang.org_x_time@v0.15.0/LICENSE",
+          "sha256": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad",
+          "bytes": 1453,
+          "source_kind": "cached_module_notice"
+        },
+        {
+          "path": "licenses/dependencies/go/golang.org_x_time@v0.15.0/PATENTS",
+          "sha256": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc",
+          "bytes": 1303,
+          "source_kind": "cached_module_notice"
+        }
+      ],
+      "license_text_status": "available_original_notices"
+    },
+    {
+      "name": "golang.org/x/tools",
+      "version": "v0.53.0",
+      "main": false,
+      "indirect": true,
+      "go_version": "1.26.0",
+      "sum": "h1:T3bIVp3zjHG9/aEiFk6BXxFh5/Vcbk7JA5hRq1cG8IU=",
+      "go_mod_sum": "h1:vg+Vrb7y5mTTtxZLTdbTK8G745wcaLcsCtgCWgQONCI=",
+      "replacement": null,
+      "production_engine_graph": false,
+      "source_cached": true,
+      "files": [
+        {
+          "path": "licenses/dependencies/go/golang.org_x_tools@v0.53.0/LICENSE",
+          "sha256": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad",
+          "bytes": 1453,
+          "source_kind": "cached_module_notice"
+        },
+        {
+          "path": "licenses/dependencies/go/golang.org_x_tools@v0.53.0/PATENTS",
+          "sha256": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc",
+          "bytes": 1303,
+          "source_kind": "cached_module_notice"
+        }
+      ],
+      "license_text_status": "available_original_notices"
+    },
+    {
+      "name": "golang.org/x/tools/go/expect",
+      "version": "v0.1.1-deprecated",
+      "main": false,
+      "indirect": true,
+      "go_version": "1.23.0",
+      "sum": "h1:jpBZDwmgPhXsKZC6WhL20P4b/wmnpsEAGHaNy0n/rJM=",
+      "go_mod_sum": "h1:eihoPOH+FgIqa3FpoTwguz/bVUSGBlGQU67vpBeOrBY=",
+      "replacement": null,
+      "production_engine_graph": false,
+      "source_cached": true,
+      "files": [
+        {
+          "path": "licenses/dependencies/go/golang.org_x_tools_go_expect@v0.1.1-deprecated/LICENSE",
+          "sha256": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad",
+          "bytes": 1453,
+          "source_kind": "cached_module_notice"
+        }
+      ],
+      "license_text_status": "available_original_notices"
+    },
+    {
+      "name": "golang.org/x/tools/go/packages/packagestest",
+      "version": "v0.1.1-deprecated",
+      "main": false,
+      "indirect": true,
+      "go_version": "1.23.0",
+      "sum": "h1:1h2MnaIAIXISqTFKdENegdpAgUXz6NrPEsbIeWaBRvM=",
+      "go_mod_sum": "h1:RVAQXBGNv1ib0J382/DPCRS/BPnsGebyM1Gj5VSDpG8=",
+      "replacement": null,
+      "production_engine_graph": false,
+      "source_cached": true,
+      "files": [
+        {
+          "path": "licenses/dependencies/go/golang.org_x_tools_go_packages_packagestest@v0.1.1-deprecated/LICENSE",
+          "sha256": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad",
+          "bytes": 1453,
+          "source_kind": "cached_module_notice"
+        }
+      ],
+      "license_text_status": "available_original_notices"
+    },
+    {
+      "name": "google.golang.org/protobuf",
+      "version": "v1.36.11",
+      "main": false,
+      "indirect": true,
+      "go_version": null,
+      "sum": null,
+      "go_mod_sum": null,
+      "replacement": null,
+      "production_engine_graph": false,
+      "source_cached": false,
+      "files": [],
+      "license_text_status": "no_module_root_text_observed"
+    },
+    {
+      "name": "gopkg.in/yaml.v3",
+      "version": "v3.0.1",
+      "main": false,
+      "indirect": true,
+      "go_version": null,
+      "sum": "h1:fxVm/GzAzEWqLHuvctI91KS9hhNmmWOoWu0XTYJS7CA=",
+      "go_mod_sum": "h1:K4uyk7z7BCEPqu6E+C64Yfv1cQ7kz7rIZviUmN+EgEM=",
+      "replacement": null,
+      "production_engine_graph": false,
+      "source_cached": true,
+      "files": [
+        {
+          "path": "licenses/dependencies/go/gopkg.in_yaml.v3@v3.0.1/LICENSE",
+          "sha256": "d18f6323b71b0b768bb5e9616e36da390fbd39369a81807cca352de4e4e6aa0b",
+          "bytes": 2151,
+          "source_kind": "cached_module_notice"
+        },
+        {
+          "path": "licenses/dependencies/go/gopkg.in_yaml.v3@v3.0.1/NOTICE",
+          "sha256": "f6c2dd3a67b576eafb89b80200b8b1627230bf3821a0c14cb99a22ac19107d00",
+          "bytes": 560,
+          "source_kind": "cached_module_notice"
+        }
+      ],
+      "license_text_status": "available_original_notices"
+    },
+    {
+      "name": "honnef.co/go/tools",
+      "version": "v0.6.1",
+      "main": false,
+      "indirect": true,
+      "go_version": null,
+      "sum": null,
+      "go_mod_sum": null,
+      "replacement": null,
+      "production_engine_graph": false,
+      "source_cached": false,
+      "files": [],
+      "license_text_status": "no_module_root_text_observed"
+    },
+    {
+      "name": "loft.local/ghostx-core",
+      "version": "v0.0.0",
+      "main": false,
+      "indirect": false,
+      "go_version": "1.27.4",
+      "sum": null,
+      "go_mod_sum": null,
+      "replacement": "./third_party/Loft-Gateway/GhostX-core-main",
+      "production_engine_graph": true,
+      "source_cached": true,
+      "files": [
+        {
+          "path": "loft-vpn-engine-go/third_party/Loft-Gateway/GhostX-core-main/LICENSE",
+          "sha256": "650d5e3b99a446fb38e820fa87a49562e0c79eab868fff58618ac487a58e554c",
+          "bytes": 791,
+          "source_kind": "owned_source"
+        }
+      ],
+      "license_text_status": "available_original_notices"
+    },
+    {
+      "name": "loft.local/hydra",
+      "version": "v0.0.0",
+      "main": false,
+      "indirect": false,
+      "go_version": "1.26.0",
+      "sum": null,
+      "go_mod_sum": null,
+      "replacement": "./third_party/Loft-Gateway/modules/firewall/hydra",
+      "production_engine_graph": true,
+      "source_cached": true,
+      "files": [],
+      "license_text_status": "no_module_root_text_observed"
+    },
+    {
+      "name": "loft.local/hyrakennw",
+      "version": "v0.0.0",
+      "main": false,
+      "indirect": false,
+      "go_version": "1.26.0",
+      "sum": null,
+      "go_mod_sum": null,
+      "replacement": "./third_party/Loft-Gateway/pkg/hyrakennw",
+      "production_engine_graph": true,
+      "source_cached": true,
+      "files": [
+        {
+          "path": "loft-vpn-engine-go/third_party/Loft-Gateway/pkg/hyrakennw/LICENSE.opensnell.md",
+          "sha256": "982b4aa12f1eeb169feae72ae5ada1443e608343f29ccee0ce5ee58f21b1a851",
+          "bytes": 32196,
+          "source_kind": "owned_source"
+        }
+      ],
+      "license_text_status": "available_original_notices"
+    },
+    {
+      "name": "loft.local/hyrakenpro",
+      "version": "v0.0.0",
+      "main": false,
+      "indirect": false,
+      "go_version": "1.26.0",
+      "sum": null,
+      "go_mod_sum": null,
+      "replacement": "./third_party/Loft-Gateway/pkg/hyrakenpro",
+      "production_engine_graph": true,
+      "source_cached": true,
+      "files": [],
+      "license_text_status": "no_module_root_text_observed"
+    },
+    {
+      "name": "loft.local/hyrakenx",
+      "version": "v0.0.0",
+      "main": false,
+      "indirect": false,
+      "go_version": "1.26.0",
+      "sum": null,
+      "go_mod_sum": null,
+      "replacement": "./third_party/Loft-Gateway/modules/hyrakenx",
+      "production_engine_graph": true,
+      "source_cached": true,
+      "files": [],
+      "license_text_status": "no_module_root_text_observed"
+    },
+    {
+      "name": "loft.local/trafficprofile",
+      "version": "v0.0.0",
+      "main": false,
+      "indirect": false,
+      "go_version": "1.26.0",
+      "sum": null,
+      "go_mod_sum": null,
+      "replacement": "./third_party/Loft-Gateway/pkg/trafficprofile",
+      "production_engine_graph": true,
+      "source_cached": true,
+      "files": [],
+      "license_text_status": "no_module_root_text_observed"
+    },
+    {
+      "name": "mvdan.cc/gofumpt",
+      "version": "v0.9.2",
+      "main": false,
+      "indirect": true,
+      "go_version": null,
+      "sum": null,
+      "go_mod_sum": null,
+      "replacement": null,
+      "production_engine_graph": false,
+      "source_cached": false,
+      "files": [],
+      "license_text_status": "no_module_root_text_observed"
+    }
+  ],
+  "local_snapshot_files": [
+    {
+      "path": "loft-vpn-engine-go/third_party/Loft-Gateway/GhostX-core-main/LICENSE",
+      "sha256": "650d5e3b99a446fb38e820fa87a49562e0c79eab868fff58618ac487a58e554c",
+      "bytes": 791,
+      "source_kind": "owned_snapshot"
+    },
+    {
+      "path": "loft-vpn-engine-go/third_party/Loft-Gateway/GhostX-core-main/transport/hyraken/THIRD_PARTY_NOTICES.md",
+      "sha256": "ffb73958317b716cf27df4a565113df24c86865320dffb30ae8a079456e7abce",
+      "bytes": 4993,
+      "source_kind": "owned_snapshot"
+    },
+    {
+      "path": "loft-vpn-engine-go/third_party/Loft-Gateway/modules/hyrakenx/THIRD_PARTY_NOTICES.md",
+      "sha256": "4178564ac41cdba1b6d1cba938f6334a7dcd492bf390fed468d9159c2b1801b1",
+      "bytes": 652,
+      "source_kind": "owned_snapshot"
+    },
+    {
+      "path": "loft-vpn-engine-go/third_party/Loft-Gateway/pkg/hyrakennw/LICENSE.opensnell.md",
+      "sha256": "982b4aa12f1eeb169feae72ae5ada1443e608343f29ccee0ce5ee58f21b1a851",
+      "bytes": 32196,
+      "source_kind": "owned_snapshot"
+    },
+    {
+      "path": "loft-vpn-engine-go/third_party/Loft-Gateway/pkg/hyrakennw/mux/LICENSE",
+      "sha256": "4d853d6e64790ccada70727c25334c50529b25ce57048129aaf6f8b0f2208516",
+      "bytes": 1067,
+      "source_kind": "owned_snapshot"
+    },
+    {
+      "path": "loft-vpn-engine-go/third_party/Loft-Gateway/pkg/hyrakenpro/THIRD_PARTY_NOTICES.md",
+      "sha256": "8bb6d43a2aebec663cfb67f95f9b99b497bae117f2c3a4da67c26a7af3890f2d",
+      "bytes": 5779,
+      "source_kind": "owned_snapshot"
+    },
+    {
+      "path": "loft-vpn-engine-go/third_party/Loft-Gateway/pkg/hyrakenquic/LICENSE",
+      "sha256": "77d0b7b53e8abb84cf4dd3f9945a7fdf27044240d2e8023966a721a9a46fe96e",
+      "bytes": 1091,
+      "source_kind": "owned_snapshot"
+    },
+    {
+      "path": "loft-vpn-engine-go/third_party/Loft-Gateway/pkg/hyrakenquic/assets/LICENSE.md",
+      "sha256": "2c8d4ff4244edf09d99dcd428d278e47a059d24f0030b38c1ab38e93b1c8030c",
+      "bytes": 1413,
+      "source_kind": "owned_snapshot"
+    },
+    {
+      "path": "loft-vpn-engine-go/third_party/sing-tun/LICENSE",
+      "sha256": "2f02b7486bcfa90d115c71a20437f3906b6fd5bef81c5dc0efd341399e89d0fd",
+      "bytes": 674,
+      "source_kind": "owned_snapshot"
+    }
+  ],
+  "unresolved_components": [
+    "net.aptist.loft/loft-vpn-engine-go",
+    "github.com/BurntSushi/toml",
+    "github.com/dvyukov/go-fuzz",
+    "github.com/jordanlewis/gcassert",
+    "github.com/opencontainers/runtime-spec",
+    "github.com/sagernet/smux",
+    "github.com/yuin/goldmark",
+    "go.uber.org/mock",
+    "golang.org/x/exp/shiny",
+    "golang.org/x/exp/typeparams",
+    "golang.org/x/image",
+    "golang.org/x/telemetry",
+    "golang.org/x/term",
+    "google.golang.org/protobuf",
+    "honnef.co/go/tools",
+    "loft.local/hydra",
+    "loft.local/hyrakenpro",
+    "loft.local/hyrakenx",
+    "loft.local/trafficprofile",
+    "mvdan.cc/gofumpt"
+  ],
+  "checksum_scope": "Go's observed locked graph and locally available module notices; owned replacements use SOURCE-LOCK",
+  "not_a_binary_reachability_claim": true,
+  "not_a_legal_certification": true,
+  "limitations": [
+    "Modules absent from the production engine graph may be tools, tests or platform-specific graph inputs.",
+    "A missing module-root license is not inferred from its name; original source headers and owned aggregate notices remain applicable."
+  ]
+}

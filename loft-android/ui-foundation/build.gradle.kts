@@ -12,5 +12,8 @@ kotlin {
     jvmToolchain(21)
     compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
 }
-dependencies { testImplementation("junit:junit:4.13.2") }
+dependencies {
+    implementation("org.jsoup:jsoup:1.24.1")
+    testImplementation("junit:junit:4.13.2")
+}
 tasks.test { useJUnit() }

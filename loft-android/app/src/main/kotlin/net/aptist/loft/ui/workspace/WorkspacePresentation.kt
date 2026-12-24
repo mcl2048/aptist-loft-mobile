@@ -38,7 +38,7 @@ internal data class WorkspaceUiState(
 )
 
 /** Presentation-only projection. Rust owns credentials, transcript and all admission. */
-internal class WorkspacePresentation(private val client: CoreServiceClient) {
+internal class WorkspacePresentation(private val client: CoreServiceClient, private val onMessages: () -> Unit) {
     private val coroutine = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val mutable = MutableStateFlow(WorkspaceUiState())
     val ui: StateFlow<WorkspaceUiState> = mutable
@@ -378,6 +378,7 @@ internal class WorkspacePresentation(private val client: CoreServiceClient) {
         command(input) { result ->
             val value = result.optJSONObject("value") ?: return@command
             val data = value.optJSONArray("data") ?: return@command
+            if (!older) onMessages()
             val old = mutable.value.pingMessages
             val expected = epoch
             mutable.value = mutable.value.copy(busy = true)

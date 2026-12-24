@@ -1,6 +1,17 @@
 # LOFT framework requirement status
 
-The current0.1.16-LYNX task adds Hyraken N(W), native passport navigation and Gateway8.0.99 X/Pro synchronization. [Current report](../report/loftmobile-1223-01.md) records matching source/build/artifact/runtime scope. The table below retains historical framework checkpoints; they are not relabeled as current-device acceptance.
+The current0.1.17-LYNX task refines native navigation, durable node selection, excluded-app routing and safe complete mail, and synchronizes explicit multipath/Bond/FEC with completed Gateway04. [Current report](../report/loftmobile-1224-01.md) records actual source/build/artifact scope and incomplete source/device prerequisites. The tables below retain historical checkpoints; they are not relabeled as current-device acceptance.
+
+| Current requested outcome | Implemented and observed | Remaining acceptance |
+| --- | --- | --- |
+| Latest X/Pro/N(W) | Completed/pushed Gateway04;516 sources/25 owned paths/349 blobs/seven trees; explicit three-carrier Bond/FEC,335 normal/335 race cases | Production peer/device execution, independent radios and transparent path migration are not claimed |
+| Native refinement | Ordinary-theme Overview/turns, directory-only controls, TOTP icon, Mail/Ping order, gray/black launcher, retired session-receipts page | Actual physical/Fold/keyboard/TalkBack rendering remains unexecuted |
+| Remember node | SQLCipher explicit choice, atomic removal, complete-catalog metadata and separate active node | Handset upgrade/restart execution is separate |
+| Excluded apps | Explicit modes, old allowlist preservation, schema5-compatible fallback, shared-UID/owner/lockdown admission and actual Builder mode | Physical direct UID, DNS, work-profile and lockdown paths are unexecuted |
+| Mail/Ping indications | Rust successful-read discoveries, silent baseline, bounded history/exact ack and private channels | Background subscription/provider and actual device display are unavailable |
+| Complete HTML | Hub full-body endpoint, immutable instance/chunks, native text/tables, no active/resource engine | WordPress omits >16KiB and may retain reconstructed content; arbitrary original CSS/MIME fidelity is not delivered |
+| Long-connection resources | Real N(W)/DNS allocation reductions; liveness/protection/Stop preserved | Handset PSS/CPU/battery/Doze/72-hour remain unmeasured |
+| Release | Rust218, Go335 normal/race, APP170/foundation143, Python49, ARM64/native/Release and signed candidate; Hub updated | Independent assembled audit was provider-blocked; no current Android execution receipt |
 
 | Requirement | Implementation / owner | Verified boundary and remaining work |
 | --- | --- | --- |

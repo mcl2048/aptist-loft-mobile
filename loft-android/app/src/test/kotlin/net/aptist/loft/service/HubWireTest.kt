@@ -12,6 +12,7 @@ import java.io.IOException
 
 class HubWireTest {
     private val profile = HubSnapshot(
+        messageIndicators = emptyList(),
         generation = 1u, origin = "https://hub.invalid", issuer = "https://idp.invalid/api/idp",
         mailSupported = true, notesDiscoveryRequired = false, transactionPending = false,
         session = HubSession("subject", "guest@example.invalid", true, true, 60u, durable = true),
@@ -19,6 +20,26 @@ class HubWireTest {
     )
     private val row = HubMailSummary("a".repeat(64), "Example Sender", "Example Recipient", "Review", "2026-01-01T00:00:00Z",
         false, "inbox", 1u, 100u)
+
+    @Test fun strictBodyAndDiscoveryFramesRejectMixedVersionsAndScope() {
+        val revision = "e".repeat(64)
+        val item = net.aptist.loft.core.generated.MessageIndicator("ping", revision, 4uL, 3u, 1u)
+        val body = net.aptist.loft.core.generated.MailBodyChunk(row.id, revision, 0u, 3u, byteArrayOf(1, 2, 3), null, ULong.MAX_VALUE)
+        val descriptor = net.aptist.loft.core.generated.MailBodyDescriptor(row.id, revision,
+            net.aptist.loft.core.generated.MailBodyKind.TEXT, 3u, false, ULong.MAX_VALUE)
+        val encoded = HubWire.encode(HubResult(profile.copy(messageIndicators = listOf(item)), mailChunk = body))
+        val decoded = HubWire.decode(encoded)
+        assertEquals(item, decoded.snapshot.messageIndicators.single())
+        assertArrayEquals(body.data, decoded.mailChunk?.data)
+        assertEquals(ULong.MAX_VALUE, decoded.mailChunk?.instanceId)
+        val bodyFrame = HubWire.decode(HubWire.encode(HubResult(profile, mailBody = descriptor))).mailBody
+        assertEquals(descriptor, bodyFrame)
+        assertThrows(IOException::class.java) { HubWire.decode(encoded.apply { this[0] = 10 }) }
+        assertThrows(IOException::class.java) { HubWire.encode(HubResult(profile, mailChunk = body.copy(nextOffset = 3u))) }
+        assertThrows(IOException::class.java) { HubWire.encode(HubResult(profile, mailChunk = body.copy(instanceId = 0uL))) }
+        assertThrows(IOException::class.java) { HubWire.encode(HubResult(profile, mailBody = descriptor.copy(instanceId = 0uL))) }
+        assertThrows(IOException::class.java) { HubWire.encode(HubResult(profile.copy(messageIndicators = listOf(item, item)))) }
+    }
 
     @Test fun userMailRetainsOriginalReadStatusAndPageCursor() {
         val page = HubMailPage("inbox", listOf(row), "next")
@@ -42,7 +63,7 @@ class HubWireTest {
             mailAccess = false, mailAvailable = false, expiresInSeconds = 0u,
         ), notesDiscoveryRequired = true)
         val encoded = HubWire.encode(HubResult(identityOnly))
-        assertEquals(10, encoded.first().toInt())
+        assertEquals(11, encoded.first().toInt())
         val projected = HubWire.decode(encoded).snapshot
         assertTrue(projected.notesDiscoveryRequired)
         val restored = checkNotNull(projected.session)

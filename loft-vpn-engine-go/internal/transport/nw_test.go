@@ -107,6 +107,11 @@ func TestNWCarriers(t *testing.T) {
 					t.Fatal(err)
 				}
 				clear(buf)
+				if size == nw.MaxPacket {
+					if count, _, err := packet.ReadFrom(buf[:size-1]); err != io.ErrShortBuffer || count != 0 {
+						t.Fatalf("short buffer consumed reply: %d %v", count, err)
+					}
+				}
 				count, addr, err = packet.ReadFrom(buf)
 				if err != nil || count != size || addr.String() != nwDestination || !bytes.Equal(buf[:count], body) {
 					t.Fatalf("reply %d: %v", count, err)

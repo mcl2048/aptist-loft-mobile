@@ -46,6 +46,8 @@ fn large_core() -> CoreState {
     policy.hydra.padding_gap_max_records = 64;
     core.set_network_privacy_policy(policy, core.snapshot().generation)
         .unwrap();
+    core.select_node(core.snapshot().nodes[49].id.clone())
+        .unwrap();
     core
 }
 
@@ -66,20 +68,19 @@ fn encode_policy(policy: &NetworkPrivacyPolicy) -> serde_json::Value {
 }
 
 fn encode_snapshot(snapshot: CoreSnapshot) -> String {
-    let nodes: Vec<_> = snapshot
-        .nodes
-        .iter()
-        .map(|node| {
-            json!({
-                "id": node.id, "label": node.label, "protocol": "SOCKS5", "endpoint": node.endpoint,
-                "udpMin": node.udp_min, "udpMax": node.udp_max,
-                "credentialMaterialPresent": node.credential_material_present,
-            })
+    let encode_node = |node: &loft_core::NodeSummary| {
+        json!({
+            "id": node.id, "label": node.label, "protocol": "SOCKS5", "endpoint": node.endpoint,
+            "udpMin": node.udp_min, "udpMax": node.udp_max,
+            "credentialMaterialPresent": node.credential_material_present,
         })
-        .collect();
+    };
+    let nodes: Vec<_> = snapshot.nodes.iter().map(encode_node).collect();
+    let selected = snapshot.selected_node.as_ref().map(encode_node);
     let applied = snapshot.applied_routing.as_ref().map(|routing| {
         json!({
             "enabled": routing.enabled, "packageNames": routing.package_names,
+            "routingMode": format!("{:?}",routing.routing_mode).to_uppercase(),
             "ipv6Policy": "BLOCKED_IN_VPN",
         })
     });
@@ -103,6 +104,7 @@ fn encode_snapshot(snapshot: CoreSnapshot) -> String {
         "schemaVersion": snapshot.schema_version, "coreVersion": snapshot.core_version,
         "nodes": nodes, "nodeCount": snapshot.node_count, "serverAddress": snapshot.server_address,
         "serverVerified": snapshot.server_verified, "routingEnabled": snapshot.routing_enabled,
+        "selectedNode":selected, "routingMode":format!("{:?}",snapshot.routing_mode).to_uppercase(),
         "selectedApps": snapshot.selected_apps, "connectionState": state,
         "generation": snapshot.generation, "connectionAttemptId": snapshot.connection_attempt_id,
         "activeNodeId": snapshot.active_node_id, "appliedRouting": applied,
@@ -138,6 +140,7 @@ fn maximum_draft_and_applied_scope_fit_the_real_byte_array_frame() {
     ticket.take_raw_node().unwrap();
     core.mark_vpn_ready(VpnReadyReceipt {
         attempt_id: ticket.attempt_id(),
+        routing_mode: ticket.routing_mode(),
         transport_ready: true,
         authenticated: true,
         tun_ready: true,

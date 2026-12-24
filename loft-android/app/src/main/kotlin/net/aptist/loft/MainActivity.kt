@@ -61,6 +61,14 @@ class MainActivity : AppCompatActivity() {
     private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
         model.refreshNotificationAccess(); launchVpnPermission()
     }
+    private val messagePermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+        model.refreshNotificationAccess()
+    }
+    internal fun enableMessageNotifications() {
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            messagePermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
     private val hubExport = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         model.finishHubExport(result.data?.data.takeIf { result.resultCode == RESULT_OK })
     }
@@ -73,7 +81,7 @@ class MainActivity : AppCompatActivity() {
         window.decorView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
         model = ViewModelProvider(this)[LoftViewModel::class.java]
         LoftNotificationChannels.ensure(this)
-        if (intent?.action == LoftNotificationChannels.OPEN_MAIL) model.navigate(Page.MAIL)
+        if (savedInstanceState == null) openNotification(intent?.action)
         setSensitivePage(model.ui.value.presentation.navigation.page)
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -119,7 +127,13 @@ class MainActivity : AppCompatActivity() {
     }
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent); setIntent(intent)
-        if (intent.action == LoftNotificationChannels.OPEN_MAIL) model.navigate(Page.MAIL)
+        openNotification(intent.action)
+    }
+    private fun openNotification(action: String?) {
+        when (action) {
+            LoftNotificationChannels.OPEN_MAIL -> model.navigate(Page.MAIL)
+            LoftNotificationChannels.OPEN_PING -> model.navigate(Page.PING)
+        }
     }
 
     fun setSensitivePage(page: Page) {

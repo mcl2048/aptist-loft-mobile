@@ -1,61 +1,77 @@
 package net.aptist.loft.ui
 
-import android.graphics.Color
-import android.graphics.Typeface
-import android.graphics.drawable.ColorDrawable
-import android.text.Html
-import android.text.SpannableStringBuilder
-import android.text.style.ImageSpan
-import android.text.style.RelativeSizeSpan
-import android.text.style.StrikethroughSpan
-import android.text.style.StyleSpan
-import android.text.style.SubscriptSpan
-import android.text.style.SuperscriptSpan
-import android.text.style.TypefaceSpan
-import android.text.style.UnderlineSpan
+import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import net.aptist.loft.foundation.MailDocument
+import net.aptist.loft.foundation.MailRow
+import net.aptist.loft.foundation.MailRun
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.BaselineShift
 import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.unit.em
 
 internal fun formatMailBody(html: String?, plain: String): AnnotatedString {
     if (html.isNullOrBlank()) return AnnotatedString(plain)
-    // Parse text and typography locally. Ignore URL, color and image spans supplied by the message.
-    val formatted = runCatching {
-        val parsed = SpannableStringBuilder(Html.fromHtml(html, Html.FROM_HTML_MODE_COMPACT,
-            { ColorDrawable(Color.TRANSPARENT) }, null))
-        parsed.getSpans(0, parsed.length, ImageSpan::class.java)
-            .sortedByDescending(parsed::getSpanStart)
-            .forEach { image -> parsed.delete(parsed.getSpanStart(image), parsed.getSpanEnd(image)) }
-        buildAnnotatedString {
-            append(parsed.toString())
-            parsed.getSpans(0, parsed.length, Any::class.java).forEach { span ->
-                val start = parsed.getSpanStart(span)
-                val end = parsed.getSpanEnd(span)
-                val style = when (span) {
-                    is StyleSpan -> when (span.style) {
-                        Typeface.BOLD -> SpanStyle(fontWeight = FontWeight.Bold)
-                        Typeface.ITALIC -> SpanStyle(fontStyle = FontStyle.Italic)
-                        Typeface.BOLD_ITALIC -> SpanStyle(fontWeight = FontWeight.Bold, fontStyle = FontStyle.Italic)
-                        else -> null
-                    }
-                    is TypefaceSpan -> span.family?.takeIf { it.equals("monospace", ignoreCase = true) }
-                        ?.let { SpanStyle(fontFamily = FontFamily.Monospace) }
-                    is UnderlineSpan -> SpanStyle(textDecoration = TextDecoration.Underline)
-                    is StrikethroughSpan -> SpanStyle(textDecoration = TextDecoration.LineThrough)
-                    is RelativeSizeSpan -> SpanStyle(fontSize = span.sizeChange.coerceIn(1f, 1.6f).em)
-                    is SuperscriptSpan -> SpanStyle(baselineShift = BaselineShift.Superscript)
-                    is SubscriptSpan -> SpanStyle(baselineShift = BaselineShift.Subscript)
-                    else -> null
-                }
-                if (style != null && start >= 0 && end > start) addStyle(style, start, end)
+    val rows = runCatching { MailDocument.html(html) }.getOrNull().orEmpty()
+    return buildAnnotatedString {
+        rows.forEach { row ->
+            row.cells.forEach { append(styledCell(it)) }
+            append("\n")
+        }
+    }.takeIf { it.text.isNotBlank() } ?: AnnotatedString(plain)
+}
+
+private fun styledCell(runs: List<MailRun>) = buildAnnotatedString {
+    runs.forEach { run ->
+        val start = length
+        append(run.text)
+        addStyle(SpanStyle(
+            fontWeight = if (run.bold) FontWeight.Bold else null,
+            fontStyle = if (run.italic) FontStyle.Italic else null,
+            fontFamily = if (run.monospace) FontFamily.Monospace else null,
+            textDecoration = when {
+                run.underline && run.strike -> TextDecoration.combine(listOf(TextDecoration.Underline, TextDecoration.LineThrough))
+                run.underline -> TextDecoration.Underline
+                run.strike -> TextDecoration.LineThrough
+                else -> null
+            },
+        ), start, length)
+    }
+}
+
+@Composable
+internal fun MailBodyRow(row: MailRow, open: (String) -> Unit) {
+    val target = row.destination
+    if (target != null) {
+        LinkButton(onClick = { open(target) }) { Text(target) }
+        return
+    }
+    SelectionContainer {
+        val horizontal = if (row.table || row.pre) Modifier.horizontalScroll(rememberScrollState()) else Modifier
+        Row(horizontal.padding(start = if (row.quote) 14.dp else 0.dp)) {
+            row.cells.forEach { runs ->
+                val text = remember(runs) { styledCell(runs) }
+                val frame = if (row.table) Modifier.width(196.dp).border(1.dp, LocalLoftColors.current.divider).padding(8.dp)
+                    else if (row.heading) Modifier.semantics { heading() } else Modifier
+                Text(text, frame, style = if (row.heading) MaterialTheme.typography.titleLarge else MaterialTheme.typography.bodyLarge,
+                    color = if (row.quote) LocalLoftColors.current.secondaryText else MaterialTheme.colorScheme.onSurface)
             }
         }
-    }.getOrNull()
-    return formatted?.takeIf { it.text.isNotBlank() } ?: AnnotatedString(plain)
+    }
 }

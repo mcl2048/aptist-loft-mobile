@@ -16,6 +16,7 @@ use zeroize::Zeroizing;
 mod certificates;
 mod hub;
 mod import;
+mod messages;
 mod notes;
 mod origin;
 mod persistence;
@@ -35,6 +36,7 @@ pub use hub::{
     HubReceipt, HubRequest, HubSession, HubSnapshot,
 };
 pub use import::{MAX_NODE_INPUT_BYTES, MAX_NODE_LABEL_BYTES};
+pub use messages::{MailBodyChunk, MailBodyDescriptor, MailBodyKind, MessageIndicator};
 pub use notes::{
     NOTES_IMAGE_LIMIT, NoteDetail, NoteSummary, NoteTag, NotesDraft, NotesPage, NotesSyncReceipt,
     NotesSyncStatus, NotesSyncStep,
@@ -56,8 +58,8 @@ pub use vault::{
     VaultReveal, VaultSyncReceipt, VaultSyncStep,
 };
 pub use vpn::{
-    AppliedRouting, Ipv6Policy, VpnBlockedReceipt, VpnFailure, VpnReadyReceipt, VpnStartTicket,
-    VpnStoppedReceipt,
+    AppliedRouting, Ipv6Policy, RoutingMode, VpnBlockedReceipt, VpnFailure, VpnReadyReceipt,
+    VpnStartTicket, VpnStoppedReceipt,
 };
 pub use wp_snapshot::{
     WP_SNAPSHOT_BYTES, WP_SNAPSHOT_CHUNK, WP_SNAPSHOT_ITEM_BYTES, WP_SNAPSHOT_RECORDS,
@@ -179,6 +181,8 @@ pub struct CoreSnapshot {
     pub network_privacy_policy_epoch: u64,
     pub applied_network_privacy: Option<AppliedNetworkPrivacy>,
     pub network_privacy_enforcement: NetworkPrivacyEnforcement,
+    pub routing_mode: RoutingMode,
+    pub selected_node: Option<NodeSummary>,
 }
 
 struct NodeEntry {
@@ -191,6 +195,7 @@ struct NodeEntry {
 /// A synchronous business-state owner. Configuration can be committed through its local repository port.
 pub struct CoreState {
     nodes: Vec<NodeEntry>,
+    selected_node: Option<u64>,
     retained_node_bytes: usize,
     next_node_id: u64,
     local: LocalSettings,
@@ -199,6 +204,7 @@ pub struct CoreState {
     generation: u64,
     vpn: vpn::VpnLifecycle,
     hub: hub::HubState,
+    messages: messages::State,
     wp_account: wp_account::State,
     workspace: workspace::State,
     protection: protection::Protection,
@@ -231,6 +237,7 @@ impl CoreState {
     pub fn with_stop_signal(stop_signal: Arc<AtomicBool>) -> Self {
         Self {
             nodes: Vec::new(),
+            selected_node: None,
             retained_node_bytes: 0,
             next_node_id: 1,
             local: LocalSettings::default(),
@@ -239,6 +246,7 @@ impl CoreState {
             generation: 0,
             vpn: vpn::VpnLifecycle::default(),
             hub: hub::HubState::default(),
+            messages: messages::State::default(),
             wp_account: wp_account::State::default(),
             workspace: workspace::State::default(),
             protection: protection::Protection::default(),
@@ -259,7 +267,7 @@ impl CoreState {
             self.vpn.state
         };
         CoreSnapshot {
-            schema_version: 2,
+            schema_version: 3,
             core_version: concat!(env!("CARGO_PKG_VERSION"), "-LYNX").into(),
             nodes: self
                 .nodes
@@ -270,8 +278,13 @@ impl CoreState {
             node_count: self.nodes.len() as u32,
             server_address: self.local.server_candidate.clone(),
             server_verified: false,
-            routing_enabled: self.local.routing_enabled,
-            selected_apps: self.local.selected_apps.clone(),
+            routing_enabled: self.local.routing_mode() != RoutingMode::Full,
+            routing_mode: self.local.routing_mode(),
+            selected_apps: self.local.routing_packages().to_vec(),
+            selected_node: self
+                .selected_node
+                .and_then(|id| self.nodes.iter().find(|node| node.id == id))
+                .map(|node| node.summary.clone()),
             connection_state,
             generation: self.generation,
             connection_attempt_id: self.vpn.current_attempt_id,
@@ -391,6 +404,24 @@ impl CoreState {
         Ok((charge, retained))
     }
 
+    pub fn select_node(&mut self, node_id: String) -> Result<(), CoreError> {
+        self.require_local_config()?;
+        validate_node_id(&node_id)?;
+        let id = self
+            .nodes
+            .iter()
+            .find(|node| node.summary.id == node_id)
+            .ok_or(CoreError::NodeNotFound)?
+            .id;
+        if self.selected_node != Some(id) {
+            let generation = self.next_generation()?;
+            self.commit_local(generation, LocalConfigEdit::SelectNode { id })?;
+            self.selected_node = Some(id);
+            self.generation = generation;
+        }
+        Ok(())
+    }
+
     pub fn remove_node(&mut self, id: String) -> Result<(), CoreError> {
         self.require_local_config()?;
         validate_node_id(&id)?;
@@ -414,7 +445,10 @@ impl CoreState {
                 id: self.nodes[position].id,
             },
         )?;
-        self.nodes.remove(position);
+        let removed = self.nodes.remove(position);
+        if self.selected_node == Some(removed.id) {
+            self.selected_node = None;
+        }
         self.retained_node_bytes = retained;
         self.generation = generation;
         Ok(())
@@ -437,6 +471,7 @@ impl CoreState {
             },
         )?;
         self.hub.change_candidate();
+        self.refresh_message_scope();
         Ok(origin)
     }
 
@@ -454,6 +489,7 @@ impl CoreState {
             },
         )?;
         self.hub.change_candidate();
+        self.refresh_message_scope();
         Ok(())
     }
 
@@ -468,7 +504,10 @@ impl CoreState {
         if enabled && selected_apps.is_empty() {
             return Err(CoreError::EmptyRoutingSelection);
         }
-        if self.local.routing_enabled == enabled && self.local.selected_apps == selected_apps {
+        if self.local.excluded_apps.is_none()
+            && self.local.routing_enabled == enabled
+            && self.local.selected_apps == selected_apps
+        {
             return Ok(());
         }
         let generation = self.next_generation()?;
@@ -476,7 +515,32 @@ impl CoreState {
             generation,
             LocalSettings {
                 routing_enabled: enabled,
+                excluded_apps: None,
                 selected_apps,
+                ..self.local.clone()
+            },
+        )
+    }
+
+    pub fn set_excluded_apps(
+        &mut self,
+        enabled: bool,
+        packages: Vec<String>,
+    ) -> Result<(), CoreError> {
+        self.require_local_config()?;
+        let excluded_apps = enabled.then_some(normalize_packages(packages)?);
+        if self.local.excluded_apps == excluded_apps
+            && !self.local.routing_enabled
+            && self.local.selected_apps.is_empty()
+        {
+            return Ok(());
+        }
+        self.commit_local_settings(
+            self.next_generation()?,
+            LocalSettings {
+                routing_enabled: false,
+                selected_apps: Vec::new(),
+                excluded_apps,
                 ..self.local.clone()
             },
         )

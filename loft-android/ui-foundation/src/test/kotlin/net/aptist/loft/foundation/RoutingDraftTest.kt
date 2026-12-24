@@ -17,10 +17,9 @@ class RoutingDraftTest {
         assertTrue(selected.toggle(visible, "net.example.alpha.helper").selectedPackages.isEmpty())
     }
 
-    // Catches sending an empty allowed-app list, which Android would treat as all apps.
-    @Test fun enabledEmptySelectionCannotBeSubmitted() {
+    @Test fun emptyExclusionIsExplicitFullCapture() {
         val draft = RoutingDraft.from(false, emptySet()).withEnabled(true)
-        assertEquals(DraftProblem.EMPTY_SELECTION, (draft.submission(visible) as RoutingSubmission.Invalid).problem)
+        assertTrue(draft.submission(visible) is RoutingSubmission.Ready)
     }
 
     // Catches applying an app that disappeared after the picker was opened.
@@ -29,6 +28,15 @@ class RoutingDraftTest {
         val result = draft.submission(visible.filterNot { it.packageName == "net.example.beta" })
         assertEquals(DraftProblem.APP_UNAVAILABLE, (result as RoutingSubmission.Invalid).problem)
         assertEquals(setOf("net.example.beta"), draft.selectedPackages)
+    }
+
+    @Test fun rejectsOwnerUidAndKeepsLegacyAndExclusionCommandsDistinct() {
+        val draft = RoutingDraft.from(false, emptySet()).withEnabled(true).toggle(visible, "net.example.alpha.helper")
+        assertEquals(DraftProblem.OWNER_UID, (draft.submission(visible, 11001) as RoutingSubmission.Invalid).problem)
+        val command = (draft.submission(visible, 11002) as RoutingSubmission.Ready).command
+        assertTrue(ControlCodec.decode(ControlCodec.encode(command)) is CoreCommand.SetExcludedApps)
+        assertTrue(ControlCodec.decode(ControlCodec.encode(CoreCommand.SetRouting(true, command.packageNames))) is CoreCommand.SetRouting)
+        assertEquals("node-2", (ControlCodec.decode(ControlCodec.encode(CoreCommand.SelectNode("node-2"))) as CoreCommand.SelectNode).id)
     }
 
     @Test fun unchangedDraftDoesNotEmitACommand() {

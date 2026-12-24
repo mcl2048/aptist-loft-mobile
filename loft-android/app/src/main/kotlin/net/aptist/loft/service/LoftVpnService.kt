@@ -15,6 +15,7 @@ import android.os.ParcelFileDescriptor
 import net.aptist.loft.MainActivity
 import net.aptist.loft.R
 import net.aptist.loft.core.generated.VpnFailure
+import net.aptist.loft.core.generated.RoutingMode
 import net.aptist.loft.foundation.ForegroundPublication
 
 data class EstablishedTun(val descriptor: ParcelFileDescriptor, val receipt: PlatformTunReceipt)
@@ -44,7 +45,7 @@ class LoftVpnService : VpnService() {
         }
         return START_NOT_STICKY
     }
-    fun establishTun(network: Network, enabled: Boolean, packages: List<String>): EstablishedTun {
+    fun establishTun(network: Network, mode: RoutingMode, packages: List<String>): EstablishedTun {
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         // The service setter requires an established VPN. Initial configuration:
         // https://android.googlesource.com/platform/frameworks/base/+/refs/tags/android-10.0.0_r1/core/java/android/net/VpnService.java
@@ -54,11 +55,19 @@ class LoftVpnService : VpnService() {
             .addRoute("0.0.0.0", 0).addDnsServer(VpnPolicy.SYNTHETIC_DNS).setBlocking(false)
         // No IPv6 address/route/allowFamily: Android blocks this family in the
         // effective UID scope. The Go packet adapter also rejects IPv6.
-        if (enabled) { require(packages.isNotEmpty()); packages.forEach { builder.addAllowedApplication(it) } }
+        require(packages.isEmpty() || !isLockdownEnabled)
+        when (mode) {
+            RoutingMode.FULL -> require(packages.isEmpty())
+            RoutingMode.ALLOWLIST -> {
+                require(packages.isNotEmpty())
+                packages.forEach { builder.addAllowedApplication(it) }
+            }
+            RoutingMode.EXCLUDE -> packages.forEach { builder.addDisallowedApplication(it) }
+        }
         val descriptor = builder.establish() ?: throw IllegalStateException("TUN_ESTABLISH_FAILED")
         // These confirm the successfully established Builder configuration. UID
         // identity is rechecked separately; this is not a kernel attestation.
-        return EstablishedTun(descriptor, PlatformTunReceipt(true, true, true))
+        return EstablishedTun(descriptor, PlatformTunReceipt(true, true, true, mode))
     }
     fun retainForeground(token: Any) = foreground.retain(token)
     fun show(frame: SnapshotFrame, token: Any) {

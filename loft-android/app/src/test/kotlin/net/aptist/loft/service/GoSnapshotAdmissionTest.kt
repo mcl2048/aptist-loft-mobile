@@ -28,10 +28,10 @@ class GoSnapshotAdmissionTest {
         privacy = running().privacy.copy(enforcementActive = false, dnsProtectionEnforced = false,
             webrtcProtectionEnforced = false, ipv6DropActive = false, dnsSyntheticCount = 4L))
 
-    private fun connectedMetadata(ready: Boolean) = SnapshotFrame(CoreSnapshot(2u, "0.1.2-LYNX", emptyList(), 0u,
+    private fun connectedMetadata(ready: Boolean) = SnapshotFrame(CoreSnapshot(3u, "0.1.2-LYNX", emptyList(), 0u,
         null, false, false, emptyList(), ConnectionState.CONNECTED, 1uL, 1uL, "test-node",
-        AppliedRouting(false, emptyList(), Ipv6Policy.BLOCKED_IN_VPN), null, NetworkPrivacyFixtures.policy(), 1uL,
-        NetworkPrivacyFixtures.applied(), NetworkPrivacyEnforcement.ACTIVE), "engine", ready, 1uL, true, false, false)
+        AppliedRouting(false, emptyList(), Ipv6Policy.BLOCKED_IN_VPN, RoutingMode.FULL), null, NetworkPrivacyFixtures.policy(), 1uL,
+        NetworkPrivacyFixtures.applied(), NetworkPrivacyEnforcement.ACTIVE, RoutingMode.FULL, null), "engine", ready, 1uL, true, false, false)
 
     // Reproduces delayed startup captures invalidating an accepted Ready frame.
     @Test fun lateStartupCannotEraseReadyAndBreakTheActualSnapshotEncoder() {

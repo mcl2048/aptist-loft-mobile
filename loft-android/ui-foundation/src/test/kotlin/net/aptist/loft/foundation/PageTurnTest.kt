@@ -9,11 +9,11 @@ class PageTurnTest {
     @Test fun turnsUseCurrentRailNotRegistrationOrPageOrdinals() {
         val custom = ModuleCatalog.rail(true, listOf("mail", "vpn", "audit"))
         val navigation = NavigationState(page = Page.NODE_DETAILS)
-        assertEquals(Page.AUDIT, navigation.adjacentPage(PageTurn.NEXT, custom))
-        assertEquals(Page.MAIL, navigation.adjacentPage(PageTurn.PREVIOUS, custom))
+        assertEquals(Page.WELCOME, navigation.adjacentPage(PageTurn.NEXT, custom))
+        assertEquals(Page.PING, navigation.adjacentPage(PageTurn.PREVIOUS, custom))
         assertEquals(Page.NODES, NavigationState().adjacentPage(PageTurn.NEXT, rail))
-        assertEquals(Page.TOTP, NavigationState(Page.SHIELD).adjacentPage(PageTurn.NEXT, rail))
-        assertEquals(Page.SETTINGS, NavigationState(Page.AUDIT).adjacentPage(PageTurn.NEXT, rail))
+        assertEquals(Page.PING, NavigationState(Page.SHIELD).adjacentPage(PageTurn.NEXT, rail))
+        assertEquals(Page.SETTINGS, NavigationState(Page.NOTES).adjacentPage(PageTurn.NEXT, rail))
     }
 
     @Test fun endsOverlaysAndAbsentModulesCannotTurn() {

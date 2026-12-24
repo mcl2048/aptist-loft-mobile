@@ -1,11 +1,11 @@
 package net.aptist.loft.foundation
 
 data class VisibleApp(val packageName: String, val label: String, val uid: Int)
-enum class DraftProblem { EMPTY_SELECTION, APP_UNAVAILABLE, TOO_MANY_APPS }
+enum class DraftProblem { OWNER_UID, APP_UNAVAILABLE, TOO_MANY_APPS }
 sealed interface RoutingSubmission {
     data object Unchanged : RoutingSubmission
     data class Invalid(val problem: DraftProblem) : RoutingSubmission
-    data class Ready(val command: CoreCommand.SetRouting) : RoutingSubmission
+    data class Ready(val command: CoreCommand.SetExcludedApps) : RoutingSubmission
 }
 
 @ConsistentCopyVisibility
@@ -23,14 +23,16 @@ data class RoutingDraft private constructor(
         val selection = if (packageName in selectedPackages) selectedPackages - group else if (app != null) selectedPackages + group else selectedPackages
         return copy(selectedPackages = selection.toSet())
     }
-    fun submission(visible: List<VisibleApp>): RoutingSubmission {
+    fun submission(visible: List<VisibleApp>, ownerUid: Int? = null): RoutingSubmission {
         if (!dirty) return RoutingSubmission.Unchanged
         if (selectedPackages.size > 100) return RoutingSubmission.Invalid(DraftProblem.TOO_MANY_APPS)
-        if (enabled && selectedPackages.isEmpty()) return RoutingSubmission.Invalid(DraftProblem.EMPTY_SELECTION)
+        if (enabled && visible.any { it.uid == ownerUid && it.packageName in selectedPackages }) {
+            return RoutingSubmission.Invalid(DraftProblem.OWNER_UID)
+        }
         if (enabled && selectedPackages.any { selected -> visible.none { it.packageName == selected } }) {
             return RoutingSubmission.Invalid(DraftProblem.APP_UNAVAILABLE)
         }
-        return RoutingSubmission.Ready(CoreCommand.SetRouting(enabled, selectedPackages.sorted()))
+        return RoutingSubmission.Ready(CoreCommand.SetExcludedApps(enabled, if (enabled) selectedPackages.sorted() else emptyList()))
     }
     companion object {
         fun from(enabled: Boolean, packages: Set<String>) = RoutingDraft(enabled, packages.toSet(), enabled, packages.toSet())

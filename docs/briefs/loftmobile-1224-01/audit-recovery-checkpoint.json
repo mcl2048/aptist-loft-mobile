@@ -1,0 +1,33 @@
+{
+  "task": "loftmobile-1224-01 independent initial audit",
+  "profile_requested": "Anyrouter-me",
+  "model_requested": "gpt-6.1-sol",
+  "reasoning_effort_requested": "max",
+  "failure_category": "policy",
+  "typed_failure": "CyberPolicy",
+  "http_status": null,
+  "fresh_session_candidate": false,
+  "recovery_attempt_used": false,
+  "retry_decision": "No retry or account/model fallback; independent assembled audit remains incomplete",
+  "completed_evidence": [
+    "cached JVM MailDocument/MailAssembly checks reported by worker",
+    "compiled CoreState repeated-identical-body late clear reproducer reported by worker",
+    "expiry revocation regression reported passing"
+  ],
+  "artifacts": [
+    "tmp/loftmobile-1224-01/audit/core_races.rs",
+    "tmp/loftmobile-1224-01/audit/run_core.py"
+  ],
+  "remaining": "Independent source/assembled Android/Go review; actual owner-instance implementation is separately authorized task work",
+  "uncertain_tool_effects": "No worker source edits reported; evidence artifact existence will be inspected; provider stopped before final audit deliverable",
+  "viki_observation": {
+    "profile": "viki-profile-anyrouter-me",
+    "model": "gpt-6.1-sol",
+    "reasoning_effort": "max"
+  },
+  "old_worker_stopped": true,
+  "artifacts_observed": {
+    "tmp/loftmobile-1224-01/audit/core_races.rs": true,
+    "tmp/loftmobile-1224-01/audit/run_core.py": true
+  }
+}

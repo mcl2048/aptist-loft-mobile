@@ -150,6 +150,20 @@ impl SqlCipherStore {
             (0, 0) if allow_create => initialize(&transaction)?,
             _ => return Err(CoreError::StorageRecoveryRequired),
         }
+        transaction
+            .execute_batch(
+                "
+            CREATE TABLE IF NOT EXISTS local_choice (
+                singleton INTEGER PRIMARY KEY CHECK(singleton=1),
+                node BLOB NOT NULL CHECK(length(node)=8)
+            ) STRICT;
+            CREATE TABLE IF NOT EXISTS local_exclusions (
+                singleton INTEGER PRIMARY KEY CHECK(singleton=1),
+                generation BLOB NOT NULL CHECK(length(generation)=8),
+                packages BLOB NOT NULL CHECK(length(packages) BETWEEN 2 AND 8192)
+            ) STRICT;",
+            )
+            .map_err(sql_error)?;
         transaction.commit().map_err(sql_error)?;
         Ok(Self { connection })
     }
@@ -283,7 +297,11 @@ impl LocalConfigStore for SqlCipherStore {
     fn load_config(&self) -> Result<LoadedLocalConfig, CoreError> {
         self.connection
             .query_row(
-                "SELECT generation, next_node_id, settings FROM local_config WHERE singleton = 1",
+                "SELECT config.generation, next_node_id, settings, choice.node, exclusions.packages
+                FROM local_config AS config
+                LEFT JOIN local_choice AS choice ON choice.singleton=config.singleton
+                LEFT JOIN local_exclusions AS exclusions ON exclusions.singleton=config.singleton AND exclusions.generation=config.generation
+                WHERE config.singleton = 1",
                 [],
                 |row| {
                     let blob = row.get_ref(2)?.as_blob()?;
@@ -292,10 +310,25 @@ impl LocalConfigStore for SqlCipherStore {
                     } else {
                         None
                     };
+                    let mut settings: LocalSettings = settings.ok_or(Error::InvalidQuery)?;
+                    if row.get_ref(4)? != rusqlite::types::ValueRef::Null {
+                        let bytes = row.get_ref(4)?.as_blob()?;
+                        if bytes.len() > MAX_SETTINGS_BYTES {
+                            return Err(Error::InvalidQuery);
+                        }
+                        settings.excluded_apps = Some(
+                            serde_json::from_slice(bytes).map_err(|_| Error::InvalidQuery)?,
+                        );
+                    }
                     Ok(LoadedLocalConfig {
+                        selected_node: if row.get_ref(3)? == rusqlite::types::ValueRef::Null {
+                            None
+                        } else {
+                            Some(decode_u64(row, 3)?)
+                        },
                         generation: decode_u64(row, 0)?,
                         next_node_id: decode_u64(row, 1)?,
-                        settings: settings.ok_or(Error::InvalidQuery)?,
+                        settings,
                     })
                 },
             )
@@ -375,7 +408,23 @@ impl LocalConfigStore for SqlCipherStore {
             .transaction_with_behavior(TransactionBehavior::Immediate)
             .map_err(sql_error)?;
         let generation = generation.to_be_bytes();
+        if !matches!(edit, LocalConfigEdit::Settings { .. }) {
+            transaction.execute(
+                "UPDATE local_exclusions SET generation=?1 WHERE generation=(SELECT generation FROM local_config WHERE singleton=1)",
+                params![generation],
+            ).map_err(sql_error)?;
+        }
         let updated = match edit {
+            LocalConfigEdit::SelectNode { id } => {
+                let selected = transaction.execute(
+                    "INSERT OR REPLACE INTO local_choice SELECT 1,id FROM local_nodes WHERE id=?1",
+                    params![id.to_be_bytes()],
+                ).map_err(sql_error)?;
+                if selected != 1 {
+                    return Err(CoreError::StorageRecoveryRequired);
+                }
+                transaction.execute("UPDATE local_config SET generation = ?1 WHERE singleton = 1 AND generation < ?1", params![generation])
+            }
             LocalConfigEdit::ImportNode { id, uri } => {
                 let next = id.checked_add(1).ok_or(CoreError::GenerationExhausted)?;
                 transaction.execute("INSERT INTO local_nodes VALUES (?1, ?2)", params![id.to_be_bytes(), uri.as_bytes()]).map_err(sql_error)?;
@@ -385,6 +434,7 @@ impl LocalConfigStore for SqlCipherStore {
                 )
             }
             LocalConfigEdit::RemoveNode { id } => {
+                transaction.execute("DELETE FROM local_choice WHERE node = ?1", params![id.to_be_bytes()]).map_err(sql_error)?;
                 let deleted = transaction.execute("DELETE FROM local_nodes WHERE id = ?1", params![id.to_be_bytes()]).map_err(sql_error)?;
                 if deleted != 1 {
                     return Err(CoreError::StorageRecoveryRequired);
@@ -392,6 +442,12 @@ impl LocalConfigStore for SqlCipherStore {
                 transaction.execute("UPDATE local_config SET generation = ?1 WHERE singleton = 1 AND generation < ?1", params![generation])
             }
             LocalConfigEdit::Settings { settings, clear_hub } => {
+                if let Some(packages) = &settings.excluded_apps {
+                    let bytes = serde_json::to_vec(packages).map_err(|_| CoreError::StorageUnavailable)?;
+                    transaction.execute("INSERT OR REPLACE INTO local_exclusions VALUES(1,?1,?2)", params![generation, bytes]).map_err(sql_error)?;
+                } else {
+                    transaction.execute("DELETE FROM local_exclusions", []).map_err(sql_error)?;
+                }
                 if clear_hub {
                     transaction.execute("DELETE FROM local_private WHERE kind = 2", []).map_err(sql_error)?;
                 }
@@ -456,6 +512,53 @@ mod tests {
     };
 
     const FIXTURE_KEY: [u8; 32] = [57; 32];
+
+    #[test]
+    fn old_reader_gets_full_capture_and_failed_deletion_preserves_choice() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("routing.db");
+        let open = |create| SqlCipherStore::open(&path, &FIXTURE_KEY, create).unwrap();
+        let mut core = CoreState::with_local_storage(stop_signal(), open(true)).unwrap();
+        let node = core.import_node("socks5://chosen.example".into()).unwrap();
+        core.select_node(node.id.clone()).unwrap();
+        core.set_excluded_apps(true, vec!["org.example.direct".into()])
+            .unwrap();
+        let before = core.snapshot();
+        drop(core);
+        let store = open(false);
+        let settings: Vec<u8> = store
+            .connection
+            .query_row("SELECT settings FROM local_config", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(
+            settings,
+            encode_settings(&LocalSettings::default()).unwrap()
+        );
+        store.connection.execute_batch("CREATE TEMP TRIGGER fail_update BEFORE UPDATE ON local_config BEGIN SELECT RAISE(ABORT,'rollback'); END;").unwrap();
+        let mut core = CoreState::with_local_storage(stop_signal(), store).unwrap();
+        assert_eq!(
+            core.remove_node(node.id),
+            Err(CoreError::StorageUnavailable)
+        );
+        assert_eq!(
+            core.set_app_routing(true, vec!["org.example.old".into()]),
+            Err(CoreError::StorageUnavailable)
+        );
+        assert_eq!(core.snapshot(), before);
+        drop(core);
+        let store = open(false);
+        assert_eq!(store.load_config().unwrap().selected_node, Some(1));
+        store
+            .connection
+            .execute_batch(
+                "DELETE FROM local_nodes; UPDATE local_config SET generation=x'0000000000000004';",
+            )
+            .unwrap();
+        let mut core = CoreState::with_local_storage(stop_signal(), store).unwrap();
+        assert_eq!(core.snapshot().routing_mode, loft_core::RoutingMode::Full);
+        core.import_node("socks5://new.example".into()).unwrap();
+        assert!(core.snapshot().selected_node.is_none());
+    }
 
     #[test]
     fn authenticated_schema_one_upgrades_and_keeps_guest_preferences() {

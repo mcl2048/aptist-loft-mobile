@@ -26,7 +26,7 @@ import (
 
 const nwHost = "edge.invalid"
 
-func staticECH(t *testing.T) (string, tls.EncryptedClientHelloKey) {
+func staticECH(t testing.TB) (string, tls.EncryptedClientHelloKey) {
 	t.Helper()
 	const publicName = "public.invalid"
 	key, err := ecdh.X25519().GenerateKey(rand.Reader)
@@ -44,7 +44,7 @@ func staticECH(t *testing.T) (string, tls.EncryptedClientHelloKey) {
 	return url.QueryEscape(encoded), tls.EncryptedClientHelloKey{Config: config, PrivateKey: key.Bytes()}
 }
 
-func New(t *testing.T, mode, options string) (*nodeconfig.Config, *nw.Server) {
+func New(t testing.TB, mode, options string) (*nodeconfig.Config, *nw.Server) {
 	t.Helper()
 	listener, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
@@ -80,7 +80,7 @@ func New(t *testing.T, mode, options string) (*nodeconfig.Config, *nw.Server) {
 	}
 	origin := cfg.NW.HTTP2
 	origin.EdgeHTTP3, origin.EdgeHTTP2HTTP3 = false, false
-	server, err := nw.NewServer(context.Background(), nw.ServerConfig{Seed: seed, ServerName: cfg.NW.ServerName, ObfsMode: cfg.NW.ObfsMode, HTTP2: origin, WebSocket: cfg.NW.WebSocket, Hydra: &hydra.Config{}})
+	server, err := nw.NewServer(context.Background(), nw.ServerConfig{Seed: seed, ServerName: cfg.NW.ServerName, ObfsMode: cfg.NW.ObfsMode, HTTP2: origin, WebSocket: cfg.NW.WebSocket, Hydra: &hydra.Config{}, Multipath: cfg.Multipath})
 	if err != nil {
 		t.Fatal(err)
 	}

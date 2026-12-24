@@ -1,4 +1,18 @@
-# LOFT mobile · 0.1.16-LYNX
+# LOFT mobile · 0.1.17-LYNX
+
+## 0.1.17-LYNX · Native refinement, excluded apps and Gateway04
+
+Overview now uses the ordinary application background with a restrained native passport layout. Connection controls remain on the VPN directory and system notification. TOTP has a distinct timer icon, Ping follows Mail, the launcher uses a light gray field/black L, and the session-receipts page is retired. An explicitly selected node survives encrypted restart, including selection outside the first directory page, while the actual connected node remains independent.
+
+**Excluded apps** sends selected installed/shared-UID groups directly through Android's disallowed-app list. Existing allowlists keep their original behavior until explicit replacement. Full/Allowlist/Exclude are carried through the draft, ticket, privacy hash and actual Builder receipts; empty exclusions are valid, owner-UID exclusion and lockdown conflicts fail before construction. Excluded traffic is outside VPN protection. New schema3/envelope4 bindings roll out together; an older settings reader conservatively uses Full/empty after an exclusion save.
+
+Mail uses bounded full-body JSON and32KiB private chunks with exact content SHA256 plus independent instance ownership. Native structured HTML preserves readable text and tables while discarding active markup and automatic remote resources. WordPress's own16KiB omission cannot be repaired by the client. Mail/Ping green indications and private system notifications follow confirmed foreground discoveries with a silent first baseline and exact acknowledgment; no real-time background subscription/provider is delivered. [Mail contract](docs/contracts/mail-reading.md)
+
+X/Pro/N(W) are pinned to completed/pushed Gateway TKN-1224-04,8.0.103-LYNX at `b376ab0606b74112eb6b6566743b9b8121dd4b8f`, without consuming05. Literal `multipath=1` opts X and N(W) into three protected authenticated carriers and bounded Bond/FEC; Pro and ordinary UDP keep their existing behavior. Cohort failure revokes readiness and recovers through the existing blocked-TUN path, without transparent replay or independent-radio claims. Measured N(W) UDP fixture allocation fell30,126→13,730B/op; DNS reply allocation fell3,805→3,557B/op without liveness/GC tuning. Host allocation results do not establish handset battery/PSS acceptance.
+
+Current checks pass: Rust218, Go335 tagged normal and335 race cases, APP170/foundation143 JVM tests, Python49, architecture/source/module/format checks, fresh ARM64 native bindings and complete Release R8/build. Lint has0 errors/65 warnings/2 hints; Rust/Go dependency scans report no known vulnerabilities, with the retained host-only basic-toml maintenance notice. The initial independent review found a body-cleanup race that was fixed, then stopped on a provider policy restriction; the complete independent assembled audit and Android/device execution remain unverified.
+
+Actual signed ARM64 `bin/loft.apk`:0.1.17-LYNX/code18,33,513,141bytes, SHA256 `d7bc6e18d7bf84b86d32574d477a213e736896fd5d4bc76ee0ac7637418442cf`. It uses the existing development certificate. Cloudflare updated the existing Hub while preserving all six bindings; descriptor200 and unauthenticated Notes401 passed. The canonical file was replaced atomically and exact-verified; aggressive project-only cleanup removed20.722GiB of allocated caches. Handoff and receipts are recorded in the [task report](report/loftmobile-1224-01.md). Physical ARM64/Fold, actual UID routes/notifications, Doze/PSS/battery/72-hour and larger original WordPress HTML remain separate prerequisites. [Build evidence](docs/validation/android-0.1.17-release-build.json) · [Native inputs](docs/validation/native-0.1.17-arm64.json) · [Cloudflare update](docs/validation/hub-0.1.17-deployment.json)
 
 ## 0.1.16-LYNX · Hyraken N(W) and passport navigation
 

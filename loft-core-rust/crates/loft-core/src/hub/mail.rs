@@ -3,6 +3,7 @@ use super::{
 };
 use serde::Deserialize;
 use std::collections::BTreeSet;
+use zeroize::Zeroizing;
 
 const PATH: &str = "/v1/mail/messages";
 const BODY_BYTES: u32 = 2 * 1024 * 1024;
@@ -33,6 +34,9 @@ pub(super) enum Operation {
     Message {
         id: String,
     },
+    Body {
+        id: String,
+    },
     Content {
         id: String,
     },
@@ -55,6 +59,7 @@ impl Operation {
                 path
             }
             Self::Message { id } => format!("{PATH}/{id}"),
+            Self::Body { id } => format!("{PATH}/{id}/body"),
             Self::Content { id } => format!("{PATH}/{id}/content"),
             Self::Attachment { id, attachment, .. } => {
                 format!("{PATH}/{id}/attachments/{attachment}")
@@ -66,6 +71,7 @@ impl Operation {
         match self {
             Self::Page { .. } => 320 * 1024,
             Self::Message { .. } => 1024 * 1024,
+            Self::Body { .. } => crate::messages::JSON_LIMIT,
             Self::Content { .. } => BODY_BYTES,
             // A typed JSON error can be slightly larger than a small or empty attachment.
             Self::Attachment { size, .. } => (*size).max(16 * 1024),
@@ -99,6 +105,35 @@ pub(super) struct Message {
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub(super) struct FullBody {
+    schema_version: u32,
+    message_id: String,
+    #[serde(deserialize_with = "super::secret")]
+    text: Zeroizing<String>,
+    #[serde(default, deserialize_with = "optional_html")]
+    html: Zeroizing<String>,
+    truncated: bool,
+}
+
+fn optional_html<'de, D: serde::Deserializer<'de>>(
+    decoder: D,
+) -> Result<Zeroizing<String>, D::Error> {
+    Ok(Zeroizing::new(
+        Option::<String>::deserialize(decoder)?.unwrap_or_default(),
+    ))
+}
+
+impl FullBody {
+    pub(super) fn admit(self, id: String) -> Result<crate::messages::Body, HubError> {
+        if self.schema_version != 1 || self.message_id != id || self.truncated {
+            return Err(HubError::InvalidResponse);
+        }
+        crate::messages::Body::new(id, self.text, self.html, false)
+    }
+}
+
+#[derive(Deserialize)]
 struct MessageFields {
     #[serde(flatten)]
     summary: HubMailSummary,
@@ -109,7 +144,7 @@ struct MessageFields {
 
 impl State {
     pub(super) fn operation(
-        &self,
+        &mut self,
         action: HubAction,
         input: Option<&str>,
     ) -> Result<Operation, HubError> {
@@ -123,6 +158,7 @@ impl State {
                 if input.is_some() && input != cursor.as_deref() {
                     return Err(HubError::InvalidInput);
                 }
+                self.detail = None;
                 Ok(Operation::Page {
                     folder,
                     cursor: input.map(str::to_owned),
@@ -132,8 +168,12 @@ impl State {
                 let id = input
                     .filter(|id| message_id(id))
                     .ok_or(HubError::InvalidInput)?;
+                self.detail = None;
                 Ok(Operation::Message { id: id.into() })
             }
+            HubAction::MailBody => Ok(Operation::Body {
+                id: self.detail(input)?.id.clone(),
+            }),
             HubAction::MailContent => {
                 let detail = self.detail(input)?;
                 Ok(Operation::Content {

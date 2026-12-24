@@ -4,6 +4,94 @@ use loft_core::{
     VpnReadyReceipt, VpnStoppedReceipt,
 };
 
+#[test]
+fn exclusions_cannot_invent_an_unrequested_direct_uid() {
+    use loft_core::{EffectivePackageUid, NetworkScopeIdentity};
+    let mut core = CoreState::new();
+    let id = node(&mut core);
+    let selected = "org.example.selected".to_string();
+    let sibling = "org.example.sibling".to_string();
+    core.set_excluded_apps(true, vec![selected.clone()])
+        .unwrap();
+    let ticket = core.begin_vpn(id, core.snapshot().generation).unwrap();
+    ticket
+        .freeze_effective_packages(vec![selected.clone(), sibling.clone()])
+        .unwrap();
+    let scope = |uid| NetworkScopeIdentity {
+        vpn_owner_uid: 10001,
+        package_uids: vec![
+            EffectivePackageUid {
+                package_name: selected.clone(),
+                uid: 10002,
+            },
+            EffectivePackageUid {
+                package_name: sibling.clone(),
+                uid,
+            },
+        ],
+    };
+    assert_eq!(
+        ticket.freeze_network_scope(scope(10003)),
+        Err(CoreError::InvalidRoutingReceipt)
+    );
+    ticket.freeze_network_scope(scope(10002)).unwrap();
+}
+
+#[test]
+fn exclusion_freezes_mode_and_rejects_owner_or_reversed_receipts() {
+    use loft_core::{EffectivePackageUid, NetworkScopeIdentity, RoutingMode};
+    let packages = vec!["org.example.direct".to_owned()];
+    let scope = |uid| NetworkScopeIdentity {
+        vpn_owner_uid: 10101,
+        package_uids: vec![EffectivePackageUid {
+            package_name: packages[0].clone(),
+            uid,
+        }],
+    };
+    let mut core = CoreState::new();
+    let id = node(&mut core);
+    core.set_excluded_apps(true, packages.clone()).unwrap();
+    let ticket = core.begin_vpn(id, core.snapshot().generation).unwrap();
+    ticket.freeze_effective_packages(packages.clone()).unwrap();
+    assert_eq!(
+        ticket.freeze_network_scope(scope(10101)),
+        Err(CoreError::InvalidRoutingReceipt)
+    );
+    ticket.freeze_network_scope(scope(10102)).unwrap();
+    ticket.canonical_network_policy().unwrap();
+    ticket.take_raw_node().unwrap();
+    core.set_app_routing(true, packages.clone()).unwrap();
+    let mut reversed = ready(&ticket, packages.clone());
+    reversed.routing_mode = RoutingMode::Allowlist;
+    assert_eq!(
+        core.mark_vpn_ready(reversed),
+        Err(CoreError::InvalidRoutingReceipt)
+    );
+    core.mark_vpn_ready(ready(&ticket, packages.clone()))
+        .unwrap();
+    assert_eq!(
+        core.snapshot().applied_routing.unwrap().routing_mode,
+        RoutingMode::Exclude
+    );
+    assert_eq!(core.snapshot().routing_mode, RoutingMode::Allowlist);
+    let mut legacy = CoreState::new();
+    let id = node(&mut legacy);
+    legacy.set_app_routing(true, packages.clone()).unwrap();
+    let old = legacy.begin_vpn(id, legacy.snapshot().generation).unwrap();
+    old.freeze_effective_packages(packages.clone()).unwrap();
+    old.freeze_network_scope(scope(10102)).unwrap();
+    assert_ne!(
+        old.network_scope_id().unwrap(),
+        ticket.network_scope_id().unwrap()
+    );
+    let mut empty = CoreState::new();
+    let id = node(&mut empty);
+    empty.set_excluded_apps(true, vec![]).unwrap();
+    let ticket = empty.begin_vpn(id, empty.snapshot().generation).unwrap();
+    ticket.freeze_effective_packages(vec![]).unwrap();
+    assert_eq!(ticket.routing_mode(), RoutingMode::Exclude);
+}
+
 fn node(core: &mut CoreState) -> String {
     core.import_node("socks5://fixture-user:p%3Aa%2Bss@proxy.example#Office".into())
         .unwrap()
@@ -13,6 +101,7 @@ fn node(core: &mut CoreState) -> String {
 fn ready(ticket: &loft_core::VpnStartTicket, packages: Vec<String>) -> VpnReadyReceipt {
     VpnReadyReceipt {
         attempt_id: ticket.attempt_id(),
+        routing_mode: ticket.routing_mode(),
         transport_ready: true,
         authenticated: true,
         tun_ready: true,
@@ -151,8 +240,10 @@ fn server_and_import_changes_do_not_replace_the_frozen_attempt() {
     support::freeze(&ticket, vec![]);
     ticket.take_raw_node().unwrap();
     core.stage_server("cloud.example".into()).unwrap();
-    core.import_node("socks5://another.example".into()).unwrap();
+    let other = core.import_node("socks5://another.example".into()).unwrap();
+    core.select_node(other.id.clone()).unwrap();
     core.mark_vpn_ready(ready(&ticket, vec![])).unwrap();
+    assert_eq!(core.snapshot().selected_node, Some(other));
     assert_eq!(core.snapshot().connection_attempt_id, ticket.attempt_id());
     assert_eq!(core.snapshot().active_node_id, Some(id));
     assert_eq!(core.snapshot().connection_state, ConnectionState::Connected);
@@ -211,6 +302,7 @@ fn failure_blocks_only_after_actual_held_tun_and_disabled_forwarding_receipt() {
     assert_eq!(core.snapshot().connection_state, ConnectionState::Stopping);
     let mut blocked = VpnBlockedReceipt {
         attempt_id: ticket.attempt_id(),
+        routing_mode: ticket.routing_mode(),
         tun_held: true,
         forwarding_disabled: false,
         effective_package_names: vec!["org.example.selected".into()],
@@ -226,6 +318,12 @@ fn failure_blocks_only_after_actual_held_tun_and_disabled_forwarding_receipt() {
         Err(CoreError::InvalidEngineReceipt)
     );
     blocked.forwarding_disabled = true;
+    blocked.routing_mode = loft_core::RoutingMode::Exclude;
+    assert_eq!(
+        core.mark_vpn_blocked(blocked.clone()),
+        Err(CoreError::InvalidRoutingReceipt)
+    );
+    blocked.routing_mode = loft_core::RoutingMode::Allowlist;
     core.mark_vpn_blocked(blocked).unwrap();
     assert_eq!(core.snapshot().connection_state, ConnectionState::Blocked);
     assert_eq!(core.snapshot().active_node_id, Some(id));

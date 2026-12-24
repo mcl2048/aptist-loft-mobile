@@ -37,7 +37,7 @@ func (c *Client) reserveNW(native bool) (func(), error) {
 	if c.nwOwners >= nwOwnerLimit || !native && c.nwCarriers >= limit {
 		return nil, fail("physical_limit", nil)
 	}
-	if int64(c.nwBytes+charge) > networkprivacy.DynamicBudgetBytes || c.options.Budget != nil && !c.options.Budget.ReservePacket(charge) {
+	if int64(c.nwBytes+c.bondBytes+charge) > networkprivacy.DynamicBudgetBytes || c.options.Budget != nil && !c.options.Budget.ReservePacket(charge) {
 		return nil, fail("byte_limit", nil)
 	}
 	c.nwOwners++
@@ -71,6 +71,26 @@ func (c *Client) nwLiveLocked() bool {
 	default:
 		return true
 	}
+}
+
+func (c *Client) transportLiveLocked() bool {
+	if !c.nwLiveLocked() {
+		return false
+	}
+	if c.cfg.Protocol != "hyrakenx" {
+		return true
+	}
+	for _, peer := range c.xPeers {
+		if peer == nil {
+			continue
+		}
+		select {
+		case <-peer.Done():
+			return false
+		default:
+		}
+	}
+	return true
 }
 
 func (c *Client) prepareNW(ctx context.Context) error {

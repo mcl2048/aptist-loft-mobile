@@ -47,8 +47,8 @@ class LoftRuntimeOwner private constructor(context: Context) {
     private val publicationFailed = AtomicBoolean(false)
     private val availabilityGuard = CoreAvailabilityGuard { unavailableNotice(); fault(active.get()) }
     private val commands = executor(8)
-    private val hub = HubControl(::appNetworkRoute) { core -> broadcast(capture(core)) }
-    private val workspace = WorkspaceControl(::appNetworkRoute, hub) { enabled -> AssistantConfigSchedule.configure(app, enabled) }
+    private val hub = HubControl(::appNetworkRoute, ::syncMailIndicators) { core -> broadcast(capture(core)) }
+    private val workspace = WorkspaceControl(::appNetworkRoute, hub, ::syncPingIndicators) { enabled -> AssistantConfigSchedule.configure(app, enabled) }
     private val protection = ProtectionControl()
     private val notesSync = NotesSyncControl(::appNetworkRoute, ::notifyNotesSync)
     private val vault = VaultControl(
@@ -86,7 +86,7 @@ class LoftRuntimeOwner private constructor(context: Context) {
         override fun close() { runtime.setStateListener(null); runtime.close() }
     }
     private class Attempt(val core: AppCore, val ticket: VpnStartTicket, val id: ULong,
-        val routingEnabled: Boolean, val packages: List<String>, val uidScope: PlatformUidScope,
+        val routingMode: RoutingMode, val packages: List<String>, val uidScope: PlatformUidScope,
         val networkPolicy: CapturedNetworkPolicy, val tunId: ULong = id) {
         val reconnecting: Boolean get() = tunId != id
         val cancelled = AtomicBoolean(false)
@@ -277,7 +277,7 @@ class LoftRuntimeOwner private constructor(context: Context) {
         val connectivity = app.getSystemService(ConnectivityManager::class.java) ?: return null
         val attempt = active.get()
         if (stopQueued || (attempt != null && !trafficReady(attempt))) return null
-        if (attempt?.routingEnabled == true &&
+        if (attempt?.routingMode == RoutingMode.ALLOWLIST &&
             attempt.uidScope.packageUids.none { it.uid == attempt.uidScope.vpnOwnerUid }) return null
         val network = connectivity.activeNetwork ?: return null
         fun current(): Boolean {
@@ -355,8 +355,55 @@ class LoftRuntimeOwner private constructor(context: Context) {
         }) vault.reject(work, "busy")
     }
 
+    private fun syncMailIndicators(core: AppCore, result: HubResult?, inbox: Boolean) {
+        val indicator = result?.snapshot?.messageIndicators?.singleOrNull { inbox && it.moduleId == "mail" }
+        mailNotifications.reconcile(core, indicator)
+    }
+    private fun syncPingIndicators(core: AppCore) {
+        mailNotifications.reconcile(core, core.hubSnapshot().messageIndicators.singleOrNull { it.moduleId == "ping" })
+    }
+    private fun localMail(requestId: Long, name: String, input: String, observer: ILoftHubEvents) {
+        if (!submitCommand {
+            val core = try { retainCoreOnWorker() }
+            catch (_: Exception) { HubControl.reply(requestId, observer, "unavailable"); return@submitCommand }
+            catch (_: LinkageError) { HubControl.reply(requestId, observer, "unavailable"); return@submitCommand }
+            var chunk: MailBodyChunk? = null
+            try {
+                val args = org.json.JSONObject(input)
+                val snapshot = when (name) {
+                    "MAIL_CHUNK" -> {
+                        chunk = core.mailBodyChunk(args.getString("id"), args.getString("revision"), args.getString("offset").toUInt(),
+                            args.getString("instance").toULong())
+                        core.hubSnapshot()
+                    }
+                    "MAIL_CLEAR" -> {
+                        core.clearMailBody(args.getString("id"), args.getString("revision"), args.getString("instance").toULong())
+                        core.hubSnapshot()
+                    }
+                    else -> {
+                        val module = args.getString("module")
+                        val revision = args.getString("revision").toULong()
+                        val current = core.hubSnapshot()
+                        if (current.messageIndicators.any { it.moduleId == module && it.scopeId == args.getString("scope") && it.revision == revision }) {
+                            core.acknowledgeMessages(module, revision)
+                        } else current
+                    }
+                }
+                if (name == "MESSAGE_ACK") runCatching { mailNotifications.reconcile(core) }
+                HubControl.reply(requestId, observer, "ok", HubResult(snapshot, mailChunk = chunk))
+            } catch (failure: HubException) { HubControl.reply(requestId, observer, hub.problem(failure)) }
+            catch (_: Exception) { HubControl.reply(requestId, observer, "invalid_request") }
+            finally { chunk?.data?.fill(0); resources.releaseUi() }
+        }) HubControl.reply(requestId, observer, "busy")
+    }
+
     fun executeHub(requestId: Long, name: String, input: String?, mailAccess: Boolean,
         destination: ParcelFileDescriptor?, observer: ILoftHubEvents) {
+        if (name in setOf("MESSAGE_ACK", "MAIL_CHUNK", "MAIL_CLEAR") && requestId > 0 && !mailAccess &&
+            destination == null && input != null && HubInputAdmission.valid(name, input)) {
+            localMail(requestId, name, input, observer)
+            return
+        }
         if (name in setOf("WP_SIGN_IN", "WP_LOGOUT", "WP_CLEAR")) { workspace.cancel(); AssistantConfigSchedule.configure(app, false) }
         val action = HubAction.entries.firstOrNull { it.name == name }
         val vaultAction = name in setOf("WP_VAULT_SYNC", "WP_VAULT_LIST", "WP_VAULT_ITEM", "WP_VAULT_METADATA", "WP_VAULT_ACCESS", "WP_VAULT_UPDATE", "WP_VAULT_FOLDERS", "WP_VAULT_ITEM_FOLDERS")
@@ -471,6 +518,12 @@ class LoftRuntimeOwner private constructor(context: Context) {
                             ReceiptCode.SERVER_STAGED
                         }
                         CoreCommand.ResetServer -> { core.resetServer(); hub.cancel(); mailNotifications.revoke(); ReceiptCode.SERVER_RESET }
+                        is CoreCommand.SelectNode -> { core.selectNode(command.id); ReceiptCode.NODE_SELECTED }
+                        is CoreCommand.SetExcludedApps -> {
+                            if (command.enabled) AndroidPackageScope(app).exclusions(command.packageNames)
+                            core.setExcludedApps(command.enabled, command.packageNames)
+                            ReceiptCode.ROUTING_STAGED
+                        }
                         is CoreCommand.SetRouting -> { core.setAppRouting(command.enabled, command.packageNames); ReceiptCode.ROUTING_STAGED }
                         is CoreCommand.SetNetworkPrivacyPolicy -> {
                             core.setNetworkPrivacyPolicy(NetworkPrivacyAdapter.native(command.policy), command.expectedGeneration)
@@ -480,7 +533,11 @@ class LoftRuntimeOwner private constructor(context: Context) {
                         CoreCommand.Stop -> error("STOP_MUST_BYPASS_NORMAL_QUEUE")
                     }
                 } catch (failure: AppScopeException) {
-                    if (failure.problem == ScopeProblem.SELECTION_TOO_LARGE) ReceiptCode.ROUTING_SELECTION_TOO_LARGE else ReceiptCode.APP_UNAVAILABLE
+                    when (failure.problem) {
+                        ScopeProblem.OWNER_UID -> ReceiptCode.OWNER_EXCLUDED
+                        ScopeProblem.SELECTION_TOO_LARGE -> ReceiptCode.ROUTING_SELECTION_TOO_LARGE
+                        else -> ReceiptCode.APP_UNAVAILABLE
+                    }
                 } catch (failure: Exception) { ReceiptCode.nativeFailure(failure) }
                 catch (_: LinkageError) { fault(active.get()); ReceiptCode.NATIVE_UNAVAILABLE }
                 val result = capture(core)
@@ -499,16 +556,21 @@ class LoftRuntimeOwner private constructor(context: Context) {
         var vpnLease = false
         var attempt: Attempt? = null
         try {
-            val enabled = ticket.routingEnabled()
-            val packages = if (enabled) AndroidPackageScope(app).effectivePackages(ticket.packageNames()) else emptyList()
-            val uidScope = AndroidPackageScope(app).freezeIdentity(enabled, packages)
+            val mode = ticket.routingMode()
+            val catalog = AndroidPackageScope(app)
+            val uidScope = when (mode) {
+                RoutingMode.FULL -> catalog.freezeIdentity(false, emptyList())
+                RoutingMode.ALLOWLIST -> catalog.freezeIdentity(true, catalog.effectivePackages(ticket.packageNames()))
+                RoutingMode.EXCLUDE -> catalog.exclusions(ticket.packageNames())
+            }
+            val packages = uidScope.packageUids.map { it.packageName }
             ticket.freezeEffectivePackages(packages)
             ticket.freezeNetworkScope(NetworkScopeIdentity(uidScope.vpnOwnerUid.toUInt(),
                 uidScope.packageUids.map { EffectivePackageUid(it.packageName, it.uid.toUInt()) }))
             val networkPolicy = CapturedNetworkPolicy(ticket.networkPolicyEpoch(), ticket.networkScopeId(),
                 NetworkPrivacyAdapter.draft(ticket.networkPrivacyPolicy()))
             resources.retainVpn(); vpnLease = true
-            val candidate = Attempt(core, ticket, ticket.attemptId(), enabled, packages, uidScope, networkPolicy)
+            val candidate = Attempt(core, ticket, ticket.attemptId(), mode, packages, uidScope, networkPolicy)
             attempt = candidate
             synchronized(admissionLock) {
                 if (epoch !== stopEpoch) throw CoreException.TicketExpired()
@@ -565,7 +627,7 @@ class LoftRuntimeOwner private constructor(context: Context) {
                     return
                 }
             } else {
-                val established = service.establishTun(network, attempt.routingEnabled, attempt.packages)
+                val established = service.establishTun(network, attempt.routingMode, attempt.packages)
                 attempt.platform.set(established.receipt)
                 if (!tun.adopt(attempt.tunId, established.descriptor)) return
             }
@@ -635,7 +697,10 @@ class LoftRuntimeOwner private constructor(context: Context) {
         attempt.networkCallback = manager to callback
     }
     private fun confirmCurrentScope(attempt: Attempt): Boolean {
-        val matches = runCatching { AndroidPackageScope(app).matchesIdentity(attempt.uidScope, attempt.routingEnabled, attempt.packages) }.getOrDefault(false)
+        val matches = runCatching {
+            (attempt.packages.isEmpty() || attempt.service?.isLockdownEnabled == false) &&
+                AndroidPackageScope(app).matchesIdentity(attempt.uidScope, attempt.packages.isNotEmpty(), attempt.packages)
+        }.getOrDefault(false)
         if (active.get() !== attempt || attempt.cancelled.get()) return false
         if (!matches) { requestStopScoped(attempt); return false }
         return true
@@ -795,7 +860,7 @@ class LoftRuntimeOwner private constructor(context: Context) {
         val newId = ticket.attemptId()
         previous.successorId = newId
         val replacement = runCatching {
-            Attempt(previous.core, ticket, newId, previous.routingEnabled, previous.packages, previous.uidScope,
+            Attempt(previous.core, ticket, newId, previous.routingMode, previous.packages, previous.uidScope,
                 previous.networkPolicy.copy(scopeId = ticket.networkScopeId()), previous.tunId)
         }.getOrElse {
             ticket.close()

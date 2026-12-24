@@ -249,7 +249,7 @@ func (client *Client) acquireHTTP2(ctx context.Context) (*physical, error) {
 						// Permit delivery can race caller cancellation. Recheck
 						// before spending a quality probe or opening any socket.
 						if ctx.Err() != nil || client.ctx.Err() != nil {
-							<-physicalSlots
+							releasePhysicalSlot()
 							client.mu.Lock()
 							<-client.dialGate
 							client.signalLocked()
@@ -260,7 +260,7 @@ func (client *Client) acquireHTTP2(ctx context.Context) (*physical, error) {
 							return nil, net.ErrClosed
 						}
 						if sequentialRecovery && !client.edgeQuality.claimH3SetupTrial(target, time.Now()) {
-							<-physicalSlots
+							releasePhysicalSlot()
 							client.mu.Lock()
 							<-client.dialGate
 							client.signalLocked()
@@ -286,7 +286,7 @@ func (client *Client) acquireHTTP2(ctx context.Context) (*physical, error) {
 				select {
 				case physicalSlots <- struct{}{}:
 					if warmH3 && !client.edgeQuality.claimH3Warm(target, now) {
-						<-physicalSlots
+						releasePhysicalSlot()
 						<-client.dialGate
 						break
 					}

@@ -29,7 +29,7 @@ func TestVPNRuntimeInfoSeparatesCompiledCapabilitiesFromReadiness(t *testing.T) 
 		info.GVisor != vpn.GVisorBuilt || info.Linked != vpn.GVisorBuilt {
 		t.Fatalf("incompatible inert descriptor: %+v", info)
 	}
-	if info.Version != "0.1.16-LYNX" || info.SourcePin != "c3d18da8127eee2b3cc5ddb9da23e02f4e913fe8" {
+	if info.Version != "0.1.17-LYNX" || info.SourcePin != "b376ab0606b74112eb6b6566743b9b8121dd4b8f" {
 		t.Errorf("unexpected adapter build: %s %s", info.Version, info.SourcePin)
 	}
 	protocols, carriers := []string{}, []string{}

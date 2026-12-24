@@ -16,6 +16,13 @@ pub enum Ipv6Policy {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RoutingMode {
+    Full,
+    Allowlist,
+    Exclude,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum VpnFailure {
     EngineStartFailed,
     EngineUnavailable,
@@ -29,6 +36,7 @@ pub struct AppliedRouting {
     pub enabled: bool,
     pub package_names: Vec<String>,
     pub ipv6_policy: Ipv6Policy,
+    pub routing_mode: RoutingMode,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -44,6 +52,7 @@ pub struct VpnReadyReceipt {
     pub ipv4_capture_confirmed: bool,
     pub no_bypass_confirmed: bool,
     pub ipv6_blocked_confirmed: bool,
+    pub routing_mode: RoutingMode,
 }
 
 #[cfg(test)]
@@ -70,6 +79,7 @@ mod lifecycle_counter_tests {
             .unwrap();
         core.mark_vpn_blocked(VpnBlockedReceipt {
             attempt_id: attempt,
+            routing_mode: first.routing_mode(),
             tun_held: true,
             forwarding_disabled: true,
             effective_package_names: effective_packages.clone(),
@@ -141,6 +151,7 @@ mod lifecycle_counter_tests {
         ticket.take_raw_node().unwrap();
         core.mark_vpn_ready(VpnReadyReceipt {
             attempt_id: ticket.attempt_id(),
+            routing_mode: ticket.routing_mode(),
             transport_ready: true,
             authenticated: true,
             tun_ready: true,
@@ -201,6 +212,7 @@ pub struct VpnBlockedReceipt {
     pub ipv4_capture_confirmed: bool,
     pub no_bypass_confirmed: bool,
     pub ipv6_blocked_confirmed: bool,
+    pub routing_mode: RoutingMode,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -223,7 +235,7 @@ struct TicketContent {
 pub struct VpnStartTicket {
     attempt_id: u64,
     node_id: String,
-    routing_enabled: bool,
+    routing_mode: RoutingMode,
     requested_packages: Vec<String>,
     protocol: ProtocolKind,
     network_privacy_policy: NetworkPrivacyPolicy,
@@ -263,11 +275,31 @@ impl VpnStartTicket {
             .as_ref()
             .ok_or(CoreError::InvalidRoutingReceipt)?;
         let scope = scope.normalized(packages)?;
+        if self.routing_mode == RoutingMode::Exclude {
+            let requested_uids: std::collections::BTreeSet<_> = scope
+                .package_uids
+                .iter()
+                .filter(|pair| {
+                    self.requested_packages
+                        .binary_search(&pair.package_name)
+                        .is_ok()
+                })
+                .map(|pair| pair.uid)
+                .collect();
+            if requested_uids.contains(&scope.vpn_owner_uid)
+                || scope
+                    .package_uids
+                    .iter()
+                    .any(|pair| !requested_uids.contains(&pair.uid))
+            {
+                return Err(CoreError::InvalidRoutingReceipt);
+            }
+        }
         let scope_id = scope.digest(
             self.attempt_id,
             &self.node_id,
             self.network_policy_epoch,
-            self.routing_enabled,
+            self.routing_mode,
             &self.network_privacy_policy,
         )?;
         self.check_valid()?;
@@ -300,7 +332,10 @@ impl VpnStartTicket {
         self.node_id.clone()
     }
     pub fn routing_enabled(&self) -> bool {
-        self.routing_enabled
+        self.routing_mode != RoutingMode::Full
+    }
+    pub fn routing_mode(&self) -> RoutingMode {
+        self.routing_mode
     }
     pub fn package_names(&self) -> Vec<String> {
         self.requested_packages.clone()
@@ -310,10 +345,18 @@ impl VpnStartTicket {
     pub fn freeze_effective_packages(&self, packages: Vec<String>) -> Result<(), CoreError> {
         self.check_valid()?;
         let packages = normalize_packages(packages)?;
-        if self.routing_enabled && packages.is_empty() {
+        if self.routing_mode == RoutingMode::Allowlist && packages.is_empty() {
             return Err(CoreError::EmptyRoutingSelection);
         }
-        if !self.routing_enabled && !packages.is_empty() {
+        if self.routing_mode == RoutingMode::Full && !packages.is_empty() {
+            return Err(CoreError::InvalidRoutingReceipt);
+        }
+        if self.routing_mode == RoutingMode::Exclude
+            && self
+                .requested_packages
+                .iter()
+                .any(|requested| packages.binary_search(requested).is_err())
+        {
             return Err(CoreError::InvalidRoutingReceipt);
         }
         let mut content = self
@@ -506,8 +549,8 @@ impl CoreState {
         let ticket = Arc::new(VpnStartTicket {
             attempt_id: self.vpn.next_attempt_id,
             node_id: node_id.clone(),
-            routing_enabled: self.local.routing_enabled,
-            requested_packages: self.local.selected_apps.clone(),
+            routing_mode: self.local.routing_mode(),
+            requested_packages: self.local.routing_packages().to_vec(),
             protocol: node.summary.protocol,
             network_privacy_policy: self.local.network_privacy_policy.clone(),
             network_policy_epoch: self.local.network_privacy_policy_epoch,
@@ -594,7 +637,7 @@ impl CoreState {
         let ticket = Arc::new(VpnStartTicket {
             attempt_id: self.vpn.next_attempt_id,
             node_id: previous.node_id.clone(),
-            routing_enabled: previous.routing_enabled,
+            routing_mode: previous.routing_mode,
             requested_packages: previous.requested_packages.clone(),
             protocol: previous.protocol,
             network_privacy_policy: previous.network_privacy_policy.clone(),
@@ -651,7 +694,7 @@ impl CoreState {
             return Err(CoreError::InvalidEngineReceipt);
         }
         let packages = normalize_packages(receipt.applied_package_names)?;
-        if packages != ticket.effective_packages()? {
+        if receipt.routing_mode != ticket.routing_mode || packages != ticket.effective_packages()? {
             return Err(CoreError::InvalidRoutingReceipt);
         }
         if !receipt.ipv4_capture_confirmed
@@ -662,7 +705,8 @@ impl CoreState {
         }
         let privacy = ticket.applied_privacy(&receipt.privacy)?;
         let applied = AppliedRouting {
-            enabled: ticket.routing_enabled,
+            enabled: ticket.routing_enabled(),
+            routing_mode: ticket.routing_mode,
             package_names: packages,
             ipv6_policy: receipt.ipv6_policy,
         };
@@ -738,7 +782,7 @@ impl CoreState {
             .as_ref()
             .ok_or(CoreError::InvalidEngineReceipt)?;
         let packages = normalize_packages(receipt.effective_package_names)?;
-        if packages != ticket.effective_packages()? {
+        if receipt.routing_mode != ticket.routing_mode || packages != ticket.effective_packages()? {
             return Err(CoreError::InvalidRoutingReceipt);
         }
         if receipt.policy_epoch != ticket.network_policy_epoch {
@@ -753,7 +797,8 @@ impl CoreState {
             return Err(CoreError::InvalidNetworkPrivacyReceipt);
         }
         self.vpn.applied = Some(AppliedRouting {
-            enabled: ticket.routing_enabled,
+            enabled: ticket.routing_enabled(),
+            routing_mode: ticket.routing_mode,
             package_names: packages,
             ipv6_policy: receipt.ipv6_policy,
         });

@@ -19,6 +19,7 @@ A Cloudflare Pages service binding forwards the original request to a Rust Worke
 | `GET /v1/mail/messages` | Hub session bearer with `mail.read`. `folder` is `inbox` or `trash`, and `cursor` continues the source page of up to 20 items |
 | `GET /v1/mail/messages/:id` | Bounded safe text preview with source metadata and attachments. HTML-only content is converted to text |
 | `GET /v1/mail/messages/:id/content` | Full safe text for explicit save |
+| `GET /v1/mail/messages/:id/body` | Current-authority inert JSON: schemaVersion1, matching messageId, original text/nullable HTML and truncated:false; combined UTF-8≤2MiB, encoded JSON≤5MiB |
 | `GET /v1/mail/messages/:id/attachments/:attachmentId` | Request-dispatched inert download, bounded to 2 MiB |
 | `GET /v1/vault/:id` | Durable Hub bearer. Returns the current `revision` and opaque base64url `ciphertext` for this verified account |
 | `PUT /v1/vault/:id` | Durable Hub bearer with `baseRevision` and `ciphertext`. Conditional write returns the new revision or HTTP 409 |

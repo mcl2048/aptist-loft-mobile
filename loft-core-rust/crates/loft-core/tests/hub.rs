@@ -27,6 +27,262 @@ fn json_reply(
     )
 }
 
+fn incoming(id: &str, minute: u32) -> Value {
+    json!({"id":id.repeat(64),"from":"sender@example.test","to":"member@example.test","subject":"Subject",
+        "receivedAt":format!("2026-11-26T12:{minute:02}:00.000Z"),"read":false,"folder":"inbox","attachmentCount":0,"size":120})
+}
+
+#[test]
+fn cancelled_navigation_revokes_the_previous_detail_body_admission() {
+    let mut core = CoreState::new();
+    sign_in_for_mail(&mut core);
+    let id = "a".repeat(64);
+    let request = core
+        .hub_begin(HubAction::MailMessage, Some(id.clone()), false)
+        .unwrap();
+    let mut row = incoming("a", 10);
+    row["text"] = json!("preview");
+    row["truncated"] = json!(true);
+    row["attachments"] = json!([]);
+    json_reply(&mut core, request.request_id, 200, json!({"message":row})).unwrap();
+    let request = core.hub_begin(HubAction::MailInbox, None, false).unwrap();
+    core.hub_abandon(request.request_id);
+    assert_eq!(
+        core.hub_begin(HubAction::MailBody, Some(id), false).err(),
+        Some(HubError::InvalidInput)
+    );
+}
+
+#[test]
+fn identical_body_refetch_rejects_late_reads_and_cleanup() {
+    let mut core = CoreState::new();
+    sign_in_for_mail(&mut core);
+    let id = "a".repeat(64);
+    let request = core
+        .hub_begin(HubAction::MailMessage, Some(id.clone()), false)
+        .unwrap();
+    let mut row = incoming("a", 10);
+    row["text"] = json!("preview");
+    row["truncated"] = json!(true);
+    row["attachments"] = json!([]);
+    json_reply(&mut core, request.request_id, 200, json!({"message":row})).unwrap();
+    let fetch = |core: &mut CoreState| {
+        let request = core
+            .hub_begin(HubAction::MailBody, Some(id.clone()), false)
+            .unwrap();
+        let response =
+            json!({"schemaVersion":1,"messageId":id,"text":"same","html":null,"truncated":false});
+        json_reply(core, request.request_id, 200, response)
+            .unwrap()
+            .mail_body
+            .unwrap()
+    };
+    let previous = fetch(&mut core);
+    let current = fetch(&mut core);
+    assert_eq!(previous.revision, current.revision);
+    assert_eq!(current.revision, format!("{:x}", Sha256::digest(b"same")));
+    assert!(previous.instance_id > 0 && current.instance_id > previous.instance_id);
+    for stale in [0, previous.instance_id] {
+        assert_eq!(
+            core.clear_mail_body(&id, &previous.revision, stale),
+            Err(HubError::StaleRequest)
+        );
+        assert_eq!(
+            core.mail_body_chunk(&id, &previous.revision, 0, stale)
+                .err(),
+            Some(HubError::StaleRequest)
+        );
+    }
+    let read =
+        |core: &mut CoreState| core.mail_body_chunk(&id, &current.revision, 0, current.instance_id);
+    let chunk = read(&mut core).unwrap();
+    assert_eq!(chunk.data, b"same");
+    assert_eq!(chunk.instance_id, current.instance_id);
+    let refresh = core.hub_begin(HubAction::Session, None, false).unwrap();
+    assert_eq!(
+        json_reply(
+            &mut core,
+            refresh.request_id,
+            401,
+            json!({"error":"session_expired"})
+        )
+        .err(),
+        Some(HubError::SessionExpired)
+    );
+    assert_eq!(read(&mut core).err(), Some(HubError::StaleRequest));
+    assert_eq!(
+        core.clear_mail_body(&id, &current.revision, current.instance_id),
+        Err(HubError::StaleRequest)
+    );
+}
+
+#[test]
+fn complete_body_is_detail_scoped_bounded_chunked_and_revocable() {
+    let mut core = CoreState::new();
+    sign_in_for_mail(&mut core);
+    let id = "a".repeat(64);
+    let body = |core: &mut CoreState| core.hub_begin(HubAction::MailBody, Some(id.clone()), false);
+    assert_eq!(body(&mut core).err(), Some(HubError::InvalidInput));
+    let request = core
+        .hub_begin(HubAction::MailMessage, Some(id.clone()), false)
+        .unwrap();
+    let mut row = incoming("a", 10);
+    row["text"] = json!("preview");
+    row["truncated"] = json!(true);
+    row["attachments"] = json!([]);
+    json_reply(&mut core, request.request_id, 200, json!({"message":row})).unwrap();
+    let request = body(&mut core).unwrap();
+    assert!(request.url.ends_with(&format!("/{id}/body")));
+    assert_eq!(request.max_response_bytes, 5 * 1024 * 1024);
+    let html = "<table><tr><td>甲🚀</td></tr></table>".repeat(2200);
+    let response =
+        json!({"schemaVersion":1,"messageId":id,"text":"test","html":html,"truncated":false});
+    let descriptor = json_reply(&mut core, request.request_id, 200, response.clone())
+        .unwrap()
+        .mail_body
+        .unwrap();
+    assert_eq!(descriptor.kind, loft_core::MailBodyKind::Html);
+    assert!(!descriptor.source_truncated);
+    let mut data = Vec::new();
+    let mut offset = Some(0);
+    while let Some(start) = offset {
+        let chunk = core
+            .mail_body_chunk(&id, &descriptor.revision, start, descriptor.instance_id)
+            .unwrap();
+        assert_eq!(chunk.instance_id, descriptor.instance_id);
+        assert!(chunk.data.len() <= 32768);
+        data.extend(chunk.data);
+        offset = chunk.next_offset;
+    }
+    assert_eq!(data, html.as_bytes());
+    assert_eq!(
+        core.mail_body_chunk(
+            &id,
+            &descriptor.revision,
+            descriptor.total_bytes,
+            descriptor.instance_id
+        )
+        .err(),
+        Some(HubError::InvalidInput)
+    );
+    assert_eq!(
+        core.clear_mail_body(&id, "old", descriptor.instance_id),
+        Err(HubError::StaleRequest)
+    );
+    core.mail_body_chunk(&id, &descriptor.revision, 0, descriptor.instance_id)
+        .unwrap();
+    core.clear_mail_body(&id, &descriptor.revision, descriptor.instance_id)
+        .unwrap();
+    assert_eq!(
+        core.mail_body_chunk(&id, &descriptor.revision, 0, descriptor.instance_id)
+            .err(),
+        Some(HubError::StaleRequest)
+    );
+    for (field, value, expected) in [
+        (
+            "messageId",
+            json!("b".repeat(64)),
+            HubError::InvalidResponse,
+        ),
+        ("truncated", json!(true), HubError::InvalidResponse),
+        (
+            "text",
+            json!("z".repeat(2 * 1024 * 1024)),
+            HubError::TooLarge,
+        ),
+    ] {
+        let request = body(&mut core).unwrap();
+        let mut invalid = response.clone();
+        invalid[field] = value;
+        assert_eq!(
+            json_reply(&mut core, request.request_id, 200, invalid).err(),
+            Some(expected)
+        );
+    }
+    let request = body(&mut core).unwrap();
+    core.hub_abandon(request.request_id);
+    assert_eq!(
+        json_reply(&mut core, request.request_id, 200, response.clone()).err(),
+        Some(HubError::StaleRequest)
+    );
+    let request = body(&mut core).unwrap();
+    let next = json_reply(&mut core, request.request_id, 200, response)
+        .unwrap()
+        .mail_body
+        .unwrap();
+    assert!(next.instance_id > descriptor.instance_id);
+    core.hub_begin(HubAction::Logout, None, false).unwrap();
+    assert_eq!(
+        core.mail_body_chunk(&id, &next.revision, 0, next.instance_id)
+            .err(),
+        Some(HubError::StaleRequest)
+    );
+}
+
+#[test]
+fn revoked_mail_grant_withdraws_discoveries_and_rejects_previous_revision() {
+    let mut core = CoreState::new();
+    sign_in_for_mail(&mut core);
+    for rows in [vec![], vec![incoming("b", 10)]] {
+        let request = core.hub_begin(HubAction::MailInbox, None, false).unwrap();
+        json_reply(&mut core, request.request_id, 200, json!({"messages":rows})).unwrap();
+    }
+    let indicator = core.hub_snapshot().message_indicators.remove(0);
+    let request = core.hub_begin(HubAction::MailInbox, None, false).unwrap();
+    assert_eq!(
+        json_reply(
+            &mut core,
+            request.request_id,
+            403,
+            json!({"error":"mail_consent_required"})
+        )
+        .err(),
+        Some(HubError::MailConsentRequired)
+    );
+    assert!(core.hub_snapshot().message_indicators.is_empty());
+    assert_eq!(
+        core.acknowledge_messages("mail", indicator.revision).err(),
+        Some(HubError::StaleRequest)
+    );
+}
+
+#[test]
+fn inbox_indications_ignore_baseline_replays_history_and_stale_acks() {
+    let mut core = CoreState::new();
+    sign_in_for_mail(&mut core);
+    let cursor = URL_SAFE_NO_PAD.encode([5; 32]);
+    let mut observe = |page, rows: Vec<Value>| {
+        let request = core.hub_begin(HubAction::MailInbox, page, false).unwrap();
+        json_reply(
+            &mut core,
+            request.request_id,
+            200,
+            json!({"messages":rows,"cursor":cursor}),
+        )
+        .unwrap()
+        .snapshot
+        .message_indicators
+    };
+    assert!(observe(None, vec![incoming("a", 5)]).is_empty());
+    assert!(observe(Some(cursor.clone()), vec![incoming("b", 55)]).is_empty());
+    assert!(observe(None, vec![incoming("a", 5), incoming("c", 2)]).is_empty());
+    let first = observe(None, vec![incoming("d", 8)]).remove(0);
+    assert_eq!((first.pending_count, first.new_count), (1, 1));
+    assert_eq!(observe(None, vec![incoming("d", 8)])[0].new_count, 0);
+    let next = observe(None, vec![incoming("e", 9)]).remove(0);
+    assert_eq!(next.pending_count, 2);
+    assert_eq!(
+        core.acknowledge_messages("mail", first.revision).err(),
+        Some(HubError::StaleRequest)
+    );
+    assert!(
+        core.acknowledge_messages("mail", next.revision)
+            .unwrap()
+            .message_indicators
+            .is_empty()
+    );
+}
+
 fn prepare(core: &mut CoreState) {
     core.stage_server(ORIGIN.into()).unwrap();
     let request = core.hub_begin(HubAction::Discover, None, false).unwrap();

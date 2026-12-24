@@ -31,6 +31,8 @@ let mailProviderError = false;
 let redirectedMail = false;
 let foreignRequests = 0;
 let wrongMailboxIdentity = false;
+let fullMailHtml = '<p>Receipt &amp; data</p><script>hidden()</script>';
+let fullMailText = '';
 let jwtFailure;
 let exchangeCount = 0;
 let folderCursorCount = 0;
@@ -96,8 +98,8 @@ async function portal(request) {
     const messages = folder === 'inbox' ? [metadata] : [];
     return Response.json({ sub: wrongMailboxIdentity ? random() : subject, messages, ...(messages.length ? { cursor } : {}) });
   }
-  if (suffix === '/mail/' + messageId) return Response.json({ sub: subject, message: {
-    ...metadata, text: '', html: '<p>Receipt &amp; data</p><script>hidden()</script>',
+  if (suffix === '/mail/' + messageId) return Response.json({ sub: wrongMailboxIdentity ? random() : subject, message: {
+    ...metadata, text: fullMailText, html: fullMailHtml,
     attachments: [{ id: '0', filename: 'receipt.bin', mime: 'application/octet-stream', size: 3 }],
   } });
   if (suffix === '/mail/' + messageId + '/attachments/0') return new Response(attachment, { headers: {
@@ -209,6 +211,29 @@ try {
   assert.ok(!message.message.text.includes('hidden()'));
   assert.equal(message.message.read, false);
   assert.equal(message.message.html, undefined);
+  // A full body is an inert authenticated JSON transfer. Rendering authority
+  // remains in the native viewer, never in this endpoint or a browser document.
+  fullMailHtml = '<table><tr><th>Quarter</th><th>本文</th></tr>' +
+    '<tr><td>2026</td><td>完整メール Ä 商务正文</td></tr>'.repeat(2048) + '</table>';
+  fullMailText = 'Complete plain text 日本語';
+  const fullBody = await expectStatus(api('/v1/mail/messages/' + messageId + '/body', auth), 200);
+  assert.equal(fullBody.headers.get('Content-Type'), 'application/json');
+  assert.equal(fullBody.headers.get('Cache-Control'), 'private, no-store');
+  assert.equal(fullBody.headers.get('X-Content-Type-Options'), 'nosniff');
+  assert.deepEqual(await fullBody.json(), {
+    schemaVersion: 1, messageId, text: fullMailText, html: fullMailHtml, truncated: false,
+  });
+  await expectStatus(api('/v1/mail/messages/' + messageId + '/body'), 401);
+  await expectStatus(api('/v1/mail/messages/' + messageId + '/body?format=html', auth), 400);
+  await expectStatus(api('/v1/mail/messages/' + 'd'.repeat(64) + '/body', auth), 404);
+  wrongMailboxIdentity = true;
+  await expectStatus(api('/v1/mail/messages/' + messageId + '/body', auth), 503);
+  wrongMailboxIdentity = false;
+  fullMailHtml = 'x'.repeat(2 * 1024 * 1024 + 1);
+  fullMailText = '';
+  await expectStatus(api('/v1/mail/messages/' + messageId + '/body', auth), 413);
+  fullMailHtml = '<p>Receipt &amp; data</p><script>hidden()</script>';
+  fullMailText = '';
   const content = await expectStatus(api('/v1/mail/messages/' + messageId + '/content', auth), 200);
   assert.ok((await content.text()).includes('Receipt & data'));
   const download = await expectStatus(api('/v1/mail/messages/' + messageId + '/attachments/0', auth), 200);
@@ -229,6 +254,7 @@ try {
   sourceRevoked = true;
   await expectStatus(complete(tx), 401);
   await expectStatus(api('/v1/mail/messages', auth), 401);
+  await expectStatus(api('/v1/mail/messages/' + messageId + '/body', auth), 401);
   sourceRevoked = false;
   await expectStatus(api('/v1/logout', { ...auth, method: 'POST' }), 204);
   await expectStatus(api('/v1/session', auth), 401);
@@ -238,6 +264,7 @@ try {
   await expectStatus(callback(identity), 303);
   const identitySession = await (await expectStatus(complete(identity), 200)).json();
   await expectStatus(api('/v1/mail/messages', bearer(identitySession.sessionToken)), 403);
+  await expectStatus(api('/v1/mail/messages/' + messageId + '/body', bearer(identitySession.sessionToken)), 403);
   await expectStatus(cancel(identity), 204);
   await expectStatus(api('/v1/session', bearer(identitySession.sessionToken)), 401);
 

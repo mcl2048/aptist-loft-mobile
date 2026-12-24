@@ -190,41 +190,60 @@ private fun MailMessage(message: HubMailMessage, state: LoftUiState, model: Loft
     }
     HorizontalDivider(color = LocalLoftColors.current.divider)
     key(message.summary.id) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(message.summary.subject.ifBlank { stringResource(R.string.hub_no_subject) },
-                style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
-            Text(stringResource(R.string.hub_mail_header_value, stringResource(R.string.hub_mail_from), message.summary.from))
-            if (message.summary.to.isNotBlank()) {
-                Text(stringResource(R.string.hub_mail_header_value, stringResource(R.string.hub_mail_to), message.summary.to))
+        val reading = state.mailReading
+        LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            item {
+                Text(message.summary.subject.ifBlank { stringResource(R.string.hub_no_subject) },
+                    style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
+                Text(stringResource(R.string.hub_mail_header_value, stringResource(R.string.hub_mail_from), message.summary.from))
+                if (message.summary.to.isNotBlank()) {
+                    Text(stringResource(R.string.hub_mail_header_value, stringResource(R.string.hub_mail_to), message.summary.to))
+                }
+                val date = remember(message.summary.receivedAt, state.locale) { mailDate(message.summary.receivedAt, state.locale) }
+                Text(date, style = MaterialTheme.typography.bodySmall, color = LocalLoftColors.current.secondaryText)
+                Text(stringResource(if (message.summary.read) R.string.hub_mail_read else R.string.hub_mail_unread),
+                    style = MaterialTheme.typography.bodySmall, color = LocalLoftColors.current.secondaryText)
+                HorizontalDivider(color = LocalLoftColors.current.divider)
             }
-            val date = remember(message.summary.receivedAt, state.locale) { mailDate(message.summary.receivedAt, state.locale) }
-            Text(date, style = MaterialTheme.typography.bodySmall, color = LocalLoftColors.current.secondaryText)
-            Text(stringResource(if (message.summary.read) R.string.hub_mail_read else R.string.hub_mail_unread),
-                style = MaterialTheme.typography.bodySmall, color = LocalLoftColors.current.secondaryText)
-            HorizontalDivider(color = LocalLoftColors.current.divider)
-            val body = remember(message.html, message.text) { formatMailBody(message.html, message.text) }
-            SelectionContainer {
-                if (body.text.isBlank()) Text(stringResource(R.string.hub_no_body)) else Text(body)
+            if (state.readingPending) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+            if (reading != null && reading.rows.isNotEmpty()) {
+                items(reading.rows) { row ->
+                    MailBodyRow(row) { target ->
+                        if (activity != null && !activity.launchHubBrowser(target)) {
+                            android.widget.Toast.makeText(activity, R.string.mail_link_failed, android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                }
+            } else item {
+                SelectionContainer { Text(message.text.ifBlank { stringResource(R.string.hub_no_body) }) }
             }
-            if (message.truncated) {
-                Text(stringResource(R.string.hub_mail_truncated), style = MaterialTheme.typography.bodySmall)
-                if (state.hub?.wpAccount?.username == null) {
+            item {
+                if (state.readingFailed) {
+                    Text(stringResource(R.string.mail_body_failed), style = MaterialTheme.typography.bodySmall)
+                    LinkButton(onClick = { model.readHubMail(message.summary.id) }, enabled = enabled) {
+                        Text(stringResource(R.string.mail_body_retry))
+                    }
+                }
+                if (reading?.sourceTruncated == true || reading == null && message.truncated) {
+                    Text(stringResource(R.string.hub_mail_truncated), style = MaterialTheme.typography.bodySmall)
+                }
+                if (message.truncated && state.hub?.wpAccount?.username == null) {
                     LinkButton(onClick = { model.startHubExport(null) { media, name -> activity?.launchHubExport(media, name) == true } },
                         enabled = enabled) { Text(stringResource(R.string.hub_save_text)) }
                 }
-            }
-            if (message.attachments.isNotEmpty()) {
-                Text(stringResource(R.string.hub_attachments), style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.semantics { heading() })
-                message.attachments.forEach { attachment ->
-                    LinkButton(onClick = { model.startHubExport(attachment.id) { media, name -> activity?.launchHubExport(media, name) == true } },
-                        enabled = enabled, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.hub_save_attachment, attachment.filename))
+                if (message.attachments.isNotEmpty()) {
+                    Text(stringResource(R.string.hub_attachments), style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.semantics { heading() })
+                    message.attachments.forEach { attachment ->
+                        LinkButton(onClick = { model.startHubExport(attachment.id) { media, name -> activity?.launchHubExport(media, name) == true } },
+                            enabled = enabled, modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(R.string.hub_save_attachment, attachment.filename))
+                        }
                     }
                 }
+                HubStatus(state)
             }
-            HubStatus(state)
         }
     }
 }

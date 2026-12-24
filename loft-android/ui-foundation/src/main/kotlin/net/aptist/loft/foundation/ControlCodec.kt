@@ -16,7 +16,13 @@ sealed interface CoreCommand {
     class RemoveNode(val id: String) : CoreCommand
     class StageServer(val raw: String) : CoreCommand { override fun toString() = "StageServer(<redacted>)" }
     data object ResetServer : CoreCommand
-    class SetRouting(val enabled: Boolean, val packageNames: List<String>) : CoreCommand
+    class SelectNode(val id: String) : CoreCommand
+    sealed interface Routing : CoreCommand {
+        val enabled: Boolean
+        val packageNames: List<String>
+    }
+    class SetRouting(override val enabled: Boolean, override val packageNames: List<String>) : Routing
+    class SetExcludedApps(override val enabled: Boolean, override val packageNames: List<String>) : Routing
     class Connect(val nodeId: String, val expectedGeneration: ULong = 0uL) : CoreCommand
     class SetNetworkPrivacyPolicy(val policy: NetworkPrivacyDraft, val expectedGeneration: ULong) : CoreCommand {
         override fun toString() = "SetNetworkPrivacyPolicy(<redacted>)"
@@ -39,9 +45,10 @@ object ControlCodec {
                 is CoreCommand.RemoveNode -> { stream.writeByte(2); stream.writeBoundedString(command.id) }
                 is CoreCommand.StageServer -> { stream.writeByte(3); stream.writeBoundedString(command.raw) }
                 CoreCommand.ResetServer -> stream.writeByte(4)
-                is CoreCommand.SetRouting -> {
+                is CoreCommand.SelectNode -> { stream.writeByte(9); stream.writeBoundedString(command.id, 128) }
+                is CoreCommand.Routing -> {
                     if (command.packageNames.size > 100) throw ControlMessageException(ControlProblem.TOO_MANY_APPS)
-                    stream.writeByte(5); stream.writeByte(if (command.enabled) 1 else 0)
+                    stream.writeByte(if (command is CoreCommand.SetExcludedApps) 10 else 5); stream.writeByte(if (command.enabled) 1 else 0)
                     stream.writeInt(command.packageNames.size)
                     command.packageNames.forEach { stream.writeBoundedString(it) }
                 }
@@ -72,17 +79,20 @@ object ControlCodec {
         try {
             DataInputStream(ByteArrayInputStream(bytes)).use { input ->
                 if (input.readInt() != MAGIC) throw ControlMessageException(ControlProblem.INVALID_COMMAND)
-                val command = when (input.readUnsignedByte()) {
+                val command = when (val tag = input.readUnsignedByte()) {
                     1 -> CoreCommand.ImportNode(input.readBoundedString())
                     2 -> CoreCommand.RemoveNode(input.readBoundedString())
                     3 -> CoreCommand.StageServer(input.readBoundedString())
                     4 -> CoreCommand.ResetServer
-                    5 -> {
+                    9 -> CoreCommand.SelectNode(input.readBoundedString(128))
+                    5, 10 -> {
                         val enabledByte = input.readUnsignedByte()
                         if (enabledByte !in 0..1) throw ControlMessageException(ControlProblem.INVALID_COMMAND)
                         val count = input.readInt()
                         if (count !in 0..100) throw ControlMessageException(ControlProblem.INVALID_COMMAND)
-                        CoreCommand.SetRouting(enabledByte == 1, List(count) { input.readBoundedString() })
+                        val packages = List(count) { input.readBoundedString() }
+                        if (tag == 10) CoreCommand.SetExcludedApps(enabledByte == 1, packages)
+                        else CoreCommand.SetRouting(enabledByte == 1, packages)
                     }
                     6 -> CoreCommand.Connect(input.readBoundedString(), input.readLong().toULong())
                     7 -> CoreCommand.Stop

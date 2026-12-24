@@ -15,10 +15,12 @@ The default guest business path is local. It does not call APTIST Portal, a clou
 | Closed privacy totals | One redacted final Go Facts record | Same ended epoch/scope until next policy/attempt; all active flags false/off and dynamic ownership zero, never a live protection proof |
 | Cloud server candidate | Encrypted Rust normalized HTTPS origin | Staged as unverified. The candidate receives no credentials |
 | Account/mail/Shield | Unavailable framework adapters | No password/PVS/clientSecret/Portal bearer capture, fabricated inbox or malware verdict |
-| System notifications | VPN foreground lease/channel; independent default-denied mail boundary | Native icon and actual state only; permission/channel visibility is separate from running FGS. API29 posted-icon/FGS/Stop is recorded; real mail source/subscription/provider remains unconfigured, no mail payloads are produced |
+| System notifications | VPN foreground lease and separate Mail/Ping current-source discovery channels; future push sink defaults denied | Generic localized text, opaque scope/revision and bounded count only. Submission/permission/channel/device visibility remain separate; no background subscription/provider is configured |
 | Private TEST/Task inputs | Local ignored files; bounded test/transport helpers only | One-use Android test staging, no APK asset/argument; Git index/artifact scan before delivery |
 
 Rust clears its owned sensitive buffers with zeroize. Go/Kotlin immutable strings and runtime copies cannot offer a blanket memory-erasure guarantee; bound their lifetime, avoid logs/caches and never claim that clearing one byte array erased every copy.
+
+0.1.17 retains a stable selected node ID in the existing encrypted store and restores only bounded redacted metadata. Excluded-app configuration is explicit and distinct from legacy allowlists; excluded traffic is outside VPN protection. Full mail uses one current body≤2MiB and32KiB private chunks with content hash plus non-reused instance ownership. Native HTML never executes code or loads remote resources; links require an explicit user action. Mail/Ping observations have a silent first baseline and finite per-source history, clear on account/expiry changes and do not mutate source read state. Original bytes already omitted by WordPress cannot be recovered. [Mail reading](../contracts/mail-reading.md)
 
 Android backup and device transfer rules exclude the guest store. Android Keystore protects the database key. Permanent key loss requires clearing LOFT app storage in Android Settings and re-importing the nodes. [Encrypted storage contract](../contracts/encrypted-storage.md)
 

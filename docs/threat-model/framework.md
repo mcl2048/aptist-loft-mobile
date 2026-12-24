@@ -25,3 +25,11 @@ Protocol authentication, Portal identity and device/software evidence are distin
 Failure policy preserves confirmed routing and actual resource ownership. A failed or unknown receipt cannot publish Connected/Disconnected, software-safe, mailbox-empty or remote-revoked results. The forwarding adapter responds to immutable Unavailable projections even when Rust's mutable owner is poisoned.
 
 Production sign-off still needs the exact final artifacts, independent mobile security review, real device/system and power tests, encrypted recovery and any enabled cloud/security adapters. The validation report lists executed and unexecuted checks separately.
+
+## 0.1.17 refinement boundaries
+
+Routing mode is explicit in the ticket, scope hash and actual Builder receipt. Old allowed applications are not silently converted to exclusions; an older reader sees Full/empty after an explicit new save. Excluding the service-owner UID, missing a requested shared-UID group and lockdown conflicts fail before construction. Durable selection cannot replace a connection receipt.
+
+Complete mail is inert authenticated JSON with strict original/encoded byte caps. Rust caches only one current source/message and fences chunks/cleanup with both exact SHA256 and a non-reused instance ID. Android checks page/account/binding/instance, decodes bounded bytes off-main and renders native structural rows. Active markup, resource attributes and remote images are discarded. Current-source Mail/Ping discoveries, source read state, background push and notification display have independent authority and receipts. [Mail contract](../contracts/mail-reading.md)
+
+The initial independent reviewer reported a same-content delayed-clear race before a typed provider policy interruption. The owned lifecycle implementation was corrected and has focused/host regressions; the blocked independent assembled audit remains incomplete. It is not replaced by a new account/model or a production-security claim. Host packet/race/compile checks remain distinct from that audit and physical-device acceptance.

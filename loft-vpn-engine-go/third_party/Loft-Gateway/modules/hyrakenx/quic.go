@@ -50,12 +50,19 @@ func quicOptions() *quic.Config {
 }
 
 func serverTLSConfig(source *tls.Config) (*tls.Config, error) {
+	return serverTLSConfigFor(source, false)
+}
+
+func serverTLSConfigFor(source *tls.Config, multipath bool) (*tls.Config, error) {
 	if source == nil || len(source.Certificates) == 0 && source.GetCertificate == nil && source.GetConfigForClient == nil || source.ClientCAs == nil || source.ClientAuth != tls.RequireAndVerifyClientCert {
 		return nil, errors.New("hyrakenx: server certificate and verified client CA required")
 	}
 	c := source.Clone()
 	c.MinVersion, c.MaxVersion = tls.VersionTLS13, tls.VersionTLS13
 	c.NextProtos = []string{controlALPN}
+	if multipath {
+		c.NextProtos = []string{multipathALPN, controlALPN}
+	}
 	c.CurvePreferences = []tls.CurveID{tls.X25519MLKEM768}
 	c.SessionTicketsDisabled = true
 	if previous := c.GetConfigForClient; previous != nil {
@@ -70,7 +77,7 @@ func serverTLSConfig(source *tls.Config) (*tls.Config, error) {
 			}
 			next.ClientAuth = tls.RequireAndVerifyClientCert
 			next.MinVersion, next.MaxVersion = tls.VersionTLS13, tls.VersionTLS13
-			next.NextProtos = []string{controlALPN}
+			next.NextProtos = c.NextProtos
 			next.CurvePreferences = []tls.CurveID{tls.X25519MLKEM768}
 			next.SessionTicketsDisabled = true
 			return next, nil
@@ -97,15 +104,26 @@ type Listener struct {
 	transport *quic.Transport
 	socket    net.PacketConn
 	seed      []byte
+	bonds     *bondRegistry
 }
 
 // Listen requires mTLS and a high-entropy deployment secret. It opens no TCP
 // socket and does not permit early application data.
 func Listen(address string, config *tls.Config, secret []byte) (*Listener, error) {
+	return listen(address, config, secret, false)
+}
+
+// ListenMultipath also admits TCP bonds. Legacy peers can still negotiate
+// hyrakenx/1 and use ordinary TCP and UDP streams on this listener.
+func ListenMultipath(address string, config *tls.Config, secret []byte) (*Listener, error) {
+	return listen(address, config, secret, true)
+}
+
+func listen(address string, config *tls.Config, secret []byte, multipath bool) (*Listener, error) {
 	if len(secret) < 32 || len(secret) > 256 {
 		return nil, errors.New("hyrakenx: deployment secret must contain 32..256 bytes")
 	}
-	c, err := serverTLSConfig(config)
+	c, err := serverTLSConfigFor(config, multipath)
 	if err != nil {
 		return nil, err
 	}
@@ -150,11 +168,18 @@ func Listen(address string, config *tls.Config, secret []byte) (*Listener, error
 		_ = socket.Close()
 		return nil, fmt.Errorf("hyrakenx: listen QUIC: %w", err)
 	}
-	return &Listener{inner: listener, transport: transport, socket: socket, seed: append([]byte(nil), secret...)}, nil
+	l := &Listener{inner: listener, transport: transport, socket: socket, seed: append([]byte(nil), secret...)}
+	if multipath {
+		l.bonds = newBondRegistry()
+	}
+	return l, nil
 }
 
 func (l *Listener) Addr() net.Addr { return l.inner.Addr() }
 func (l *Listener) Close() error {
+	if l.bonds != nil {
+		l.bonds.cancel()
+	}
 	err := l.inner.Close()
 	return errors.Join(err, l.transport.Close(), l.socket.Close())
 }
@@ -207,7 +232,12 @@ func (l *Listener) Accept(ctx context.Context) (_ *Peer, err error) {
 		_ = conn.CloseWithError(1, "control authentication")
 		return nil, err
 	}
-	return &Peer{conn: conn, session: session, suite: suite}, nil
+	p := &Peer{conn: conn, session: session, suite: suite}
+	if conn.ConnectionState().TLS.NegotiatedProtocol == multipathALPN {
+		p.bonds = l.bonds
+		p.multipath = true
+	}
+	return p, nil
 }
 
 // Dial creates one direct UDP connection. The TLS client config must verify
@@ -220,12 +250,25 @@ func Dial(ctx context.Context, address string, config *tls.Config, secret []byte
 // its physical slot and protect/bind the actual socket before returning it.
 // The existing TLS, seed, gate, suite and reliable-stream wire paths are retained.
 func DialWithPacketListener(ctx context.Context, address string, config *tls.Config, secret []byte, suites []Suite, listen func(context.Context, string, string) (net.PacketConn, error)) (*Peer, error) {
+	return DialProtected(ctx, address, config, secret, suites, listen, false)
+}
+
+func DialMultipath(ctx context.Context, address string, config *tls.Config, secret []byte, suites []Suite) (*Peer, error) {
+	return DialProtected(ctx, address, config, secret, suites, nil, true)
+}
+
+func DialProtected(ctx context.Context, address string, config *tls.Config, secret []byte, suites []Suite, listen func(context.Context, string, string) (net.PacketConn, error), multipath bool) (*Peer, error) {
 	if len(secret) < 32 || len(secret) > 256 {
 		return nil, errors.New("hyrakenx: deployment secret must contain 32..256 bytes")
 	}
 	c, err := clientTLSConfig(config)
 	if err != nil {
 		return nil, err
+	}
+	if multipath {
+		// Offering only the extension prevents an enabled sender from
+		// silently issuing an ordinary TCP OPEN to a legacy listener.
+		c.NextProtos = []string{multipathALPN}
 	}
 	// DNS, socket creation, TLS and control negotiation consume one opening
 	// budget. quic-go detaches the successful connection from this short ctx;
@@ -268,14 +311,22 @@ func DialWithPacketListener(ctx context.Context, address string, config *tls.Con
 		_ = socket.Close()
 		return nil, err
 	}
-	conn, err := quic.Dial(ctx, gate, remote, c, quicOptions())
+	options := quicOptions()
+	if multipath && listen != nil {
+		options.InitialStreamReceiveWindow, options.MaxStreamReceiveWindow = 128<<10, 128<<10
+		options.InitialConnectionReceiveWindow, options.MaxConnectionReceiveWindow = 256<<10, 256<<10
+	}
+	conn, err := quic.Dial(ctx, gate, remote, c, options)
 	if err != nil {
 		_ = socket.Close()
+		if multipath {
+			return nil, fmt.Errorf("hyrakenx: dial multipath peer: %w", err)
+		}
 		return nil, fmt.Errorf("hyrakenx: dial UDP: %w", err)
 	}
 	// The physical permit owns the socket until Close has released it,
 	// including remote termination with a Peer still held by the caller.
-	peer := &Peer{conn: conn, socket: socket, release: release}
+	peer := &Peer{conn: conn, socket: socket, release: release, multipath: multipath}
 	context.AfterFunc(conn.Context(), func() { _ = peer.Close() })
 	transferred = true
 	stream, err := conn.OpenStreamSync(ctx)
@@ -376,6 +427,8 @@ type Peer struct {
 	hydraScope    string
 	hydraObserver func(int, int)
 	hydraStarted  bool
+	multipath     bool
+	bonds         *bondRegistry
 }
 
 // SetHydraObserver installs a nonblocking local metrics consumer before streams.
@@ -418,15 +471,15 @@ func (p *Peer) SetHydraScoped(config hydra.Config, scope string) error {
 }
 
 func (p *Peer) streamHydraConfig() hydra.Config {
-	config, _, _ := p.streamHydraPolicy()
+	config, _ := p.streamHydraPolicy()
 	return config
 }
 
-func (p *Peer) streamHydraPolicy() (hydra.Config, string, func(int, int)) {
+func (p *Peer) streamHydraPolicy() (hydra.Config, string) {
 	p.hydraMu.Lock()
 	defer p.hydraMu.Unlock()
 	p.hydraStarted = true
-	return p.hydraConfig, p.hydraScope, p.hydraObserver
+	return p.hydraConfig, p.hydraScope
 }
 
 func newStreamShaper(config hydra.Config, session *Session) (*hydra.Shaper, error) {

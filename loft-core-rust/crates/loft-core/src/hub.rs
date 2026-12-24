@@ -38,6 +38,7 @@ pub enum HubAction {
     WpVaultFolders,
     WpVaultItemFolders,
     WpVaultSync,
+    MailBody,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -88,6 +89,7 @@ pub struct HubSnapshot {
     pub transaction_pending: bool,
     pub session: Option<HubSession>,
     pub wp_account: Option<crate::WpAccount>,
+    pub message_indicators: Vec<crate::MessageIndicator>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -113,6 +115,7 @@ pub struct HubReceipt {
     pub vault_folders: Option<crate::WpVaultFolderPage>,
     pub vault_cache: Option<crate::WpVaultCacheStatus>,
     pub vault_totp: Option<crate::WpVaultTotp>,
+    pub mail_body: Option<crate::MailBodyDescriptor>,
 }
 
 pub struct HubMailPage {
@@ -152,11 +155,55 @@ pub struct HubMailAttachment {
 }
 
 impl CoreState {
-    pub fn hub_snapshot(&mut self) -> HubSnapshot {
+    pub(crate) fn refresh_message_scope(&mut self) {
         self.hub.expire(Instant::now());
         self.wp_account.expire();
+        let scope = if self.wp_session_active() {
+            if self
+                .hub
+                .active
+                .as_ref()
+                .is_some_and(|request| matches!(request.operation, Operation::Mail(_)))
+            {
+                self.hub.active = None;
+            }
+            if let Some(session) = self.hub.session.as_mut() {
+                session.mail_state = mail::State::default();
+            }
+            self.wp_scope_identity().map(|owner| {
+                Sha256::new()
+                    .chain_update(b"loft.wordpress.messages.v1")
+                    .chain_update(owner)
+                    .chain_update(self.wp_account.generation().to_be_bytes())
+                    .finalize()
+                    .into()
+            })
+        } else {
+            self.hub
+                .session
+                .as_ref()
+                .filter(|session| session.mail && session.deadline.is_some())
+                .and_then(|session| {
+                    let origin = self.local.server_candidate.as_deref()?;
+                    let profile = self.hub.profile.as_ref()?;
+                    let mut digest = Sha256::new()
+                        .chain_update(b"loft.hub.messages.v1")
+                        .chain_update(self.hub.generation.to_be_bytes());
+                    for field in [origin, profile.issuer.as_str(), session.subject.as_str()] {
+                        digest.update((field.len() as u64).to_be_bytes());
+                        digest.update(field.as_bytes());
+                    }
+                    Some(digest.finalize().into())
+                })
+        };
+        self.messages.bind(scope);
+    }
+
+    pub fn hub_snapshot(&mut self) -> HubSnapshot {
+        self.refresh_message_scope();
         let mut snapshot = self.hub.snapshot(self.local.server_candidate.as_deref());
         snapshot.wp_account = self.wp_account.account();
+        snapshot.message_indicators = self.messages.indicators();
         snapshot
     }
 
@@ -167,9 +214,33 @@ impl CoreState {
         mail_access: bool,
     ) -> Result<HubRequest, HubError> {
         let input = input.map(Zeroizing::new);
+        let request =
+            self.begin_hub_action(action, input.as_deref().map(String::as_str), mail_access)?;
+        self.refresh_message_scope();
+        if matches!(
+            action,
+            HubAction::MailInbox
+                | HubAction::MailTrash
+                | HubAction::MailMessage
+                | HubAction::MailBody
+                | HubAction::WpMailInbox
+                | HubAction::WpMailTrash
+                | HubAction::WpMailMessage
+        ) {
+            self.messages.body = None;
+        }
+        Ok(request)
+    }
+
+    fn begin_hub_action(
+        &mut self,
+        action: HubAction,
+        input: Option<&str>,
+        mail_access: bool,
+    ) -> Result<HubRequest, HubError> {
         self.wp_account.expire();
         if self.wp_account.handles(action) {
-            return self.wp_begin(action, input.as_deref().map(String::as_str));
+            return self.wp_begin(action, input);
         }
         if action == HubAction::Logout && self.hub.durable_session().is_some() {
             self.commit_private(PrivateRecord::Hub, None)
@@ -180,15 +251,34 @@ impl CoreState {
             .server_candidate
             .as_deref()
             .ok_or(HubError::NoServer)?;
-        self.hub.begin(
-            origin,
-            action,
-            input.as_deref().map(String::as_str),
-            mail_access,
-        )
+        self.hub.begin(origin, action, input, mail_access)
     }
 
     pub fn hub_finish(
+        &mut self,
+        request_id: u64,
+        status: u32,
+        media_type: Option<&str>,
+        body: Vec<u8>,
+    ) -> Result<HubReceipt, HubError> {
+        self.refresh_message_scope();
+        let scope = self.messages.scope;
+        let result = self.finish_hub_action(request_id, status, media_type, body);
+        self.refresh_message_scope();
+        let mut receipt = result?;
+        if (receipt.message.is_some()
+            || receipt.mail_body.is_some()
+            || receipt.page.is_some()
+            || receipt.file.is_some())
+            && (scope.is_none() || self.messages.scope != scope)
+        {
+            return Err(HubError::StaleRequest);
+        }
+        receipt.snapshot.message_indicators = self.messages.indicators();
+        Ok(receipt)
+    }
+
+    fn finish_hub_action(
         &mut self,
         request_id: u64,
         status: u32,
@@ -205,6 +295,7 @@ impl CoreState {
             status,
             media_type,
             Zeroizing::new(body),
+            &mut self.messages,
         );
         let after = self.hub.persisted(self.local.server_candidate.as_deref())?;
         if before != after
@@ -484,6 +575,7 @@ impl HubState {
                     .is_some_and(|profile| !profile.notes_negotiated),
             transaction_pending: self.transaction.is_some(),
             wp_account: None,
+            message_indicators: Vec::new(),
             session: self.session.as_ref().map(|session| HubSession {
                 subject: session.subject.clone(),
                 email: session.email.clone(),
@@ -523,6 +615,7 @@ impl HubState {
                 HubAction::MailInbox
                     | HubAction::MailTrash
                     | HubAction::MailMessage
+                    | HubAction::MailBody
                     | HubAction::MailContent
                     | HubAction::MailAttachment
             )
@@ -641,7 +734,7 @@ impl HubState {
                 Operation::Session
             }
             action => {
-                let session = self.session.as_ref().ok_or(if session_was_live {
+                let session = self.session.as_mut().ok_or(if session_was_live {
                     HubError::SessionExpired
                 } else {
                     HubError::NotSignedIn
@@ -674,6 +767,7 @@ impl HubState {
         status: u32,
         media_type: Option<&str>,
         mut body: Zeroizing<Vec<u8>>,
+        messages: &mut crate::messages::State,
     ) -> Result<HubReceipt, HubError> {
         let now = Instant::now();
         self.expire(now);
@@ -691,6 +785,7 @@ impl HubState {
         let mut next_request = None;
         let mut page = None;
         let mut message = None;
+        let mut mail_body = None;
         let mut file = None;
         match active.operation {
             Operation::Discover | Operation::DiscoverV1(_) if status == 200 => {
@@ -838,12 +933,18 @@ impl HubState {
             Operation::Mail(operation) if status == 200 => {
                 let session = self.session.as_mut().ok_or(HubError::SessionExpired)?;
                 match operation {
-                    mail::Operation::Page { folder, .. } => {
-                        page = Some(
-                            session
-                                .mail_state
-                                .finish_page(folder, read_json(media_type, &body)?)?,
-                        );
+                    mail::Operation::Page { folder, cursor } => {
+                        let admitted = session
+                            .mail_state
+                            .finish_page(folder, read_json(media_type, &body)?)?;
+                        if matches!(folder, mail::Folder::Inbox) && cursor.is_none() {
+                            messages.observe_mail(&admitted, false)?;
+                        }
+                        page = Some(admitted);
+                    }
+                    mail::Operation::Body { id } => {
+                        let response: mail::FullBody = read_json(media_type, &body)?;
+                        mail_body = Some(messages.publish(response.admit(id)?)?);
                     }
                     mail::Operation::Message { id } => {
                         message = Some(
@@ -884,6 +985,7 @@ impl HubState {
             vault_folders: None,
             vault_cache: None,
             vault_totp: None,
+            mail_body,
         })
     }
 
@@ -930,6 +1032,10 @@ impl HubState {
                 if let Some(session) = self.session.as_mut().filter(|session| session.durable) {
                     session.deadline = None;
                     session.expires_at = 0;
+                    session.mail_state = mail::State::default();
+                    self.generation = self.generation.saturating_add(1);
+                } else if let Some(session) = self.session.as_mut() {
+                    session.mail = false;
                     session.mail_state = mail::State::default();
                     self.generation = self.generation.saturating_add(1);
                 }
@@ -1117,7 +1223,9 @@ struct Rejected {
     error: String,
 }
 
-fn secret<'de, D: serde::Deserializer<'de>>(decoder: D) -> Result<Zeroizing<String>, D::Error> {
+pub(crate) fn secret<'de, D: serde::Deserializer<'de>>(
+    decoder: D,
+) -> Result<Zeroizing<String>, D::Error> {
     String::deserialize(decoder).map(Zeroizing::new)
 }
 

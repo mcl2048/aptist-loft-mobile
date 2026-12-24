@@ -1,0 +1,13 @@
+# Android · 1224
+
+13:59 UTC: Implemented same-message/same-bytes stale cleanup fencing with nonzero `instanceId` across HubWire11 descriptor/chunk serialization, exact MAIL_CHUNK/MAIL_CLEAR requests, worker cancellation cleanup, reader callback/publication admission, and zeroizing assembly. Added foundation mismatch/closed/zero regression checks and app wire tests for round-trip/max-ID/zero. Focused MailDocumentTest passed; full standalone foundation suite passed 143/143 across25 suites, zero skips/failures; subtree `git diff --check` passed. Android app tests/compile remain deferred because generated UniFFI bindings are stale and root owns final generation/whole build. No device/runtime claim.
+
+ADR reviewed. Standalone JVM baseline NavigationTest and RoutingDraftTest passed offline, one worker. Implementing navigation, safe native mail presentation and service wiring. Awaiting generated Rust API and root's whole-build slot. No device claims.
+
+13:10 UTC: Red 3/20 focused tests; full foundation green after navigation/routing changes with pinned jsoup 1.24.1. Read 1224-interface.md. Android schema3/envelope4, legacy control tag5 unchanged, tag9 selection and tag10 exclusions. Release guard owners: old Overview/stock/Audit/allowlist-only static expectations require updates if present. No whole build started.
+
+13:17 UTC: Independent navigation/routing and safe parser tests green. Native HubWire11, descriptor/chunk controls, durable node, platform mode and notification code in progress. No whole compile before regenerated bindings. Android parser pin org.jsoup:jsoup:1.24.1 added in ui-foundation/build.gradle.kts. Local Binder hubCall supports MAIL_CLEAR, MAIL_CHUNK and MESSAGE_ACK on reserved serial worker. No background discovery.
+
+13:22 UTC: Native overview, UID exclusion, node, HubWire, notification and body integration plus en/zh/ja/de now in source. Requested ADR version bump: Android versionCode=18 (root owns VERSION). First foundation green 140; tightening exact UID checks. Standalone only. Awaiting regenerated bindings and authorized whole build/feedback. jsoup is a new direct JVM runtime dependency; include MIT notice/inventory where required.
+
+13:27 UTC: 143 standalone foundation tests passed including observed zero loopback tracker connections and strict Unicode chunk ordering/digest/cleanup. Integration tests remain uncompiled pending generated bindings and build slot. See PROGRESS.md for exact red/green commands, version and parser hash. Resource XML parity: 615 strings each in en/zh/ja/de, no unresolved R.string mappings. Diagnostics and storage recovery link to the VPN directory rather than duplicating its in-app Stop. Priority ingress and system Stop remain unchanged.

@@ -27,6 +27,7 @@ type Stream struct {
 	peer                    *physical
 	network, target, source string
 	client                  bool
+	bondCarrier             bool // Negotiated attachment: keep its logical header/body in one mux write.
 	native                  *nativeConn
 	readMu, writeMu         sync.Mutex
 	once                    sync.Once
@@ -270,6 +271,12 @@ func (s *Stream) CloseWrite() error {
 	}
 	s.writeEOF = true
 	err := s.writeLogicalPacketLocked(nil)
+	if bond, ok := s.conn.(*bondConn); ok && err == nil {
+		err = bond.flush()
+		if err != nil {
+			_ = s.Close()
+		}
+	}
 	if err == nil && s.peer != nil && s.peer.http2 {
 		if carrier, ok := s.peer.raw.(*h2Conn); ok {
 			// A local FIFO acceptance is not a completed POST. Before returning
@@ -414,12 +421,11 @@ func (s *Stream) readPacketLocked(p []byte) (int, net.Addr, error) {
 			return 0, nil, io.EOF
 		}
 		if s.client {
-			buf := make([]byte, maxFrame)
-			addr, n, err := upstream.ReadPacketResponse(&packetReader{p: packet}, buf)
+			addr, n, err := upstream.ReadPacketResponse(&packetReader{p: packet}, packet)
 			if err != nil {
 				return 0, nil, err
 			}
-			s.pending = buf[:n]
+			s.pending = packet[:n]
 			s.pendingAddr = addr
 		} else {
 			addr, payload, err := decodeUDPRequest(packet)
@@ -498,7 +504,9 @@ var errLogicalPacketTooLarge = errors.New("N(W): logical packet exceeds limit")
 
 func (s *Stream) writeLogicalPacketLocked(p []byte) error {
 	var err error
-	if s.peer != nil && s.peer.http2 {
+	if bond, ok := s.conn.(*bondConn); ok {
+		_, err = bond.write(p, true)
+	} else if s.bondCarrier || s.peer != nil && s.peer.http2 {
 		if len(p) > maxFrame {
 			return errLogicalPacketTooLarge
 		}

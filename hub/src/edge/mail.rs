@@ -12,6 +12,26 @@ use crate::{MAX_MAIL_BYTES, mail_text, opaque_token, preview};
 const ATTACHMENT_BYTES: usize = 2 * 1024 * 1024;
 const PREVIEW_BYTES: usize = 128 * 1024;
 const MAX_MIME_PARTS: usize = 100;
+const FULL_BODY_BYTES: usize = 2 * 1024 * 1024;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum DetailFormat {
+    Preview,
+    Text,
+    Body,
+}
+
+/// Original admitted bytes are inert JSON. Only the bounded native renderer
+/// may project them; this endpoint never creates an HTML execution origin.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct FullBody<'a> {
+    schema_version: u32,
+    message_id: &'a str,
+    text: &'a str,
+    html: Option<&'a str>,
+    truncated: bool,
+}
 
 #[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -123,7 +143,7 @@ pub(super) async fn detail(
     config: &Config,
     session: &Session,
     id: &str,
-    content: bool,
+    format: DetailFormat,
     signal: &AbortSignal,
 ) -> Result<Response> {
     if !message_id(id) {
@@ -160,8 +180,24 @@ pub(super) async fn detail(
         }
         attachment.filename = preview(&attachment.filename, 512).0;
     }
+    if format == DetailFormat::Body {
+        if html.len() > FULL_BODY_BYTES || text.len() > FULL_BODY_BYTES - html.len() {
+            return Err(TOO_LARGE);
+        }
+        return http::bounded_json(
+            200,
+            &FullBody {
+                schema_version: 1,
+                message_id: id,
+                text: &text,
+                html: (!html.is_empty()).then_some(html.as_str()),
+                truncated: false,
+            },
+            MAX_MAIL_BYTES,
+        );
+    }
     let text = mail_text(&text, &html).map_err(|_| TOO_LARGE)?;
-    if content {
+    if format == DetailFormat::Text {
         let headers = http::headers()?;
         headers
             .set("Content-Type", "text/plain; charset=utf-8")

@@ -194,11 +194,16 @@ class CoreServiceClient(context: Context, private val onFrame: (SnapshotFrame) -
 
     internal fun executeHub(requestId: Long, action: HubAction?, input: String?, mailAccess: Boolean,
         destination: ParcelFileDescriptor?, receive: (String, HubResult?) -> Unit): Boolean {
+        return hubCall(requestId, action?.name.orEmpty(), input, mailAccess, destination, receive)
+    }
+
+    internal fun hubCall(requestId: Long, name: String, input: String?, mailAccess: Boolean = false,
+        destination: ParcelFileDescriptor? = null, receive: (String, HubResult?) -> Unit): Boolean {
         val control = remote ?: return false
         val ticket = bindingGeneration
         val callback = object : ILoftHubEvents.Stub() {
             override fun onResult(id: Long, code: String, payload: ByteArray) {
-                if (Binder.getCallingUid() != Process.myUid() || id != requestId || code.length > 64 || payload.size > HubWire.MAX_BYTES) return
+                if (Binder.getCallingUid() != Process.myUid() || id != requestId || code.length > 64 || payload.size > HubWire.MAX_BYTES) { payload.fill(0); return }
                 handler.post {
                     try {
                         if (closed || ticket != bindingGeneration) return@post
@@ -209,7 +214,7 @@ class CoreServiceClient(context: Context, private val onFrame: (SnapshotFrame) -
                 }
             }
         }
-        return try { control.executeHub(requestId, action?.name.orEmpty(), input, mailAccess, destination, callback); true }
+        return try { control.executeHub(requestId, name, input, mailAccess, destination, callback); true }
         catch (_: RemoteException) { lost(ReceiptCode.STATE_UNAVAILABLE); false }
     }
 

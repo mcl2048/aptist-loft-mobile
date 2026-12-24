@@ -441,7 +441,7 @@ func packetRigNode(t *testing.T, dns string, cfg *nodeconfig.Config) (*session, 
 	return packetRigNodeWithPolicy(t, testWirePolicy(t, dns), cfg)
 }
 
-func packetRigNodeWithPolicy(t *testing.T, networkPolicy networkprivacy.Policy, cfg *nodeconfig.Config) (*session, *stack.Stack) {
+func packetRigNodeWithPolicy(t testing.TB, networkPolicy networkprivacy.Policy, cfg *nodeconfig.Config) (*session, *stack.Stack) {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
@@ -455,7 +455,7 @@ func packetRigNodeWithPolicy(t *testing.T, networkPolicy networkprivacy.Policy, 
 	return created, attachPacketApp(t, device, ctx)
 }
 
-func attachPacketApp(t *testing.T, device *memoryTUN, ctx context.Context) *stack.Stack {
+func attachPacketApp(t testing.TB, device *memoryTUN, ctx context.Context) *stack.Stack {
 	t.Helper()
 	appEndpoint := channel.New(64, 1280, "")
 	app, err := tun.NewGVisorStackWithMobileLimits(appEndpoint)

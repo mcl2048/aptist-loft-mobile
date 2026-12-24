@@ -21,6 +21,10 @@ import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.IOException
 import java.nio.ByteBuffer
+import net.aptist.loft.core.generated.MessageIndicator
+import net.aptist.loft.core.generated.MailBodyChunk
+import net.aptist.loft.core.generated.MailBodyDescriptor
+import net.aptist.loft.core.generated.MailBodyKind
 
 internal class HubResult(
     val snapshot: HubSnapshot,
@@ -34,6 +38,8 @@ internal class HubResult(
     val vaultFolders: WpVaultFolderPage? = null,
     val vaultCache: WpVaultCacheStatus? = null,
     val vaultTotp: WpVaultTotp? = null,
+    val mailBody: MailBodyDescriptor? = null,
+    val mailChunk: MailBodyChunk? = null,
 )
 
 internal object HubWire {
@@ -43,7 +49,13 @@ internal object HubWire {
     internal fun encode(result: HubResult): ByteArray {
         val bytes = ByteArrayOutputStream()
         DataOutputStream(bytes).use { out ->
-            out.writeByte(10)
+            out.writeByte(11)
+            validate(result)
+            out.writeInt(result.snapshot.messageIndicators.size)
+            result.snapshot.messageIndicators.forEach {
+                out.text(it.moduleId); out.text(it.scopeId); out.writeLong(it.revision.toLong())
+                out.writeInt(it.pendingCount.toInt()); out.writeInt(it.newCount.toInt())
+            }
             with(result.snapshot) {
                 out.writeLong(generation.toLong())
                 out.optional(origin); out.optional(issuer)
@@ -127,6 +139,19 @@ internal object HubWire {
                 if (it.code.size !in 6..10) throw IOException()
                 out.writeInt(it.code.size); out.write(it.code); out.writeInt(it.period.toInt()); out.writeInt(it.remainingSeconds.toInt())
             }
+            out.writeBoolean(result.mailBody != null)
+            result.mailBody?.let {
+                out.text(it.messageId); out.text(it.revision); out.text(it.kind.name)
+                out.writeInt(it.totalBytes.toInt()); out.writeBoolean(it.sourceTruncated)
+                out.writeLong(it.instanceId.toLong())
+            }
+            out.writeBoolean(result.mailChunk != null)
+            result.mailChunk?.let {
+                out.text(it.messageId); out.text(it.revision); out.writeInt(it.offset.toInt()); out.writeInt(it.totalBytes.toInt())
+                out.writeInt(it.data.size); out.write(it.data); out.writeBoolean(it.nextOffset != null)
+                it.nextOffset?.let { offset -> out.writeInt(offset.toInt()) }
+                out.writeLong(it.instanceId.toLong())
+            }
         }
         if (bytes.size() !in 1..MAX_BYTES) throw IOException()
         return bytes.toByteArray()
@@ -135,7 +160,10 @@ internal object HubWire {
     internal fun decode(bytes: ByteArray): HubResult {
         if (bytes.size !in 1..MAX_BYTES) throw IOException()
         val input = DataInputStream(ByteArrayInputStream(bytes))
-        if (input.readUnsignedByte() != 10) throw IOException()
+        if (input.readUnsignedByte() != 11) throw IOException()
+        val indicators = List(input.count(2)) {
+            MessageIndicator(input.text(), input.text(), input.readLong().toULong(), input.readInt().toUInt(), input.readInt().toUInt())
+        }
         val generation = input.readLong().toULong()
         val origin = input.optional(); val issuer = input.optional()
         val mailSupported = input.flag(); val transactionPending = input.flag()
@@ -159,6 +187,7 @@ internal object HubWire {
             transactionPending = transactionPending,
             session = session,
             wpAccount = wpAccount,
+            messageIndicators = java.util.Collections.unmodifiableList(indicators),
         )
         val notesSyncEligible = input.flag()
         val browser = input.optional()
@@ -208,8 +237,44 @@ internal object HubWire {
             if (period !in 15..300 || remaining !in 1..period) throw IOException()
             WpVaultTotp(code, period.toUInt(), remaining.toUInt())
         } else null
-        if (input.available() != 0) throw IOException()
-        return HubResult(snapshot, browser, page, message, notesSyncEligible, vaultPage, vaultChunk, vaultSaved, vaultFolders, cache, totp)
+        val body = if (input.flag()) {
+            val id = input.text(); val revision = input.text(); val name = input.text()
+            val kind = MailBodyKind.entries.find { it.name == name } ?: throw IOException()
+            MailBodyDescriptor(id, revision, kind, input.readInt().toUInt(), input.flag(), input.readLong().toULong())
+        } else null
+        val chunk = if (input.flag()) {
+            val id = input.text(); val revision = input.text(); val offset = input.readInt().toUInt(); val total = input.readInt().toUInt()
+            val data = ByteArray(input.count(minOf(32768, input.available())))
+            try {
+                input.readFully(data)
+                MailBodyChunk(id, revision, offset, total, data, if (input.flag()) input.readInt().toUInt() else null,
+                    input.readLong().toULong())
+            } catch (failure: IOException) { data.fill(0); throw failure }
+        } else null
+        return try {
+            if (input.available() != 0) throw IOException()
+            HubResult(snapshot, browser, page, message, notesSyncEligible, vaultPage, vaultChunk, vaultSaved, vaultFolders,
+                cache, totp, body, chunk).also(::validate)
+        } catch (failure: IOException) { chunk?.data?.fill(0); throw failure }
+    }
+
+    private val digest = Regex("[a-f0-9]{64}")
+    private fun validate(result: HubResult) {
+        val indicators = result.snapshot.messageIndicators
+        if (indicators.size > 2 || indicators.distinctBy { it.moduleId }.size != indicators.size || indicators.any {
+                it.moduleId !in setOf("mail", "ping") || !digest.matches(it.scopeId) || it.revision == 0uL ||
+                    it.pendingCount > 99u || it.newCount > 99u
+            }) throw IOException()
+        result.mailBody?.let {
+            if (it.messageId.length !in 1..256 || !digest.matches(it.revision) || it.instanceId == 0uL || it.totalBytes > 2097152u || result.mailChunk != null ||
+                (result.message != null && result.message.summary.id != it.messageId)) throw IOException()
+        }
+        result.mailChunk?.let {
+            val end = it.offset.toLong() + it.data.size
+            if (it.messageId.length !in 1..256 || !digest.matches(it.revision) || it.instanceId == 0uL || it.totalBytes > 2097152u ||
+                it.data.size > 32768 || (it.data.isEmpty() && it.totalBytes != 0u) || end > it.totalBytes.toLong() ||
+                it.nextOffset != end.toUInt().takeIf { offset -> offset < it.totalBytes }) throw IOException()
+        }
     }
 
     private fun DataOutputStream.summary(row: HubMailSummary) {

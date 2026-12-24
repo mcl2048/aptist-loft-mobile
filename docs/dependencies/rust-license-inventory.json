@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "scope": "top_level_resolved_licenses_and_preserved_bundled_sqlcipher_openssl_source_notices",
-  "checked_at_utc": "2026-12-23T12:24:12.382474+00:00",
-  "workspace_version": "0.1.16-LYNX",
+  "checked_at_utc": "2026-12-24T14:25:36.579805+00:00",
+  "workspace_version": "0.1.17-LYNX",
   "components": [
     {
       "name": "anyhow",

@@ -34,7 +34,7 @@ func parseNW(cfg *Config, endpoint *url.URL, query url.Values) (*Config, error) 
 			return nil, errInvalidNode
 		}
 		switch key {
-		case "elastic_mux", "websocket_cdn_mode", "http2_cdn_mode", "edge_http3", "edge_http2_http3", "ech", "allow_insecure":
+		case "elastic_mux", "multipath", "websocket_cdn_mode", "http2_cdn_mode", "edge_http3", "edge_http2_http3", "ech", "allow_insecure":
 			if !oneOf(value, "0", "1") {
 				return nil, errInvalidNode
 			}
@@ -59,6 +59,7 @@ func parseNW(cfg *Config, endpoint *url.URL, query url.Values) (*Config, error) 
 		BandwidthMbps: bandwidth,
 		Connections:   int(count),
 		ElasticMux:    enabled("elastic_mux"),
+		Multipath:     cfg.Multipath,
 		UDPTransport:  get("udp_transport", "tcp"),
 		WebSocket: nw.WebSocketOptions{
 			WebSocketCDNMode: ws, WSPath: query.Get("ws_path"),
@@ -71,6 +72,7 @@ func parseNW(cfg *Config, endpoint *url.URL, query url.Values) (*Config, error) 
 		ECH: nw.ECHOptions{Enabled: ech, Config: query.Get("ech_config")},
 	}
 	if countErr != nil || count < 1 || count > 8 || rateErr != nil || bandwidth > 100000 ||
+		options.Multipath && (!options.ElasticMux || count < nw.MultipathPaths || options.UDPTransport != "tcp") ||
 		!validHost(options.ServerName) || !oneOf(options.Mode, "flash", "beast") ||
 		!oneOf(options.ObfsMode, "tls", "http", "none") || !oneOf(get("engine", "ghostx"), "ghostx", "naive") ||
 		!oneOf(options.UDPTransport, "tcp", "native") || (ws || h2) && options.UDPTransport != "tcp" {

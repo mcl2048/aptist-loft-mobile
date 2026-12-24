@@ -4,7 +4,7 @@ Target: 0.1.2-LYNX. This records the frozen cross-language contract; actual pass
 
 ## Versions and ownership
 
-Rust owns `NetworkPrivacyPolicy`, its independent nonzero uint64 policy epoch, the draft and applied records, and the effective enforcement state. `CoreSnapshot` is schema2; Android's publication envelope is3; `NodePage` remains schema1. These schemas do not change either protocol's wire version. Producers and consumers reject incompatible schema/length/trailing data rather than assume an old payload contains a policy proof.
+Rust owns `NetworkPrivacyPolicy`, its independent nonzero uint64 epoch, draft/applied records and effective enforcement. The0.1.17 routing/selection extension uses `CoreSnapshot` schema3 and Android envelope4; `NodePage` remains schema1. Earlier schema2/envelope3 receipts keep their historical source scope. These schemas do not change protocol wire versions. Readers reject incompatible schema/length/trailing data.
 
 Kotlin supplies actual installation/UID and Android TUN facts. Go implements the shared DNS/flow/packet enforcement before the chosen transport adapter. Protocol selection cannot select a less protected path. Future QUBF/Hyraken adapters must enter the same enforcement/ownership boundary.
 
@@ -13,6 +13,8 @@ Kotlin supplies actual installation/UID and Android TUN facts. Go implements the
 `freezeEffectivePackages` freezes the complete expanded installed/shared-UID package set once. `freezeNetworkScope(NetworkScopeIdentity)` then freezes the service owner's actual UID plus the complete package/UID pairs once. Pairs are sorted and unique, match the full effective set exactly, obey the 100-package/4096-name-byte limits, and belong to the same Android user/profile as the service owner. Full mode uses an empty pair set plus the actual owner UID; it does not mean an unknown installation scope.
 
 Rust derives a 64-character lowercase SHA256 scope ID from the attempt, selected node, routing mode, owner/pairs, epoch and normalized policy with explicit field boundaries. This is a local correlation identity, not a remote signature or device attestation. Kotlin rechecks the installation/UID facts before Builder, after establishment and before Ready. A mismatch priority-stops that captured attempt.
+
+Routing scope distinguishes Full, Allowlist and Exclude with separate hash discriminators. Exact pairs describe the applied allowed or excluded set, never a guessed complement. Empty Exclude is valid; empty Allowlist fails. Excluding the service-owner UID or missing a requested excluded UID group fails before Builder. Ready/Blocked receipts must match the captured actual Builder mode. Excluded applications' direct traffic is outside VPN DNS/RTC protection, and lockdown can prevent their intended direct access.
 
 Only a fully frozen live ticket returns its immutable canonical policy and releases the one-use raw node URI inside `:vpn`. Canonical policy reads are idempotent while the ticket is live; raw-node delivery is single-use and requires prior canonical delivery. Neither the URI nor the full UID mapping is published as a diagnostic. Go's `VPNRuntime.setNetworkPolicy(canonicalJson)` is inert and idle-only; replacing an active policy is rejected. UI policy changes remain separate drafts until a new actual attempt applies them.
 

@@ -18,7 +18,7 @@ class SnapshotWireTest {
 
     private fun activeFrame(): SnapshotFrame = frame().let { initial ->
         initial.copy(core = initial.core.copy(connectionState = ConnectionState.CONNECTED, connectionAttemptId = 3uL,
-            activeNodeId = "n-17", appliedRouting = AppliedRouting(true, listOf("net.example.alpha"), Ipv6Policy.BLOCKED_IN_VPN),
+            activeNodeId = "n-17", appliedRouting = AppliedRouting(true, listOf("net.example.alpha"), Ipv6Policy.BLOCKED_IN_VPN, RoutingMode.ALLOWLIST),
             appliedNetworkPrivacy = net.aptist.loft.testing.NetworkPrivacyFixtures.applied(),
             networkPrivacyEnforcement = NetworkPrivacyEnforcement.ACTIVE), transportReady = true, tunHeld = true,
             forwardingDisabled = false, resourcesReleased = false)
@@ -88,7 +88,7 @@ class SnapshotWireTest {
         val initial = frame()
         val active = initial.copy(core = initial.core.copy(connectionState = ConnectionState.CONNECTED,
             connectionAttemptId = 3uL, activeNodeId = "n-17",
-            appliedRouting = AppliedRouting(true, listOf("net.example.alpha"), Ipv6Policy.BLOCKED_IN_VPN),
+            appliedRouting = AppliedRouting(true, listOf("net.example.alpha"), Ipv6Policy.BLOCKED_IN_VPN, RoutingMode.ALLOWLIST),
             networkPrivacyPolicy = initial.core.networkPrivacyPolicy.copy(dnsLeakPolicy = LeakProtectionMode.BLOCK),
             networkPrivacyPolicyEpoch = 2uL, appliedNetworkPrivacy = net.aptist.loft.testing.NetworkPrivacyFixtures.applied(),
             networkPrivacyEnforcement = NetworkPrivacyEnforcement.ACTIVE), transportReady = true, tunHeld = true,
@@ -113,8 +113,9 @@ class SnapshotWireTest {
             "e".repeat(300), 0u, 65507u, true) }
         val initial = frame()
         val full = initial.copy(core = initial.core.copy(nodes = nodes, nodeCount = 200u, selectedApps = names,
+            selectedNode = nodes.first().copy(id = "selected".padEnd(64, 'z')),
             connectionState = ConnectionState.BLOCKED, connectionAttemptId = ULong.MAX_VALUE, activeNodeId = nodes.last().id,
-            appliedRouting = AppliedRouting(true, names, Ipv6Policy.BLOCKED_IN_VPN),
+            appliedRouting = AppliedRouting(true, names, Ipv6Policy.BLOCKED_IN_VPN, RoutingMode.ALLOWLIST),
             appliedNetworkPrivacy = net.aptist.loft.testing.NetworkPrivacyFixtures.applied(ULong.MAX_VALUE),
             networkPrivacyPolicyEpoch = ULong.MAX_VALUE, networkPrivacyEnforcement = NetworkPrivacyEnforcement.BLOCKED),
             tunHeld = true, forwardingDisabled = true, resourcesReleased = false,
@@ -130,15 +131,23 @@ class SnapshotWireTest {
     private fun frame(): SnapshotFrame {
         val node = NodeSummary(id = "n-17", label = "東京", protocol = ProtocolKind.SOCKS5,
             endpoint = "example.invalid:1080", udpMin = 0u, udpMax = 65507u, credentialMaterialPresent = true)
-        return SnapshotFrame(CoreSnapshot(schemaVersion = 2u, coreVersion = "0.1.2-LYNX", nodes = listOf(node), nodeCount = 1u,
+        return SnapshotFrame(CoreSnapshot(schemaVersion = 3u, coreVersion = "0.1.2-LYNX", nodes = listOf(node), nodeCount = 1u,
             serverAddress = "https://server.invalid", serverVerified = false, routingEnabled = true,
             selectedApps = listOf("net.example.alpha"), connectionState = ConnectionState.DISCONNECTED, generation = 7uL,
             connectionAttemptId = 0uL, activeNodeId = null, appliedRouting = null, vpnFailure = null,
             networkPrivacyPolicy = net.aptist.loft.testing.NetworkPrivacyFixtures.policy(), networkPrivacyPolicyEpoch = 1uL,
-            appliedNetworkPrivacy = null, networkPrivacyEnforcement = NetworkPrivacyEnforcement.INACTIVE), "0.1.2-LYNX", false, 1uL)
+            appliedNetworkPrivacy = null, networkPrivacyEnforcement = NetworkPrivacyEnforcement.INACTIVE, routingMode = RoutingMode.ALLOWLIST, selectedNode = null), "0.1.2-LYNX", false, 1uL)
     }
 
     // Catches IPC mapping dropping fields or making unavailable transport look active.
+    @Test fun exclusionCanBeEmptyAndModeCannotContradictEnabledFlag() {
+        val initial = frame()
+        val empty = initial.copy(core = initial.core.copy(routingMode = RoutingMode.EXCLUDE, selectedApps = emptyList()))
+        assertEquals(RoutingMode.EXCLUDE, SnapshotWire.decode(SnapshotWire.encode(empty)).core.routingMode)
+        expectInvalid { SnapshotWire.encode(empty.copy(core = empty.core.copy(routingEnabled = false))) }
+        expectInvalid { SnapshotWire.encode(empty.copy(core = empty.core.copy(routingMode = RoutingMode.ALLOWLIST))) }
+    }
+
     @Test fun generatedSnapshotRoundTripsAllAuthoritativeFields() {
         val decoded = SnapshotWire.decode(SnapshotWire.encode(frame()))
         assertEquals("東京", decoded.core.nodes.single().label)
@@ -178,7 +187,7 @@ class SnapshotWireTest {
     @Test fun appliedRoutingFailureAndPhysicalFactsSurviveTheWire() {
         val original = frame().copy(core = frame().core.copy(connectionState = ConnectionState.BLOCKED,
             connectionAttemptId = ULong.MAX_VALUE, activeNodeId = "n-17",
-            appliedRouting = AppliedRouting(true, listOf("net.example.alpha", "net.example.alpha.helper"), Ipv6Policy.BLOCKED_IN_VPN),
+            appliedRouting = AppliedRouting(true, listOf("net.example.alpha", "net.example.alpha.helper"), Ipv6Policy.BLOCKED_IN_VPN, RoutingMode.ALLOWLIST),
             vpnFailure = VpnFailure.ENGINE_UNAVAILABLE, appliedNetworkPrivacy = net.aptist.loft.testing.NetworkPrivacyFixtures.applied(),
             networkPrivacyEnforcement = NetworkPrivacyEnforcement.BLOCKED), tunHeld = true, forwardingDisabled = true, resourcesReleased = false)
         val decoded = SnapshotWire.decode(SnapshotWire.encode(original))
@@ -197,6 +206,9 @@ class SnapshotWireTest {
 
     @Test fun schemaMismatchNeverProducesAValidFrame() {
         expectInvalid { SnapshotWire.encode(frame().copy(core = frame().core.copy(schemaVersion = 99u))) }
+        expectInvalid { SnapshotWire.encode(frame().copy(core = frame().core.copy(schemaVersion = 2u))) }
+        expectInvalid { SnapshotWire.decode(SnapshotWire.encode(frame()).apply { this[3] = 0x33 }) }
+        expectInvalid { SnapshotWire.encode(frame().copy(core = frame().core.copy(selectedNode = frame().core.nodes.single().copy(label = "Mismatch")))) }
     }
 
     @Test fun tooManyRowsNeverProduceAValidFrame() {

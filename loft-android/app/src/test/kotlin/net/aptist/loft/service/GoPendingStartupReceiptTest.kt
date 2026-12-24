@@ -14,7 +14,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 class GoPendingStartupReceiptTest {
     private val expected = CapturedNetworkPolicy(1uL, "a".repeat(64), NetworkPrivacyAdapter.draft(NetworkPrivacyFixtures.policy()))
-    private val platform = PlatformTunReceipt(true, true, true)
+    private val platform = PlatformTunReceipt(true, true, true, net.aptist.loft.core.generated.RoutingMode.FULL)
     private fun observed(name: String): GoVpnFacts {
         val raw = javaClass.getResourceAsStream("observed-go-start-frames.json")!!.bufferedReader(Charsets.UTF_8).use { it.readText() }
         return GoVpnSnapshot.decode(JSONObject(raw).getJSONObject(name).toString())

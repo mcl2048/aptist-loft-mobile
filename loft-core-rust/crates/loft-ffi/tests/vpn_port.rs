@@ -30,6 +30,7 @@ fn exported_private_ticket_and_receipts_preserve_frozen_routing() {
     assert_eq!(ticket.take_raw_node(), Err(CoreError::TicketExpired));
     core.mark_vpn_ready(VpnReadyReceipt {
         attempt_id: ticket.attempt_id(),
+        routing_mode: ticket.routing_mode(),
         transport_ready: true,
         authenticated: true,
         tun_ready: true,
@@ -74,6 +75,7 @@ fn exported_blocked_receipt_requires_held_original_tun_and_disabled_forwarding()
         .unwrap();
     let mut blocked = VpnBlockedReceipt {
         attempt_id: ticket.attempt_id(),
+        routing_mode: ticket.routing_mode(),
         tun_held: false,
         forwarding_disabled: true,
         effective_package_names: vec![],

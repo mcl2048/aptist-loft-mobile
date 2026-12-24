@@ -16,6 +16,7 @@ import java.util.concurrent.atomic.AtomicReference
 
 internal class HubControl(
     private val wordpressRoute: () -> NotesSyncRoute?,
+    private val syncIndicators: (AppCore, HubResult?, Boolean) -> Unit,
     private val publishCoreAvailability: (AppCore) -> Unit,
 ) {
     private val worker = ThreadPoolExecutor(1, 1, 30, TimeUnit.SECONDS, ArrayBlockingQueue(1))
@@ -75,6 +76,13 @@ internal class HubControl(
                         }
                         result = local?.let { HubResult(it, notesSyncEligible = notesEligible(core)) }
                     }
+                    if (work.cancelled.get() || !work.stillCurrent()) {
+                        result?.mailBody?.let { runCatching { core.clearMailBody(it.messageId, it.revision, it.instanceId) } }
+                    } else runCatching {
+                        val firstInbox = work.action in setOf(HubAction.MAIL_INBOX, HubAction.WP_MAIL_INBOX) &&
+                            work.input == null && code == "ok" && result?.page?.folder == "inbox"
+                        syncIndicators(core, result, firstInbox)
+                    }
                     runCatching { work.destination?.close() }
                     active.compareAndSet(work, null)
                     closeCoreLease()
@@ -111,7 +119,7 @@ internal class HubControl(
             val next = receipt.nextRequest
             if (next == null) {
                 receipt.file?.let { file -> saveFile(work, file) }
-                return HubResult(receipt.snapshot, receipt.browserUrl, receipt.page, receipt.message, notesEligible(core), receipt.vaultPage, receipt.vaultChunk, receipt.vaultSaved, receipt.vaultFolders, receipt.vaultCache, receipt.vaultTotp)
+                return HubResult(receipt.snapshot, receipt.browserUrl, receipt.page, receipt.message, notesEligible(core), receipt.vaultPage, receipt.vaultChunk, receipt.vaultSaved, receipt.vaultFolders, receipt.vaultCache, receipt.vaultTotp, receipt.mailBody)
             }
             receipt.file?.fill(0)
             request = next

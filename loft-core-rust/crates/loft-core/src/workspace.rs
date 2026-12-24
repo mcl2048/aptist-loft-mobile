@@ -121,9 +121,17 @@ impl Drop for Message {
 }
 enum Kind {
     Config,
-    Ping,
-    Chat { response: u64, format: String },
-    Image { response: u64 },
+    Ping {
+        first_partner: Option<i64>,
+        generation: u64,
+    },
+    Chat {
+        response: u64,
+        format: String,
+    },
+    Image {
+        response: u64,
+    },
 }
 struct Pending {
     id: u64,
@@ -481,7 +489,18 @@ impl CoreState {
                 .wp_mobile_request(&suffix, method, body, 4194304)?
                 .into();
             r.content_type = content_type;
-            (r, Kind::Ping)
+            let first_partner = if command == "ping_messages" && v.get("before_id").is_none() {
+                v["partner_id"].as_i64()
+            } else {
+                None
+            };
+            (
+                r,
+                Kind::Ping {
+                    first_partner,
+                    generation: self.wp_account.generation(),
+                },
+            )
         } else if command == "chat" || command == "edit_image" {
             let c = self.workspace.cache.as_ref().ok_or(HubError::NoServer)?;
             let provider = SecretValue(c.config["provider"].clone());
@@ -686,7 +705,7 @@ impl CoreState {
             .take()
             .ok_or(HubError::StaleRequest)?;
         if !(200..300).contains(&status) {
-            if matches!(p.kind, Kind::Config | Kind::Ping) {
+            if matches!(p.kind, Kind::Config | Kind::Ping { .. }) {
                 let _ = self.wp_mobile_admit(&p.scope, status, None);
                 if status == 401 || (status == 403 && matches!(p.kind, Kind::Config)) {
                     self.workspace.clear();
@@ -707,7 +726,7 @@ impl CoreState {
         p.received = p.received.saturating_add(bytes.len());
         let limit = match p.kind {
             Kind::Config => CONFIG_LIMIT,
-            Kind::Ping => 4 * 1024 * 1024,
+            Kind::Ping { .. } => 4 * 1024 * 1024,
             _ => REPLY_LIMIT,
         };
         if p.received > limit {
@@ -794,12 +813,37 @@ impl CoreState {
                 self.workspace.cache = Some(cache);
                 Ok(WorkspaceStep::local(self.workspace.status()))
             }
-            Kind::Ping => {
+            Kind::Ping {
+                first_partner,
+                generation,
+            } => {
+                if self.wp_account.generation() != generation {
+                    return Err(HubError::StaleRequest);
+                }
                 let value: Value = serde_json::from_slice(&p.buffer).map_err(|_| invalid())?;
-                if value["protocol"] != 1 {
+                if value["protocol"] != 1
+                    || value.get("success").is_some_and(|flag| flag != true)
+                    || !value["error"].is_null()
+                {
                     return Err(invalid());
                 }
                 self.wp_mobile_admit(&p.scope, status, value["session_expires_at"].as_u64())?;
+                if status == 200
+                    && media
+                        .split(';')
+                        .next()
+                        .is_some_and(|kind| kind.trim().eq_ignore_ascii_case("application/json"))
+                    && let Some(partner) = first_partner
+                    && let Some(owner) = self
+                        .wp_mobile_config_identity()
+                        .and_then(|(_, id)| id?.parse::<i64>().ok())
+                {
+                    self.refresh_message_scope();
+                    if !self.wp_session_active() {
+                        return Err(HubError::SessionExpired);
+                    }
+                    self.messages.observe_ping(partner, owner, &value["data"])?;
+                }
                 Ok(WorkspaceStep::local(json!({"kind":"ping","value":value})))
             }
             Kind::Chat {

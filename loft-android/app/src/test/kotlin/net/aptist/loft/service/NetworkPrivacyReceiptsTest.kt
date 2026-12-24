@@ -8,7 +8,7 @@ import org.junit.Test
 
 class NetworkPrivacyReceiptsTest {
     private val expected = CapturedNetworkPolicy(1uL, "a".repeat(64), NetworkPrivacyAdapter.draft(NetworkPrivacyFixtures.policy()))
-    private val platform = PlatformTunReceipt(true, true, true)
+    private val platform = PlatformTunReceipt(true, true, true, net.aptist.loft.core.generated.RoutingMode.FULL)
     private fun running() = GoVpnFacts(1L, GoVpnState.RUNNING, true, true, true, true, true,
         false, false, false, 1, 0, 0L, "", GoNetworkPrivacyFacts(policyInstalled = true, policyEpoch = 1uL,
             scopeId = "a".repeat(64), dnsMode = NetworkDnsMode.NODE_DOMAIN_FAKE_IP,
@@ -20,8 +20,20 @@ class NetworkPrivacyReceiptsTest {
             webrtcProtectionEnforced = false, ipv6DropActive = false))
 
     // Dropping a privacy/platform field from the receipt must fail this boundary.
+    @Test fun receiptCarriesBuilderModeAndRejectsContradictoryScope() {
+        val exclusions = platform.copy(routingMode = net.aptist.loft.core.generated.RoutingMode.EXCLUDE)
+        val ready = NetworkPrivacyReceipts.ready(7uL, emptyList(), expected, running(), exclusions, true)
+        assertEquals(exclusions.routingMode, ready?.routingMode)
+        val blocked = NetworkPrivacyReceipts.blocked(7uL, emptyList(), expected, closed(), exclusions, true, true, true)
+        assertEquals(exclusions.routingMode, blocked?.routingMode)
+        assertNull(NetworkPrivacyReceipts.ready(7uL, listOf("net.example.alpha"), expected, running(), platform, true))
+        val legacy = platform.copy(routingMode = net.aptist.loft.core.generated.RoutingMode.ALLOWLIST)
+        assertNull(NetworkPrivacyReceipts.ready(7uL, emptyList(), expected, running(), legacy, true))
+    }
+
     @Test fun readyMapsTheActualCapturedProofAndAllPlatformFacts() {
-        val receipt = NetworkPrivacyReceipts.ready(7uL, listOf("net.example.alpha"), expected, running(), platform, true)
+        val receipt = NetworkPrivacyReceipts.ready(7uL, listOf("net.example.alpha"), expected, running(),
+            platform.copy(routingMode = net.aptist.loft.core.generated.RoutingMode.ALLOWLIST), true)
         assertNotNull(receipt)
         assertEquals(7uL, receipt!!.attemptId)
         assertEquals(listOf("net.example.alpha"), receipt.appliedPackageNames)

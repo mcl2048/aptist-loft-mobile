@@ -5,7 +5,8 @@ The private `:vpn` process owns the guest configuration store. Android supplies 
 | Data | Durable owner |
 | --- | --- |
 | Imported SOCKS5, HyrakenX, Hyraken Pro and Hyraken N(W) nodes | Encrypted, bounded credential material with stable node IDs and order |
-| Settings | Staged app routing, network privacy policy and unverified server origin |
+| Settings | Staged routing, privacy and unverified server origin; exclusion semantics in a schema5-compatible singleton |
+| Last selected node | A stable explicit ID, atomically cleared on removal; separate from actual connection |
 | Device runtime | Recomputed after each service process start. TUN leases, attempts, verified routing and applied protection remain live receipts |
 | Appearance | Existing Android locale and theme preferences |
 | TOTP and password vault | Bounded encrypted private record distinct from account enrollment |
@@ -19,6 +20,8 @@ Writes validate inputs and commit the affected encrypted records before publishi
 The key envelope and database live in app-private, credential-protected `noBackupFilesDir` storage. The envelope authenticates its format and provisioning state. Once provisioning is complete, reopening requires the existing database and authenticated envelope. A failed open preserves the existing files. If a commit has an indeterminate outcome, the current owner fences configuration writes and VPN starts until an authenticated reopen reconciles the durable state. The Settings screen offers a local reopen action once the VPN is idle. If the key is permanently lost or recovery fails, the recovery instructions point to Android Settings to clear LOFT app data and re-import the nodes. That action also clears LOFT preferences.
 
 The store uses schema version checks and transactional schema creation. Unsupported schemas fail closed. Schema5 upgrades authenticated schemas1–4 transactionally and preserves nodes, settings and private records while adding bounded offline source records. N(W) uses the existing node row format and does not introduce another migration. Earlier readers reject N(W) rows: remove those nodes with the current app and confirm the encrypted commit before downgrading. The TOTP vault and Hub enrollment have separate private record keys. Backup and device transfer exclusions apply to the database, wrapping envelope and auxiliary files. An update signed with the same app identity can keep the existing store. Uninstall or Android Clear storage requires re-import unless a future explicit export and recovery facility has been designed and verified.
+
+0.1.17 adds transactional selection/exclusion singleton tables without adding unknown strict settings fields or private-record IDs. Existing enabled rows stay Allowlist until explicit replacement. An exclusion save writes a Full/empty legacy settings projection, so an older reader conservatively captures all apps on rollback. It cannot preserve the new direct exclusions. An older reader may leave a dangling selected ID after node removal; the new reader ignores it, and IDs are never reused. Schema5 host tests cover forced rollback, restart and older-reader changes; an actual downgrade APK remains separate acceptance.
 
 LOFT 0.1.2 kept imported nodes only in process memory. Users upgrading from that version need the original links for a one-time re-import into the encrypted store. Imports committed by 0.1.3 are available after process restart.
 

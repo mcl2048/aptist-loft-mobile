@@ -1,0 +1,23 @@
+# 1224 mobile interface checkpoint
+
+Approved UniFFI Kotlin deltas under the frozen ADR; generated files remain build output. Fields listed below append in order after existing fields. Existing ordinals and error types stay intact. CoreSnapshot schema 3, Android envelope 4, NodePage 1, HubWire 11.
+
+## Node and routing
+
+- `AppCore.selectNode(nodeId: String): Unit` throws `CoreException` (unknown ID: `NodeNotFound`); no implicit connection. A changed explicit selection advances the configuration generation after commit.
+- `RoutingMode { FULL, ALLOWLIST, EXCLUDE }`; `AppCore.setExcludedApps(enabled: Boolean, packages: List<String>): Unit` throws `CoreException`. Enabled with no packages is valid. Disabled stages Full/empty. `setAppRouting` retains legacy semantics.
+- `CoreSnapshot.routingMode: RoutingMode`, `CoreSnapshot.selectedNode: NodeSummary?`. Existing `routingEnabled` is `routingMode != FULL`; `selectedApps` is the draft package list, never treat a legacy list as exclusions.
+- `VpnStartTicket.routingMode(): RoutingMode`; `AppliedRouting.routingMode: RoutingMode`; `VpnReadyReceipt.routingMode: RoutingMode`; `VpnBlockedReceipt.routingMode: RoutingMode`. Submit actual Builder mode including Exclude with zero packages. Packages are the exact applied expanded set, not its complement. Owner UID in an excluded group returns existing `CoreException.InvalidRoutingReceipt` from `freezeNetworkScope` before Builder; preflight and localize on Android.
+
+## Body
+
+- Append `HubAction.MAIL_BODY` (Hub only, `input = messageId` for the admitted detail). Existing `WP_MAIL_MESSAGE` produces both the existing preview and a descriptor; it does not require MAIL_BODY. Both network responses are bounded to 5 MiB JSON and 2 MiB combined UTF-8. Preserve existing preview `truncated` and save/download behavior.
+- `HubReceipt.mailBody: MailBodyDescriptor?`; `MailBodyKind { TEXT, HTML }` prefers nonempty admitted HTML. `MailBodyDescriptor(messageId: String, revision: String, kind: MailBodyKind, totalBytes: UInt, sourceTruncated: Boolean, instanceId: ULong)`. The last fields distinguish authoritative WordPress truncation from local preview clipping and identify this installed body instance. WordPress `sourceTruncated` preserves its source flag; Hub bodies set false.
+- `AppCore.mailBodyChunk(messageId: String, revision: String, offset: UInt, instanceId: ULong): MailBodyChunk` throws `HubException`. `MailBodyChunk(messageId: String, revision: String, offset: UInt, totalBytes: UInt, data: ByteArray, nextOffset: UInt?, instanceId: ULong)`. Revision is 64 lowercase hex SHA256 of exact bytes and is not an ownership token. A process-monotonic nonzero instance ID advances on each successful body installation, is not reset by clear, account/page changes or core recreation, and fails closed at checked-counter exhaustion. Stale instance validation occurs before bytes are read. Start at 0; use actual next offset, null at EOF. Each chunk ≤32768 bytes. Concatenate bytes before strict UTF-8 decoding. Empty body accepts offset 0. No network calls.
+- `AppCore.clearMailBody(messageId: String, revision: String, instanceId: ULong): Unit` throws `HubException`; use on visible detail exit. It releases data only when content hash and current instance both match. Late cleanup, account changes and expiry cannot delete or read a successor with identical bytes. Stale body operations fail `StaleRequest`, invalid offsets `InvalidInput`. Cancel in-flight requests with existing `hubAbandon` and fence late UI receipts independently.
+
+## Indicators
+
+- `HubSnapshot.messageIndicators: List<MessageIndicator>` (0–2 current modules). `MessageIndicator(moduleId: String, scopeId: String, revision: ULong, pendingCount: UInt, newCount: UInt)`. Module IDs `mail`, `ping`; scope ID 64 lowercase hex; revision opaque nonzero; counts capped at 99. Omitted module means no current indication. Never derive indications from list unread counts.
+- Mail discovery appears on successful first-Inbox `HubReceipt.snapshot`. After a successful Ping messages feed, read `AppCore.hubSnapshot()` locally for the indicator. `newCount` is a discovery delta, not a persistent unread count. Deduplicate platform posts by `(moduleId, scopeId, revision)`. On account switch, expiry or revoked access, withdraw notifications when the scope disappears.
+- `AppCore.acknowledgeMessages(moduleId: String, revision: ULong): HubSnapshot` throws `HubException`. Only the current displayed revision can be acknowledged. A stale acknowledgment throws `StaleRequest`; refresh the snapshot without cancelling a newer platform indication. No read-state mutation or background request.

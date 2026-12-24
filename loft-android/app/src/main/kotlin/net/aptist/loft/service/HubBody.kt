@@ -7,7 +7,7 @@ import java.io.InputStream
 internal class HubResponseTooLarge : IOException()
 
 internal fun readHubBody(input: InputStream, limit: Int, checkActive: () -> Unit): ByteArray {
-    require(limit in 0..(4 * 1024 * 1024))
+    require(limit in 0..(5 * 1024 * 1024))
     val buffer = ByteArray(16 * 1024)
     val output = ByteArrayOutputStream(minOf(limit, buffer.size))
     try {

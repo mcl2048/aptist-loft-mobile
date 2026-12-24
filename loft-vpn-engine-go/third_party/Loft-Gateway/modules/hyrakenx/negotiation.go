@@ -13,13 +13,16 @@ import (
 )
 
 const (
-	controlALPN = "hyrakenx/1"
-	helloSize   = 52
-	replySize   = 51
+	controlALPN   = "hyrakenx/1"
+	multipathALPN = "hyrakenx/1-bond"
+	helloSize     = 52
+	replySize     = 51
 )
 
 func verifiedState(state tls.ConnectionState) error {
-	if !state.HandshakeComplete || state.Version != tls.VersionTLS13 || state.NegotiatedProtocol != controlALPN || len(state.VerifiedChains) == 0 || len(state.PeerCertificates) == 0 {
+	if !state.HandshakeComplete || state.Version != tls.VersionTLS13 ||
+		(state.NegotiatedProtocol != controlALPN && state.NegotiatedProtocol != multipathALPN) ||
+		len(state.VerifiedChains) == 0 || len(state.PeerCertificates) == 0 {
 		return errors.New("hyrakenx: verified mutual TLS 1.3 with Hyraken X ALPN required")
 	}
 	return nil

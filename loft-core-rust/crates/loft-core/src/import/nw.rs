@@ -17,6 +17,7 @@ const FIELDS: &[&str] = &[
     "engine",
     "udp_transport",
     "traffic_profile",
+    "multipath",
     "websocket_cdn_mode",
     "ws_path",
     "ws_host",
@@ -53,10 +54,12 @@ pub(super) fn parse(
     let engine = text(&query, "engine", "ghostx")?;
     let udp = text(&query, "udp_transport", "tcp")?;
     let profile = text(&query, "traffic_profile", "auto")?;
+    let multipath = query.contains_key("multipath");
     if !matches!(obfs, "none" | "http" | "tls")
         || !matches!(mode, "flash" | "beast")
         || !matches!(engine, "ghostx" | "naive")
         || !matches!(udp, "tcp" | "native")
+        || (multipath && (!elastic || connections < 3 || udp != "tcp"))
         || !matches!(
             profile,
             "auto" | "gaming" | "streaming" | "web_browsing" | "wechat_voice"
@@ -78,6 +81,9 @@ pub(super) fn parse(
         ("traffic_profile", profile),
     ] {
         append_query(&mut canonical_query, key, value.as_bytes())?;
+    }
+    if multipath {
+        append_query(&mut canonical_query, "multipath", b"1")?;
     }
     let native_udp = udp == "native";
     append_carrier(&mut canonical_query, &query, endpoint, native_udp, budget)?;

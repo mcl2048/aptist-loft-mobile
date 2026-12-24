@@ -1,0 +1,266 @@
+{
+  "app": {
+    "suites": 32,
+    "tests": 170,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "xml": [
+      {
+        "path": "tmp/loftmobile-1224-01/release/retained-build-evidence/app/TEST-net.aptist.loft.service.CoreAvailabilityGuardTest.xml",
+        "sha256": "8de44a64cb910e090d6b824a082f8bb1ed08695dd9559ee30dcf9e1ea47ac989"
+      },
+      {
+        "path": "tmp/loftmobile-1224-01/release/retained-build-evidence/app/TEST-net.aptist.loft.service.GoNetworkPolicyTest.xml",
+        "sha256": "ac7faf9cf7ed60eab11b9443169ab5a1325977ed98e8bcd3c0313a4d9aabd3cf"
+      },
+      {
+        "path": "tmp/loftmobile-1224-01/release/retained-build-evidence/app/TEST-net.aptist.loft.service.GoPendingStartupReceiptTest.xml",
+        "sha256": "696b6d41f0e80fbbad74cad9a9c06de995548f3a56576e52572c2948e777c3ea"
+      },
+      {
+        "path": "tmp/loftmobile-1224-01/release/retained-build-evidence/app/TEST-net.aptist.loft.service.GoRuntimeInfoTest.xml",
+        "sha256": "893f1e6e853d43d3cf209df4f4ac35a47ba3d5886d8d3c10db309e60189e78a4"
+      },
+      {
+        "path": "tmp/loftmobile-1224-01/release/retained-build-evidence/app/TEST-net.aptist.loft.service.GoSnapshotAdmissionTest.xml",
+        "sha256": "5822a2d1f76a8df96b37aab3a44c1b775172f66389e009f2481f0af072274576"
+      },
+      {
+        "path": "tmp/loftmobile-1224-01/release/retained-build-evidence/app/TEST-net.aptist.loft.service.GoVpnSnapshotTest.xml",
+        "sha256": "e8136d577d501fee00bf93de4054c3a395a370e472ba15d7622900990927fa47"
+      },
+      {
+        "path": "tmp/loftmobile-1224-01/release/retained-build-evidence/app/TEST-net.aptist.loft.service.HubInputAdmissionTest.xml",
+        "sha256": "3c8094df66140955380f3802166597a847da63bbdaad5291cf5483bcec2d3c04"
+      },
+      {
+        "path": "tmp/loftmobile-1224-01/release/retained-build-evidence/app/TEST-net.aptist.loft.service.HubTransportTest.xml",
+        "sha256": "e9ffe5b1ac83a225e6e9f49d1ff0a9856adc0f5d885302eed8d57fdb760586ae"
+      },
+      {
+        "path": "tmp/loftmobile-1224-01/release/retained-build-evidence/app/TEST-net.aptist.loft.service.HubWireTest.xml",
+        "sha256": "202424d2d611030fa1924bdb1866b6c40bbe2f8d2a2b8efdf73f276a240c5641"
+      },
+      {
+        "path": "tmp/loftmobile-1224-01/release/retained-build-evidence/app/TEST-net.aptist.loft.service.NetworkPrivacyReceiptsTest.xml",
+        "sha256": "1481c2972f2ceebf6afa0364bd0a401f3beda8894f6f2398a79db4bb73829a7b"
+      },
+      {
+        "path": "tmp/loftmobile-1224-01/release/retained-build-evidence/app/TEST-net.aptist.loft.service.NetworkResourceSnapshotTest.xml",
+        "sha256": "dc599d8cdbe6a2693086f402190a8df5a0bd879fae624a4f3a6770c63870f4bb"
+      },
+      {
+        "path": "tmp/loftmobile-1224-01/release/retained-build-evidence/app/TEST-net.aptist.loft.service.NodePageSelectionTest.xml",
+        "sha256": "bdd9bdfb5ba06ffb700526daba5afbeb5d8ee8a270e31f5eec1bd83ab784bf08"
+      },
+      {
+        "path": "tmp/loftmobile-1224-01/release/retained-build-evidence/app/TEST-net.aptist.loft.service.NodePageWireTest.xml",
+        "sha256": "147c7282534a93706ced53ca6ab37cf09b740922346a280db986dfc1b4850889"
+      },
+      {
+        "path": "tmp/loftmobile-1224-01/release/retained-build-evidence/app/TEST-net.aptist.loft.service.SnapshotPublicationTest.xml",
+        "sha256": "2fde984465bbe1933e87e26aa47381a7f74c0a78c9b158e846224690874ea6be"
+      },
+      {
+        "path": "tmp/loftmobile-1224-01/release/retained-build-evidence/app/TEST-net.aptist.loft.service.SnapshotWireTest.xml",
+        "sha256": "415e322e3a6d75b3953369b765616ce1b0d19a5e06999c759b0c89d70c3e99f8"
+      },
+      {
+        "path": "tmp/loftmobile-1224-01/release/retained-build-evidence/app/TEST-net.aptist.loft.service.VaultWireTest.xml",
+        "sha256": "e94c3686461a291a1619fd029d5d131c356713b4d636e877dff837cff725f101"
+      },
+      {
+        "path": "tmp/loftmobile-1224-01/release/retained-build-evidence/app/TEST-net.aptist.loft.service.VpnNotificationProjectionTest.xml",
+        "sha256": "88d3f32efda9a5c5440cb19c847652c63e21c55efebb335181875215da89b0d9"
+      },
+      {
+        "path": "tmp/loftmobile-1224-01/release/retained-build-evidence/app/TEST-net.aptist.loft.service.VpnRecoverySchedulingTest.xml",
+        "sha256": "58146ce4ebbf5669828c4c13e9e75700a74279e63f9d6fd5c9b7ef8143512ddb"
+      },
+      {
+        "path": "tmp/loftmobile-1224-01/release/retained-build-evidence/app/TEST-net.aptist.loft.service.VpnTrafficSampleTest.xml",
+        "sha256": "93350a0be95b7bb28b9dd2677be92b868bd658ce21a839c4510eacb7c727ef60"
+      },
+      {
+        "path": "tmp/loftmobile-1224-01/release/retained-build-evidence/app/TEST-net.aptist.loft.testing.BoundedPrivateInputTest.xml",
+        "sha256": "4c00eb6d595865b8fd1cf154b52dcbefd52d4ac4da0da253fa1136d07c5a670b"
+      },
+      {
+        "path": "tmp/loftmobile-1224-01/release/retained-build-evidence/app/TEST-net.aptist.loft.ui.MailRefreshTest.xml",
+        "sha256": "3a5c6092957f3b8480ce60c5c29547c8581deacb97b9506655f8ff74d596877c"
+      },
+      {
+        "path": "tmp/loftmobile-1224-01/release/retained-build-evidence/app/TEST-net.aptist.loft.ui.MyVaultDocumentTest.xml",
+        "sha256": "9ca6d1bb9035284ec9a2f5e17476abba3f64276199e702ae4a8052c65ff53f3f"
+      },
+      {
+        "path": "tmp/loftmobile-1224-01/release/retained-build-evidence/app/TEST-net.aptist.loft.ui.MyVaultEditorModelTest.xml",
+        "sha256": "b7756306915932636ca13562a543979f5ae259caf91b49ed18c0c48b3bba5ccf"
+      },
+      {
+        "path": "tmp/loftmobile-1224-01/release/retained-build-evidence/app/TEST-net.aptist.loft.ui.MyVaultPageWindowTest.xml",
+        "sha256": "4f08fa36371d63abc46f755d7bee701b5bedbef51a2274e34ca10d353017c840"
+      },
+      {
+        "path": "tmp/loftmobile-1224-01/release/retained-build-evidence/app/TEST-net.aptist.loft.ui.MyVaultPagingTest.xml",
+        "sha256": "0368894493f1cdd6fb9c95bdf1d5164859973b2a1d2b9976a1d34cb49eeb279a"
+      },
+      {
+        "path": "tmp/loftmobile-1224-01/release/retained-build-evidence/app/TEST-net.aptist.loft.ui.MyVaultPresentationTest.xml",
+        "sha256": "98e9612d9ba9fb9612e0d629331d1af58c2db3bc422ea766c378f87b57af7748"
+      },
+      {
+        "path": "tmp/loftmobile-1224-01/release/retained-build-evidence/app/TEST-net.aptist.loft.ui.MyVaultRecordModelTest.xml",
+        "sha256": "c1c9322f5ac5ead12c44e1462042a1cc59eb5b1c65ad45f2f878429c0dfc2e7a"
+      },
+      {
+        "path": "tmp/loftmobile-1224-01/release/retained-build-evidence/app/TEST-net.aptist.loft.ui.MyVaultTotpWindowTest.xml",
+        "sha256": "7cd489dd6bf212bc9e79c89d3f61bae84ddbd71dd404330c723dcb7d34580e1b"
+      },
+      {
+        "path": "tmp/loftmobile-1224-01/release/retained-build-evidence/app/TEST-net.aptist.loft.ui.VpnShieldPresentationTest.xml",
+        "sha256": "f3a8f6bcd331161845b27aa68d1beb1935a86fa0d9c61cc77192131e230454a4"
+      },
+      {
+        "path": "tmp/loftmobile-1224-01/release/retained-build-evidence/app/TEST-net.aptist.loft.ui.notes.NotesMarkdownTest.xml",
+        "sha256": "b5f57542a6eee83a10b0877a003da9852232d35ad15e46ca020690a78a501629"
+      },
+      {
+        "path": "tmp/loftmobile-1224-01/release/retained-build-evidence/app/TEST-net.aptist.loft.ui.notes.NotesSyncDisplayTest.xml",
+        "sha256": "15d18e9f81492874b339ee7306f571629f9aa193eb0b6e0cfe4f3a73525b21bc"
+      },
+      {
+        "path": "tmp/loftmobile-1224-01/release/retained-build-evidence/app/TEST-net.aptist.loft.ui.workspace.WorkspaceBoundsTest.xml",
+        "sha256": "441006b8bcc58ea05e49a6a1ace7e367aa87d4d8da9df58c2604721a7c9a08b6"
+      }
+    ]
+  },
+  "foundation": {
+    "suites": 25,
+    "tests": 143,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "xml": [
+      {
+        "path": "tmp/loftmobile-1224-01/release/retained-build-evidence/foundation/TEST-net.aptist.loft.foundation.AdaptiveLayoutTest.xml",
+        "sha256": "f88d067bb96b586ce24c1674013241e8c79187be0033a3d0aab1dcdaf73dfc7e"
+      },
+      {
+        "path": "tmp/loftmobile-1224-01/release/retained-build-evidence/foundation/TEST-net.aptist.loft.foundation.ControlCodecTest.xml",
+        "sha256": "f1e28af9b0c9740dc526e91f46a01d92b2a31f6ba79ce9c5b4009bbe72e3cb0d"
+      },
+      {
+        "path": "tmp/loftmobile-1224-01/release/retained-build-evidence/foundation/TEST-net.aptist.loft.foundation.FailureDispatchTest.xml",
+        "sha256": "2a09a8d0f431daf7a756e4a03eea81b8e39a6291699eb0cba45293071ef57ff5"
+      },
+      {
+        "path": "tmp/loftmobile-1224-01/release/retained-build-evidence/foundation/TEST-net.aptist.loft.foundation.ForegroundPublicationTest.xml",
+        "sha256": "6c99f4ffa8f782821446c4aee283e14c2cd954250ceeffa85199257a1e0cd775"
+      },
+      {
+        "path": "tmp/loftmobile-1224-01/release/retained-build-evidence/foundation/TEST-net.aptist.loft.foundation.FrozenUidScopeTest.xml",
+        "sha256": "e6517740399e0b42b671f6407056f115005d34fc7bcab3f92c99b749e1b6e0ef"
+      },
+      {
+        "path": "tmp/loftmobile-1224-01/release/retained-build-evidence/foundation/TEST-net.aptist.loft.foundation.MailDocumentTest.xml",
+        "sha256": "8ac36bfeddaf7ae152645fc5d567dc7085a5675891a6dd953fa318f36b3c37a7"
+      },
+      {
+        "path": "tmp/loftmobile-1224-01/release/retained-build-evidence/foundation/TEST-net.aptist.loft.foundation.MailNotificationEventsTest.xml",
+        "sha256": "068ac723c2415c25ceb0d57227edc0c21eea0c4fbf035c9685b8cc4f2d0259c6"
+      },
+      {
+        "path": "tmp/loftmobile-1224-01/release/retained-build-evidence/foundation/TEST-net.aptist.loft.foundation.NativeResourcesTest.xml",
+        "sha256": "41b6f8dd9634eead59f80f1ac83a821b31b273f292edc7fbda7f671a53e23671"
+      },
+      {
+        "path": "tmp/loftmobile-1224-01/release/retained-build-evidence/foundation/TEST-net.aptist.loft.foundation.NavigationTest.xml",
+        "sha256": "9317b98e2deb566fa03d8f42fcb3900914465ca6a102da02e56ed2794da085d5"
+      },
+      {
+        "path": "tmp/loftmobile-1224-01/release/retained-build-evidence/foundation/TEST-net.aptist.loft.foundation.NetworkPrivacyCommandTest.xml",
+        "sha256": "4fad8314a42ab6368697b8d2bc76a30e7f74d656e7fad38069d3d0e8ce86aecc"
+      },
+      {
+        "path": "tmp/loftmobile-1224-01/release/retained-build-evidence/foundation/TEST-net.aptist.loft.foundation.NodeResolutionOwnershipTest.xml",
+        "sha256": "90f017baedc423b331dcc8a2c8ca209b97f5637d30d530c9ae8ed271cc349b25"
+      },
+      {
+        "path": "tmp/loftmobile-1224-01/release/retained-build-evidence/foundation/TEST-net.aptist.loft.foundation.NotificationAccessTest.xml",
+        "sha256": "8ca655c2551ca262723b0978e7e429f137a620ab426afc0647b1c521844ddd1e"
+      },
+      {
+        "path": "tmp/loftmobile-1224-01/release/retained-build-evidence/foundation/TEST-net.aptist.loft.foundation.ObscuredTouchGateTest.xml",
+        "sha256": "e2598ff71b6c554ed94891ada880f0306221a2f223f84045b061d6531d65aff5"
+      },
+      {
+        "path": "tmp/loftmobile-1224-01/release/retained-build-evidence/foundation/TEST-net.aptist.loft.foundation.OriginalTunOwnershipTest.xml",
+        "sha256": "e74c40e78b03d23eac1b115ad17dbbe217b6f014f261b29b8701cd7c84311115"
+      },
+      {
+        "path": "tmp/loftmobile-1224-01/release/retained-build-evidence/foundation/TEST-net.aptist.loft.foundation.PageLeaveTest.xml",
+        "sha256": "7f770372648359e371d68577bed4eff93610c88aca923c0e8598eefd28c1990d"
+      },
+      {
+        "path": "tmp/loftmobile-1224-01/release/retained-build-evidence/foundation/TEST-net.aptist.loft.foundation.PageTurnTest.xml",
+        "sha256": "54a07b29ad6248e307050cac04e8fbdfd61949bb226515b658dcee76e65d3c1d"
+      },
+      {
+        "path": "tmp/loftmobile-1224-01/release/retained-build-evidence/foundation/TEST-net.aptist.loft.foundation.PriorityControlQueueTest.xml",
+        "sha256": "38f6f321cb5aa61828c5bf4f45867b1eab47cb88c376412ad883229e2183393c"
+      },
+      {
+        "path": "tmp/loftmobile-1224-01/release/retained-build-evidence/foundation/TEST-net.aptist.loft.foundation.QueryGateTest.xml",
+        "sha256": "4ccb0400bf4aba86668e0491c89339148949115d60f5921563ada1627108589d"
+      },
+      {
+        "path": "tmp/loftmobile-1224-01/release/retained-build-evidence/foundation/TEST-net.aptist.loft.foundation.RoutingDraftTest.xml",
+        "sha256": "7af7d9f23b33c2bd08bdf8c7ad8da3398384e505cb88d533a5a43b44c96ed66f"
+      },
+      {
+        "path": "tmp/loftmobile-1224-01/release/retained-build-evidence/foundation/TEST-net.aptist.loft.foundation.SharedUidScopeTest.xml",
+        "sha256": "074a4a38201620d4dfcbed804515118498429fe7468cfe26931c95aee9319925"
+      },
+      {
+        "path": "tmp/loftmobile-1224-01/release/retained-build-evidence/foundation/TEST-net.aptist.loft.foundation.SnapshotSequenceTest.xml",
+        "sha256": "06d28d90fb88d38752372d1378058e7b054a338602b5de26292db06e739d43b6"
+      },
+      {
+        "path": "tmp/loftmobile-1224-01/release/retained-build-evidence/foundation/TEST-net.aptist.loft.foundation.StartOwnershipTest.xml",
+        "sha256": "e19c6d4c5badbdb3665e4877bcf594dcc300ed71c9265cfece51fe310db673da"
+      },
+      {
+        "path": "tmp/loftmobile-1224-01/release/retained-build-evidence/foundation/TEST-net.aptist.loft.foundation.StopDispatchTest.xml",
+        "sha256": "cf6d0a4cca53216683b7a7b7ce3c94fec493c04d7d50177040fcd74318fc5b77"
+      },
+      {
+        "path": "tmp/loftmobile-1224-01/release/retained-build-evidence/foundation/TEST-net.aptist.loft.foundation.VisibilityEpochTest.xml",
+        "sha256": "815020a8d8653cd3c171ad86694e31f28523012c62cf3072f02be93fef7df678"
+      },
+      {
+        "path": "tmp/loftmobile-1224-01/release/retained-build-evidence/foundation/TEST-net.aptist.loft.foundation.VpnPermissionDraftTest.xml",
+        "sha256": "4368c6e5dad8b4fa7513a0f5d057bf04d1d9dafc189628eda9b7c1bb288fba51"
+      }
+    ]
+  },
+  "lint": {
+    "severity_counts": {
+      "Warning": 65,
+      "Hint": 2
+    },
+    "sha256": "922f06f1ef790eec7507be3d86703ffe86dbf51362107ba18dc9e7b6fb8ed9ec"
+  },
+  "checked_at_utc": "2026-12-24T14:45:50.017898+00:00",
+  "android_build": {
+    "command": "source scripts/env.sh; bash scripts/build-android.sh",
+    "started_utc": "2026-12-24T14:16:51.998909+00:00",
+    "finished_utc": "2026-12-24T14:30:39.825678+00:00",
+    "elapsed_seconds": 827.83,
+    "exit_code": 0,
+    "log_sha256": "a5ad846ab3be562d24270e134aedfd87a3e4c859e5c1e99e360e0b456317f396"
+  },
+  "native_record": "docs/validation/native-0.1.17-arm64.json",
+  "scope": "Matching compiled ARM64 Release sources/inputs; host JVM tests, no Android device execution"
+}

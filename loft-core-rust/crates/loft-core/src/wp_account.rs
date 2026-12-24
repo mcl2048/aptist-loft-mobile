@@ -197,6 +197,10 @@ fn username_valid(value: &str) -> bool {
 }
 
 impl State {
+    pub(crate) fn generation(&self) -> u64 {
+        self.generation
+    }
+
     pub(crate) fn session_active(&self) -> bool {
         self.profile
             .as_ref()
@@ -313,6 +317,7 @@ impl State {
                 HubAction::MailInbox
                     | HubAction::MailTrash
                     | HubAction::MailMessage
+                    | HubAction::MailBody
                     | HubAction::MailContent
                     | HubAction::MailAttachment
             ))
@@ -376,6 +381,7 @@ impl CoreState {
         self.commit_private(PrivateRecord::WordPress, Some(data.as_slice()))
             .map_err(|_| HubError::StateUnavailable)?;
         self.wp_account.publish(profile);
+        self.refresh_message_scope();
         Ok(())
     }
 
@@ -583,6 +589,7 @@ impl CoreState {
             });
         let mut page = None;
         let mut message = None;
+        let mut mail_body = None;
         let mut vault_page = None;
         let mut vault_chunk = None;
         let mut vault_saved = None;
@@ -653,7 +660,10 @@ impl CoreState {
                 self.store_wp_profile(profile)?;
             }
             Operation::Mail(mail) => {
-                if status != 200 || !is_json || body.len() > mail.response_limit() as usize {
+                if body.len() > mail.response_limit() as usize {
+                    return Err(HubError::TooLarge);
+                }
+                if status != 200 || !is_json {
                     return Err(match status {
                         403 => HubError::AccessDenied,
                         404 => HubError::NotFound,
@@ -661,13 +671,22 @@ impl CoreState {
                         _ => HubError::InvalidResponse,
                     });
                 }
+                let first_inbox = mail.first_inbox();
                 let (receipt, renewal) = self.wp_account.mail.finish(mail, body)?;
                 if let Some(expiry) = renewal {
                     self.renew_wp_session(expiry)?;
                 }
                 match receipt {
-                    wp_mail::Receipt::Page(value) => page = Some(value),
-                    wp_mail::Receipt::Message(value) => message = Some(value),
+                    wp_mail::Receipt::Page(value) => {
+                        if first_inbox {
+                            self.messages.observe_mail(&value, true)?;
+                        }
+                        page = Some(value);
+                    }
+                    wp_mail::Receipt::Message(value, body) => {
+                        mail_body = Some(self.messages.publish(body)?);
+                        message = Some(*value);
+                    }
                 }
             }
             Operation::Sync(sync) => {
@@ -734,6 +753,7 @@ impl CoreState {
             vault_folders,
             vault_cache,
             vault_totp: None,
+            mail_body,
         })
     }
 

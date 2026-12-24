@@ -37,12 +37,14 @@ const maxStreams = 64
 const handshakeTimeout = 8 * time.Second
 const physicalIdleTimeout = 90 * time.Second
 
-var physicalSlots = make(chan struct{}, protocolResources.physical)
+var carrierMemory = newCarrierBudget(protocolResources)
+var physicalSlots = make(chan struct{}, carrierMemory.slots)
 var streamSlots = make(chan struct{}, 256)
 var openingSlots = make(chan struct{}, 64)
 
 type ClientConfig struct {
 	MobileReserve                            func(native bool) (func(), error)
+	Multipath                                bool
 	Server, Seed, ObfsMode, ServerName, Mode string
 	// ServerAddresses is an optional parent-approved IP snapshot for H2 only.
 	// It changes physical dialing, never the configured Host/SNI or key identity.
@@ -69,6 +71,7 @@ type ClientConfig struct {
 	ECH                     ECHOptions
 }
 type ServerConfig struct {
+	Multipath                        bool
 	Seed, ObfsMode, ServerName, Mode string
 	BandwidthMbps                    uint64
 	Profile                          *trafficprofile.Profile
@@ -82,6 +85,7 @@ type ServerConfig struct {
 type Client struct {
 	closeDone        chan struct{}
 	prepared         *physical
+	bonds            map[*bondConn]struct{}
 	cfg              ClientConfig
 	ctx              context.Context
 	cancel           context.CancelFunc
@@ -116,22 +120,25 @@ type dualConnectResult struct {
 }
 
 type Server struct {
-	cfg     ServerConfig
-	ctx     context.Context
-	cancel  context.CancelFunc
-	mu      sync.Mutex
-	closed  bool
-	ln      net.Listener
-	native  *nativeHub
-	peers   map[*physical]struct{}
-	pending chan *Stream
-	wg      sync.WaitGroup
-	limiter *rate.Limiter
-	stop    func() bool
-	front   *httpFront
-	h2front *http2Front
+	bonds          map[[32]byte]*serverBond
+	bondTombstones map[[32]byte]time.Time
+	cfg            ServerConfig
+	ctx            context.Context
+	cancel         context.CancelFunc
+	mu             sync.Mutex
+	closed         bool
+	ln             net.Listener
+	native         *nativeHub
+	peers          map[*physical]struct{}
+	pending        chan *Stream
+	wg             sync.WaitGroup
+	limiter        *rate.Limiter
+	stop           func() bool
+	front          *httpFront
+	h2front        *http2Front
 }
 type physical struct {
+	multipath          bool
 	raw                net.Conn
 	ctx                context.Context
 	cancel             context.CancelFunc
@@ -152,6 +159,7 @@ type physical struct {
 	server             bool
 	http2              bool
 	drainTimer         *time.Timer
+	bondIdle           *time.Timer // Client.mu guards reusable multipath carriers between logical flows.
 	wsWriter           *webSocketWriter
 }
 
@@ -159,10 +167,14 @@ func newLimiter(mode string, mbps uint64) *rate.Limiter {
 	return rate.NewLimiter(rate.Limit(NominalBytesPerSecond(mode, mbps)), 256<<10)
 }
 func muxConfig() *smux.Config {
+	return muxConfigForReceive(protocolResources.receive)
+}
+
+func muxConfigForReceive(limit int) *smux.Config {
 	c := smux.DefaultConfig()
 	c.Version = 2
 	c.MaxFrameSize = 32768
-	c.MaxReceiveBuffer = protocolResources.receive
+	c.MaxReceiveBuffer = min(protocolResources.receive, limit)
 	// Every carrier shares the decoder/bucket. Reserve sibling/frame headroom
 	// on small-memory profiles; the normal 8/4-MiB credit remains intact.
 	// Multiple paused streams can still fill the bucket, so this is not an
@@ -191,8 +203,17 @@ func NewClient(parent context.Context, c ClientConfig) (*Client, error) {
 	if c.Connections < 1 || c.Connections > 8 {
 		return nil, errors.New("N(W): connections must be 1..8")
 	}
+	if c.Multipath && (!c.ElasticMux || c.Connections < bondPaths) {
+		return nil, errors.New("N(W): multipath requires elastic mux and at least three connections")
+	}
+	if c.Multipath && carrierMemory.slots < bondPaths {
+		return nil, errors.New("N(W): memory profile cannot admit three multipath carriers")
+	}
 	if c.UDPTransport == "" {
 		c.UDPTransport = "tcp"
+	}
+	if c.Multipath && c.UDPTransport != "tcp" {
+		return nil, errors.New("N(W): multipath requires UDP-over-TCP")
 	}
 	if c.UDPTransport != "tcp" && c.UDPTransport != "native" {
 		return nil, errors.New("N(W): invalid UDP transport")
@@ -234,7 +255,7 @@ func NewClient(parent context.Context, c ClientConfig) (*Client, error) {
 		c.DialContext = (&net.Dialer{}).DialContext
 	}
 	ctx, cancel := context.WithCancel(parent)
-	x := &Client{cfg: c, ctx: ctx, cancel: cancel, peers: make(map[*physical]struct{}), natives: make(map[*nativeConn]struct{}), dialGate: make(chan struct{}, 1), changed: make(chan struct{}), limiter: newLimiter(c.Mode, c.BandwidthMbps)}
+	x := &Client{bonds: make(map[*bondConn]struct{}), cfg: c, ctx: ctx, cancel: cancel, peers: make(map[*physical]struct{}), natives: make(map[*nativeConn]struct{}), dialGate: make(chan struct{}, 1), changed: make(chan struct{}), limiter: newLimiter(c.Mode, c.BandwidthMbps)}
 	x.ech = ech
 	x.closeDone = make(chan struct{})
 	if c.WebSocket.RootCAs != nil {
@@ -295,12 +316,19 @@ func (c *Client) Close() error {
 	for n := range c.natives {
 		natives = append(natives, n)
 	}
+	bonds := make([]*bondConn, 0, len(c.bonds))
+	for b := range c.bonds {
+		bonds = append(bonds, b)
+	}
 	c.mu.Unlock()
 	for _, n := range natives {
 		_ = n.Close()
 	}
 	for _, p := range peers {
 		p.close()
+	}
+	for _, b := range bonds {
+		_ = b.Close()
 	}
 	c.wg.Wait()
 	for _, p := range peers {
@@ -315,6 +343,12 @@ func (c *Client) Close() error {
 // A canceled caller never retries an uncertain business OPEN. A bounded SYN
 // worker keeps ownership until delivery or cleanup, even if its caller leaves.
 func (c *Client) DialContext(caller context.Context, network, target string) (conn net.Conn, dialErr error) {
+	if caller != nil && c.cfg.Multipath {
+		if _, internal := caller.Value(bondDialKey{}).(*bondDial); !internal {
+			return c.dialBond(caller, network, target)
+		}
+	}
+
 	phaseStarted := time.Now()
 	if c.cdnCarrierEnabled() {
 		defer func() { logPhase(c.cfg.HydraScope, "logical_dial", phaseStarted, dialErr, 0) }()
@@ -329,7 +363,11 @@ func (c *Client) DialContext(caller context.Context, network, target string) (co
 		return nil, err
 	}
 	if network == "tcp" && c.edgeQuality != nil {
-		caller = edgeTargetContext(caller, target)
+		qualityTarget := target
+		if request, ok := caller.Value(bondDialKey{}).(*bondDial); ok {
+			qualityTarget = request.target
+		}
+		caller = edgeTargetContext(caller, qualityTarget)
 	}
 	c.mu.Lock()
 	if c.closed {
@@ -409,6 +447,11 @@ func (c *Client) DialContext(caller context.Context, network, target string) (co
 	if err != nil {
 		return nil, err
 	}
+	bondRequest, internalBond := ctx.Value(bondDialKey{}).(*bondDial)
+	if internalBond && !p.multipath {
+		p.release()
+		return nil, errors.New("N(W): peer has no multipath capability")
+	}
 	if c.cdnCarrierEnabled() {
 		openContext, cancelOpen := context.WithTimeout(ctx, handshakeTimeout)
 		ctx = openContext
@@ -485,6 +528,7 @@ func (c *Client) DialContext(caller context.Context, network, target string) (co
 	}
 	var s *Stream
 	s = newStream(raw, p, network, target, true, func() { p.untrack(s); <-streamSlots; p.release() })
+	s.bondCarrier = internalBond
 	reserved = false
 	if !p.track(s) {
 		_ = s.Close()
@@ -495,7 +539,18 @@ func (c *Client) DialContext(caller context.Context, network, target string) (co
 	// Install the normal deadline first, so a concurrent cancellation's
 	// expired deadline cannot be overwritten by setup's future deadline.
 	interrupt := context.AfterFunc(ctx, func() { _ = raw.SetDeadline(time.Now()) })
-	err = writeOpen(raw, network, target)
+	if internalBond {
+		// A command outside the legacy grammar avoids reserving any valid
+		// destination name. Never emit it to an unconfirmed old reader.
+		open := bondRequest.open
+		if len(open) == 0 {
+			open = []byte{1, bondOpenCommand, 0}
+		}
+		bondRequest.sentAt = time.Now()
+		err = writeFull(raw, open)
+	} else {
+		err = writeOpen(raw, network, target)
+	}
 	if err == nil {
 		var ack [1]byte
 		_, err = io.ReadFull(raw, ack[:])
@@ -524,6 +579,9 @@ func (c *Client) DialContext(caller context.Context, network, target string) (co
 	return s, nil
 }
 func (c *Client) acquire(ctx context.Context) (*physical, error) {
+	if request, ok := ctx.Value(bondDialKey{}).(*bondDial); ok {
+		return c.acquireBond(request.path)
+	}
 	if c.cfg.MobileReserve != nil && !c.cfg.ElasticMux {
 		return c.connect(ctx)
 	}
@@ -598,6 +656,14 @@ func (c *Client) connectWithSlot(ctx context.Context, phaseStarted time.Time) (*
 }
 
 func (c *Client) connectCarrierWithSlot(ctx context.Context, phaseStarted time.Time, route splitRoute) (*physical, error) {
+	if err := carrierMemory.acquire(ctx, c.cfg.Multipath); err != nil {
+		releasePhysicalSlot()
+		return nil, err
+	}
+	return c.connectReservedCarrier(ctx, phaseStarted, route)
+}
+
+func (c *Client) connectReservedCarrier(ctx context.Context, phaseStarted time.Time, route splitRoute) (*physical, error) {
 	owned := false
 	var release func()
 	defer func() {
@@ -605,9 +671,12 @@ func (c *Client) connectCarrierWithSlot(ctx context.Context, phaseStarted time.T
 			if release != nil {
 				release()
 			}
-			<-physicalSlots
+			releaseCarrier(c.cfg.Multipath)
 		}
 	}()
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	var raw net.Conn
 	var err error
 	if c.cfg.MobileReserve != nil {
@@ -670,7 +739,7 @@ func (c *Client) connectCarrierWithSlot(ctx context.Context, phaseStarted time.T
 		raw.Close()
 		return nil, err
 	}
-	keys, err := clientKeys(shell, []byte(c.cfg.Seed), shellMode, c.cfg.ServerName, c.cfg.ElasticMux)
+	keys, err := clientKeys(shell, []byte(c.cfg.Seed), shellMode, c.cfg.ServerName, c.cfg.ElasticMux, c.cfg.Multipath)
 	if c.cdnCarrierEnabled() {
 		logPhase(c.cfg.HydraScope, "keys", phaseStarted, err, 0, h2Trace(raw))
 	}
@@ -715,7 +784,7 @@ func (c *Client) connectCarrierWithSlot(ctx context.Context, phaseStarted time.T
 		writer = &webSocketWriter{Conn: records.Conn}
 		records.Conn = writer
 	}
-	settings := muxConfig()
+	settings := muxConfigForReceive(carrierMemory.receive(c.cfg.Multipath))
 	if c.cfg.MobileReserve != nil {
 		settings.MaxReceiveBuffer = MobileMuxWindow
 		settings.MaxStreamBuffer = MobileMuxWindow / 2
@@ -727,7 +796,7 @@ func (c *Client) connectCarrierWithSlot(ctx context.Context, phaseStarted time.T
 		raw.Close()
 		return nil, err
 	}
-	p := &physical{raw: raw, ctx: pctx, cancel: cancel, mux: mux, reusable: c.cfg.ElasticMux, http2: c.cfg.HTTP2.HTTP2CDNMode, done: make(chan struct{}), retired: make(chan *smux.Stream, maxStreams)}
+	p := &physical{multipath: keys.multipath, raw: raw, ctx: pctx, cancel: cancel, mux: mux, reusable: c.cfg.ElasticMux, http2: c.cfg.HTTP2.HTTP2CDNMode, done: make(chan struct{}), retired: make(chan *smux.Stream, maxStreams)}
 	p.failed = records.failed
 	if p.http2 {
 		p.failed = mux.EnableReceiveDrain()
@@ -737,7 +806,20 @@ func (c *Client) connectCarrierWithSlot(ctx context.Context, phaseStarted time.T
 	if carrier, ok := raw.(*h2Conn); ok && carrier.observation != nil {
 		carrier.observation.active = func() int { return int(p.active.Load()) }
 	}
-	p.onClose = func() { c.mu.Lock(); delete(c.peers, p); c.signalLocked(); c.mu.Unlock(); <-physicalSlots }
+	p.onClose = func() {
+		c.mu.Lock()
+		if p.bondIdle != nil {
+			p.bondIdle.Stop()
+			p.bondIdle = nil
+		}
+		if p.multipath {
+			forgetBondCarrier(p)
+		}
+		delete(c.peers, p)
+		c.signalLocked()
+		c.mu.Unlock()
+		releaseCarrier(c.cfg.Multipath)
+	}
 	p.onRelease = func() {
 		c.mu.Lock()
 		carrier, split := raw.(*h2Conn)
@@ -753,6 +835,8 @@ func (c *Client) connectCarrierWithSlot(ctx context.Context, phaseStarted time.T
 		}
 		if closeIdle {
 			c.retireIdleLocked(p)
+		} else if p.multipath && p != c.prepared && p.active.Load() == 0 {
+			c.armBondIdleLocked(p, physicalIdleTimeout)
 		}
 		c.signalLocked()
 		c.mu.Unlock()
@@ -775,12 +859,20 @@ func (c *Client) connectCarrierWithSlot(ctx context.Context, phaseStarted time.T
 	return p, nil
 }
 
+func releaseCarrier(multipath bool) {
+	carrierMemory.release(multipath)
+	releasePhysicalSlot()
+}
+
 // Client.mu and active==0 establish exclusive retirement ownership. Closing
 // can wait for QUIC's final packet or the POST sender; keep that optional work
 // out of a healthy sibling's OPEN deadline, and join it in Client.Close.
 func (c *Client) retireIdleLocked(p *physical) {
 	if !p.retiring.CompareAndSwap(false, true) || c.closed {
 		return
+	}
+	if p.multipath {
+		forgetBondCarrier(p)
 	}
 	c.wg.Add(1)
 	go func() {
@@ -959,7 +1051,7 @@ func NewServer(parent context.Context, c ServerConfig) (*Server, error) {
 	}
 	c.WebSocket.fallback, c.HTTP2.fallback = c.Fallback, c.Fallback
 	ctx, cancel := context.WithCancel(parent)
-	s := &Server{cfg: c, ctx: ctx, cancel: cancel, peers: make(map[*physical]struct{}), pending: make(chan *Stream, maxStreams), limiter: newLimiter(c.Mode, c.BandwidthMbps)}
+	s := &Server{bonds: make(map[[32]byte]*serverBond), bondTombstones: make(map[[32]byte]time.Time), cfg: c, ctx: ctx, cancel: cancel, peers: make(map[*physical]struct{}), pending: make(chan *Stream, maxStreams), limiter: newLimiter(c.Mode, c.BandwidthMbps)}
 	s.mu.Lock()
 	s.stop = context.AfterFunc(ctx, func() { _ = s.Close() })
 	s.mu.Unlock()
@@ -1011,11 +1103,16 @@ func (s *Server) Serve(ln net.Listener) error {
 			raw.Close()
 			continue
 		}
+		if !carrierMemory.tryAcquire(s.cfg.Multipath) {
+			releasePhysicalSlot()
+			raw.Close()
+			continue
+		}
 		s.mu.Lock()
 		if s.closed {
 			s.mu.Unlock()
 			raw.Close()
-			<-physicalSlots
+			releaseCarrier(s.cfg.Multipath)
 			return nil
 		}
 		s.wg.Add(1)
@@ -1029,7 +1126,7 @@ func (s *Server) servePeer(raw net.Conn) {
 	defer func() {
 		if !released {
 			raw.Close()
-			<-physicalSlots
+			releaseCarrier(s.cfg.Multipath)
 		}
 	}()
 	ctx, cancel := context.WithTimeout(s.ctx, handshakeTimeout)
@@ -1058,7 +1155,7 @@ func (s *Server) servePeer(raw net.Conn) {
 				return
 			}
 			released = true
-			<-physicalSlots
+			releaseCarrier(s.cfg.Multipath)
 			return
 		}
 		raw = classified
@@ -1071,7 +1168,7 @@ func (s *Server) servePeer(raw net.Conn) {
 	if err != nil {
 		return
 	}
-	keys, reusable, err := serverKeys(shell, []byte(s.cfg.Seed), shellMode, s.cfg.ServerName)
+	keys, reusable, err := serverKeys(shell, []byte(s.cfg.Seed), shellMode, s.cfg.ServerName, s.cfg.Multipath)
 	if err != nil || ctx.Err() != nil {
 		return
 	}
@@ -1101,14 +1198,14 @@ func (s *Server) servePeer(raw net.Conn) {
 			return
 		}
 	}
-	mux, err := smux.Server(records, muxConfig())
+	mux, err := smux.Server(records, muxConfigForReceive(carrierMemory.receive(s.cfg.Multipath)))
 	if err != nil {
 		pcancel()
 		return
 	}
-	p := &physical{raw: raw, ctx: pctx, cancel: pcancel, mux: mux, reusable: reusable, server: true, http2: s.cfg.HTTP2.HTTP2CDNMode, done: make(chan struct{}), retired: make(chan *smux.Stream, maxStreams)}
+	p := &physical{multipath: keys.multipath, raw: raw, ctx: pctx, cancel: pcancel, mux: mux, reusable: reusable, server: true, http2: s.cfg.HTTP2.HTTP2CDNMode, done: make(chan struct{}), retired: make(chan *smux.Stream, maxStreams)}
 	p.failed = records.failed
-	p.onClose = func() { s.mu.Lock(); delete(s.peers, p); s.mu.Unlock(); <-physicalSlots }
+	p.onClose = func() { s.mu.Lock(); delete(s.peers, p); s.mu.Unlock(); releaseCarrier(s.cfg.Multipath) }
 	s.mu.Lock()
 	if s.closed {
 		s.mu.Unlock()
@@ -1160,15 +1257,20 @@ func (s *Server) servePeer(raw net.Conn) {
 func (s *Server) acceptStream(p *physical, raw *smux.Stream) {
 	defer s.wg.Done()
 	_ = raw.SetDeadline(time.Now().Add(handshakeTimeout))
-	network, target, err := readOpen(raw)
+	network, target, err := readOpenWithBond(raw, p.multipath && s.cfg.Multipath)
 	if err != nil {
 		<-streamSlots
 		p.release()
 		p.retire(raw)
 		return
 	}
+	bonded := network == "bond"
+	if bonded {
+		network = "tcp" // Internal attachment bytes use the ordinary stream framing.
+	}
 	var st *Stream
 	st = newStream(raw, p, network, target, false, func() { p.untrack(st); <-streamSlots; p.releaseAfterFIN(network == "tcp" && st.finWritten.Load()) })
+	st.bondCarrier = bonded
 	if !p.track(st) {
 		st.Close()
 		return
@@ -1178,6 +1280,10 @@ func (s *Server) acceptStream(p *physical, raw *smux.Stream) {
 		return
 	}
 	_ = raw.SetDeadline(time.Time{})
+	if bonded {
+		s.acceptBond(st)
+		return
+	}
 	select {
 	case s.pending <- st:
 		if s.ctx.Err() != nil {
@@ -1230,6 +1336,10 @@ func (s *Server) Close() error {
 	front := s.front
 	h2front := s.h2front
 	native := s.native
+	bonds := make([]*bondConn, 0, len(s.bonds))
+	for _, b := range s.bonds {
+		bonds = append(bonds, b.conn)
+	}
 	peers := make([]*physical, 0, len(s.peers))
 	for p := range s.peers {
 		peers = append(peers, p)
@@ -1249,6 +1359,9 @@ func (s *Server) Close() error {
 	}
 	for _, p := range peers {
 		p.close()
+	}
+	for _, b := range bonds {
+		_ = b.Close()
 	}
 	s.wg.Wait()
 	for {
@@ -1313,9 +1426,18 @@ func writeOpen(w io.Writer, network, target string) error {
 	return writeFull(w, data)
 }
 func readOpen(r io.Reader) (string, string, error) {
+	return readOpenWithBond(r, false)
+}
+
+// Keep the ordinary parser strict for native and nested OPEN readers. Only the
+// authenticated physical acceptor can enable the internal attachment command.
+func readOpenWithBond(r io.Reader, allowBond bool) (string, string, error) {
 	var h [3]byte
 	if _, err := io.ReadFull(r, h[:]); err != nil {
 		return "", "", err
+	}
+	if h[0] == 1 && h[2] == 0 && h[1] == bondOpenCommand && allowBond {
+		return "bond", "", nil
 	}
 	if h[0] != 1 || h[2] != 0 || (h[1] != 1 && h[1] != 6) {
 		return "", "", errors.New("N(W): invalid Snell command")

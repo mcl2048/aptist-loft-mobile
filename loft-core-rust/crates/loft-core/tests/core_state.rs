@@ -4,7 +4,7 @@ use loft_core::{ConnectionState, CoreError, CoreState, ProtocolKind};
 fn anonymous_startup_has_no_claimed_server_or_connection() {
     let core = CoreState::new();
     let snapshot = core.snapshot();
-    assert_eq!(snapshot.schema_version, 2);
+    assert_eq!(snapshot.schema_version, 3);
     assert_eq!(snapshot.node_count, 0);
     assert_eq!(snapshot.generation, 0);
     assert_eq!(snapshot.server_address, None);

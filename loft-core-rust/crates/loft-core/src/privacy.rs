@@ -271,7 +271,7 @@ impl NetworkScopeIdentity {
         attempt: u64,
         node: &str,
         epoch: u64,
-        routing_enabled: bool,
+        routing_mode: crate::RoutingMode,
         policy: &NetworkPrivacyPolicy,
     ) -> Result<String, CoreError> {
         let mut hash = Sha256::new();
@@ -279,7 +279,11 @@ impl NetworkScopeIdentity {
         hash.update(attempt.to_be_bytes());
         hash.update((node.len() as u32).to_be_bytes());
         hash.update(node.as_bytes());
-        hash.update([u8::from(routing_enabled)]);
+        hash.update([match routing_mode {
+            crate::RoutingMode::Full => 0,
+            crate::RoutingMode::Allowlist => 1,
+            crate::RoutingMode::Exclude => 2,
+        }]);
         hash.update(self.vpn_owner_uid.to_be_bytes());
         hash.update((self.package_uids.len() as u32).to_be_bytes());
         for pair in &self.package_uids {

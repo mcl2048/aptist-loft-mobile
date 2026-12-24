@@ -7,6 +7,7 @@ import net.aptist.loft.core.generated.CoreException
 enum class ReceiptCode(val text: Int, val successful: Boolean = false) {
     NODE_IMPORTED(R.string.ok_node_imported, true), NODE_REMOVED(R.string.ok_node_removed, true),
     SERVER_STAGED(R.string.ok_server_staged, true), SERVER_RESET(R.string.ok_server_reset, true),
+    NODE_SELECTED(R.string.ok_node_selected, true), OWNER_EXCLUDED(R.string.err_owner_excluded),
     ROUTING_STAGED(R.string.ok_routing_staged, true), CONTROL_STOPPED(R.string.ok_control_stopped, true),
     VPN_STARTING(R.string.ok_vpn_starting, true), TUN_CLOSED_CORE_UNAVAILABLE(R.string.ok_tun_closed_core_unavailable),
     NODE_PAGE_READY(R.string.node_page_loaded, true), INVALID_NODE_PAGE(R.string.err_invalid_node_page),
@@ -80,14 +81,15 @@ enum class ReceiptCode(val text: Int, val successful: Boolean = false) {
 }
 
 enum class OperationKind {
-    IMPORT, REMOVE, SERVER, RESET_SERVER, ROUTING, CONNECT, STOP, NETWORK_PRIVACY, STORAGE_REOPEN;
+    IMPORT, REMOVE, SELECT, SERVER, RESET_SERVER, ROUTING, CONNECT, STOP, NETWORK_PRIVACY, STORAGE_REOPEN;
     companion object {
         fun of(command: CoreCommand): OperationKind = when (command) {
             is CoreCommand.ImportNode -> IMPORT
             is CoreCommand.RemoveNode -> REMOVE
             is CoreCommand.StageServer -> SERVER
             CoreCommand.ResetServer -> RESET_SERVER
-            is CoreCommand.SetRouting -> ROUTING
+            is CoreCommand.Routing -> ROUTING
+            is CoreCommand.SelectNode -> SELECT
             is CoreCommand.Connect -> CONNECT
             CoreCommand.Stop -> STOP
             is CoreCommand.SetNetworkPrivacyPolicy -> NETWORK_PRIVACY

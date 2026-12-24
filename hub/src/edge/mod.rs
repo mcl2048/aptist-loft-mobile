@@ -294,9 +294,14 @@ async fn route(mut request: Request, env: Env) -> Result<Response> {
             } else {
                 let segments: Vec<_> = path[MAIL.len() + 1..].split('/').collect();
                 match segments.as_slice() {
-                    [id] | [id, "content"] => {
+                    [id] | [id, "content"] | [id, "body"] => {
                         let _conversion = MailPermit::acquire(&MAIL_CONVERSIONS, 1)?;
-                        mail::detail(&config, &session, id, segments.len() == 2, &signal).await
+                        let format = match segments.get(1) {
+                            Some(&"content") => mail::DetailFormat::Text,
+                            Some(&"body") => mail::DetailFormat::Body,
+                            _ => mail::DetailFormat::Preview,
+                        };
+                        mail::detail(&config, &session, id, format, &signal).await
                     }
                     [id, "attachments", part] => {
                         mail::attachment(&config, &session, id, part, &signal).await

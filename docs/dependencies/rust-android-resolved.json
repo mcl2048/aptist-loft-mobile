@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
   "scope": "cargo_normal_and_build_graph_for_loft_ffi_aarch64_linux_android_including_native_source_build_dependencies",
-  "workspace_version": "0.1.16-LYNX",
-  "checked_at_utc": "2026-12-23T12:24:12.382474+00:00",
-  "cargo_lock_sha256": "093fe7b34b1928f97d636137a01b4053bcdd99036215b182dbb6c2d21ef6a796",
+  "workspace_version": "0.1.17-LYNX",
+  "checked_at_utc": "2026-12-24T14:25:36.570209+00:00",
+  "cargo_lock_sha256": "48b21fbd12adf1a7eaa800e49aaa44008806969ceb32cc594f03862212160cb8",
   "commands": [
     "cargo metadata --manifest-path loft-core-rust/Cargo.toml --locked --format-version 1 --filter-platform aarch64-linux-android",
     "cargo tree --manifest-path loft-core-rust/Cargo.toml --locked -p loft-ffi --target aarch64-linux-android -e normal,build --prefix none --format '{p}'"
   ],
-  "tree_stdout_sha256": "9cb0782ef2c5388eec08a1c64751a66fc724c0ca1bad1df6b32ed1dcdac493c1",
+  "tree_stdout_sha256": "c5e654b152f4c4c65d20306919fd86dd04accc7932abc47b07a6d84da9bf2c40",
   "components": [
     {
       "name": "anyhow",

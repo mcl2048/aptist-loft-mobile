@@ -27,6 +27,7 @@ class MyVaultPresentationTest {
     }
     private val revision = "a".repeat(64)
     private fun snapshot(write: Boolean = false, user: String? = "reader", generation: ULong = 7uL) = HubSnapshot(
+        messageIndicators = emptyList(),
         generation = 3uL, origin = null, issuer = null, mailSupported = false, transactionPending = false,
         session = null, notesDiscoveryRequired = false,
         wpAccount = WpAccount("https://wp.invalid", false, user, generation, 3600u, write),

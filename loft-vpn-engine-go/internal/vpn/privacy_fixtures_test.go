@@ -6,7 +6,9 @@ import (
 	"context"
 	"io"
 	"net"
+	"strings"
 	"sync"
+	"testing"
 	"time"
 
 	"github.com/sagernet/sing/common/buf"
@@ -16,7 +18,6 @@ import (
 	"net.aptist.loft/loft-vpn-engine-go/internal/nodeconfig"
 	"net.aptist.loft/loft-vpn-engine-go/internal/testsupport"
 	"net.aptist.loft/loft-vpn-engine-go/internal/testsupport/nwfixture"
-	"testing"
 )
 
 func fixtureTarget(target string) (string, error) {
@@ -50,74 +51,88 @@ func relayFixtureTCP(stream, remote net.Conn) {
 	}
 }
 
-func privacyXNode(t *testing.T, admit func(string, string) bool) *nodeconfig.Config {
+func privacyXNode(t *testing.T, multipath bool, admit func(string, string) bool) *nodeconfig.Config {
 	t.Helper()
 	identity := testsupport.Certificates(t)
 	seed := []byte("0123456789abcdef0123456789abcdef")
-	listener, err := x.Listen("127.0.0.1:0", identity.ServerTLS.Clone(), seed)
+	listen, paths := x.Listen, 1
+	if multipath {
+		listen, paths = x.ListenMultipath, x.MultipathPaths
+	}
+	listener, err := listen("127.0.0.1:0", identity.ServerTLS.Clone(), seed)
 	if err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	t.Cleanup(func() { cancel(); _ = listener.Close() })
-	go func() {
-		peer, err := listener.Accept(ctx)
-		if err != nil {
-			return
-		}
-		defer func() { _ = peer.Close() }()
-		for {
-			stream, network, target, err := peer.AcceptStream(ctx)
+	var workers sync.WaitGroup
+	t.Cleanup(func() { cancel(); _ = listener.Close(); workers.Wait() })
+	workers.Go(func() {
+		for range paths {
+			peer, err := listener.Accept(ctx)
 			if err != nil {
 				return
 			}
-			go func() {
-				defer func() { _ = stream.Close() }()
-				if !admit(network, target) {
-					return
-				}
-				address, err := fixtureTarget(target)
-				if err != nil {
-					return
-				}
-				remote, err := net.DialTimeout(network, address, time.Second)
-				if err != nil {
-					return
-				}
-				defer func() { _ = remote.Close() }()
-				if network == "tcp" {
-					relayFixtureTCP(stream, remote)
-					return
-				}
-				packet := x.NewStreamPacketConn(stream, M.ParseSocksaddr(target))
-				data := make([]byte, 1024)
-				for {
-					n, replyTarget, err := packet.ReadFrom(data)
-					if err != nil {
-						return
-					}
-					if _, err := remote.Write(data[:n]); err != nil {
-						return
-					}
-					n, err = remote.Read(data)
-					if err != nil {
-						return
-					}
-					if _, err := packet.WriteTo(data[:n], replyTarget); err != nil {
-						return
-					}
-				}
-			}()
+			workers.Go(func() {
+				defer peer.Close()
+				peer.ServeStreams(ctx, func(stream net.Conn, network, target string) {
+					workers.Go(func() {
+						servePrivacyX(stream, network, target, admit)
+					})
+				})
+			})
 		}
-	}()
-	return &nodeconfig.Config{Protocol: "hyrakenx", Address: listener.Addr().String(), Seed: seed, TLS: identity.ClientTLS.Clone(), Pin: identity.Pin, Mode: "flash", Scenario: "bulk"}
+	})
+	return &nodeconfig.Config{Protocol: "hyrakenx", Address: listener.Addr().String(), Seed: seed, TLS: identity.ClientTLS.Clone(), Pin: identity.Pin, Mode: "flash", Scenario: "bulk", Multipath: multipath}
+}
+
+func servePrivacyX(stream net.Conn, network, target string, admit func(string, string) bool) {
+	defer func() { _ = stream.Close() }()
+	if !admit(network, target) {
+		return
+	}
+	address, err := fixtureTarget(target)
+	if err != nil {
+		return
+	}
+	remote, err := net.DialTimeout(network, address, time.Second)
+	if err != nil {
+		return
+	}
+	defer func() { _ = remote.Close() }()
+	if network == "tcp" {
+		relayFixtureTCP(stream, remote)
+		return
+	}
+	packet := x.NewStreamPacketConn(stream, M.ParseSocksaddr(target))
+	data := make([]byte, 1024)
+	for {
+		n, replyTarget, err := packet.ReadFrom(data)
+		if err != nil {
+			return
+		}
+		if _, err := remote.Write(data[:n]); err != nil {
+			return
+		}
+		n, err = remote.Read(data)
+		if err != nil {
+			return
+		}
+		if _, err := packet.WriteTo(data[:n], replyTarget); err != nil {
+			return
+		}
+	}
 }
 
 type privacySocksRouter struct{ admit func(string, string) bool }
 
 func privacyNWNode(t *testing.T, mode string, admit func(string, string) bool) *nodeconfig.Config {
 	t.Helper()
-	cfg, server := nwfixture.New(t, mode, "")
+	mode, bonded := strings.CutPrefix(mode, "bond-")
+	options := ""
+	if bonded {
+		options = nwBondOptions
+	}
+	cfg, server := nwfixture.New(t, mode, options)
 	ctx, cancel := context.WithCancel(context.Background())
 	var workers sync.WaitGroup
 	t.Cleanup(func() { cancel(); _ = server.Close(); workers.Wait() })

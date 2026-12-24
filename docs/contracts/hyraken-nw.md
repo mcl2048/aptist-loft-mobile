@@ -1,5 +1,7 @@
 # Hyraken N(W) mobile integration
 
+Current0.1.17 input is completed/pushed Gateway TKN-1224-04 at `b376ab0606b74112eb6b6566743b9b8121dd4b8f`,8.0.103-LYNX. Subsequent05 is outside the selected pin. Literal optional `multipath=1` requires elastic mux,3–8 connections and framed UDP; its three protected authenticated carriers use Bond/systematic FEC. Each Bond TCP flow adds1MiB inside the shared dynamic ledger, and reservations remain through actual joins. Cohort failure revokes readiness and preserves blocked-TUN recovery; transparent replay and independent-radio migration are not claimed. Source/host tests and final artifacts are recorded in the current report. The0.1.16 introduction below retains its original source scope.
+
 Task `loftmobile-1223-01` adds Hyraken N(W) to the existing Rust-owned configuration and private Android VPN service. The protocol input is Gateway `c3d18da8127eee2b3cc5ddb9da23e02f4e913fe8`, version `8.0.99-LYNX`. The portable client comes from `pkg/hyrakennw`. Source hashes and mobile changes belong in the Go source lock.
 
 ## Import and durable state

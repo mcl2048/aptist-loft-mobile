@@ -977,6 +977,7 @@ impl CoreState {
             vault_folders: None,
             vault_cache: Some(self.wp_cache_status()?),
             vault_totp: None,
+            mail_body: None,
         };
         if input.action == "status" {
             return Ok(receipt);

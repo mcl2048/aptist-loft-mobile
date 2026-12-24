@@ -21,6 +21,7 @@ const maxStreamPacket = HeaderSize + MaxDatagramPayload + 2 + 32
 // Submit up to eight unchanged records together. This fills QUIC packets
 // without a timer, extra worker, wire change or cross-stream payload queue.
 const streamWriteBatch = 8 * (2 + maxStreamPacket)
+const bondOpeningWorkers = 8
 
 // BeforeOpenError identifies a local failure before any business OPEN bytes
 // could be submitted. Its text and errors.Is chain preserve the original cause.
@@ -54,21 +55,13 @@ func (p *Peer) OpenStream(ctx context.Context, network, target string) (_ net.Co
 	if _, _, err := net.SplitHostPort(target); err != nil {
 		return nil, fmt.Errorf("hyrakenx: invalid target: %w", err)
 	}
-	config, scope, observer := p.streamHydraPolicy()
+	config, scope := p.streamHydraPolicy()
 	stream, err := p.conn.OpenStreamSync(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("hyrakenx: open logical stream: %w", err)
 	}
-	session, err := p.session.stream(uint64(stream.StreamID()))
+	c, err := p.wrapStream(stream, config, scope)
 	if err != nil {
-		stream.CancelRead(1)
-		stream.CancelWrite(1)
-		return nil, err
-	}
-	c := &streamConn{stream: stream, peerDone: p.Done(), session: session, local: p.conn.LocalAddr(), remote: p.conn.RemoteAddr(), hydraObserver: observer}
-	c.shaper, err = newStreamShaperScoped(config, session, scope)
-	if err != nil {
-		_ = c.Close()
 		return nil, err
 	}
 	open := make([]byte, 3+len(target))
@@ -108,10 +101,49 @@ func IsStreamOpeningError(err error) bool {
 // AcceptStream validates the encrypted OPEN before returning a stream to the
 // gateway router. No destination is dialed by this package.
 func (p *Peer) AcceptStream(ctx context.Context) (_ net.Conn, _ string, _ string, err error) {
+	for {
+		conn, network, target, err := p.acceptStream(ctx)
+		if conn != nil || err != nil {
+			return conn, network, target, err
+		}
+		// A successful secondary attachment belongs to the primary OPEN.
+		// It must never enter the route queue as a second business stream.
+	}
+}
+
+// ServeStreams accepts independent logical streams for the life of this
+// peer. The publisher takes ownership of each connection and may be called
+// concurrently. A stalled Bond OFFER does not hold the next QUIC stream.
+func (p *Peer) ServeStreams(ctx context.Context, publish func(net.Conn, string, string)) {
+	serve := func() {
+		for {
+			conn, network, target, err := p.AcceptStream(ctx)
+			if err == nil {
+				publish(conn, network, target)
+				continue
+			}
+			if ctx.Err() != nil || p.conn.Context().Err() != nil || !IsStreamOpeningError(err) {
+				return
+			}
+		}
+	}
+	var workers sync.WaitGroup
+	if p.bonds != nil {
+		// Bound setup work per authenticated peer. Normal QUIC peers keep
+		// their original one acceptor and route resource limits still apply.
+		for range bondOpeningWorkers - 1 {
+			workers.Go(serve)
+		}
+	}
+	serve()
+	workers.Wait()
+}
+
+func (p *Peer) acceptStream(ctx context.Context) (_ net.Conn, _ string, _ string, err error) {
 	if err := ctx.Err(); err != nil {
 		return nil, "", "", fmt.Errorf("hyrakenx: accept logical stream: %w", err)
 	}
-	config, scope, observer := p.streamHydraPolicy()
+	config, scope := p.streamHydraPolicy()
 	stream, err := p.conn.AcceptStream(ctx)
 	if err != nil {
 		return nil, "", "", fmt.Errorf("hyrakenx: accept logical stream: %w", err)
@@ -121,29 +153,25 @@ func (p *Peer) AcceptStream(ctx context.Context) (_ net.Conn, _ string, _ string
 			err = &streamOpeningError{err}
 		}
 	}()
-	session, err := p.session.stream(uint64(stream.StreamID()))
+	c, err := p.wrapStream(stream, config, scope)
 	if err != nil {
-		stream.CancelRead(1)
-		stream.CancelWrite(1)
-		return nil, "", "", err
-	}
-	c := &streamConn{stream: stream, session: session, local: p.conn.LocalAddr(), remote: p.conn.RemoteAddr(), hydraObserver: observer}
-	c.shaper, err = newStreamShaperScoped(config, session, scope)
-	if err != nil {
-		_ = c.Close()
 		return nil, "", "", err
 	}
 	releaseDeadline := bindOpeningContext(stream, ctx)
 	open, err := c.readRecord()
-	defer clear(open)
 	releaseDeadline()
 	if err == nil {
 		err = ctx.Err()
 	}
 	if err != nil {
+		clear(open)
 		_ = c.Close()
 		return nil, "", "", err
 	}
+	if len(open) != 0 && open[0] == multipathOpen && p.bonds != nil {
+		return p.acceptMultipath(ctx, c, open)
+	}
+	defer clear(open)
 	if len(open) < 4 || len(open)-3 > 253 || int(binary.BigEndian.Uint16(open[1:3])) != len(open)-3 {
 		_ = c.Close()
 		return nil, "", "", errors.New("hyrakenx: malformed OPEN record")
@@ -164,6 +192,22 @@ func (p *Peer) AcceptStream(ctx context.Context) (_ net.Conn, _ string, _ string
 		return nil, "", "", fmt.Errorf("hyrakenx: malformed OPEN target: %w", err)
 	}
 	return c, network, target, nil
+}
+
+func (p *Peer) wrapStream(stream *quic.Stream, config hydra.Config, scope string) (*streamConn, error) {
+	session, err := p.session.stream(uint64(stream.StreamID()))
+	if err != nil {
+		stream.CancelRead(1)
+		stream.CancelWrite(1)
+		return nil, err
+	}
+	c := &streamConn{stream: stream, peerDone: p.Done(), session: session, local: p.conn.LocalAddr(), remote: p.conn.RemoteAddr(), hydraObserver: p.hydraObserver}
+	c.shaper, err = newStreamShaperScoped(config, session, scope)
+	if err != nil {
+		_ = c.Close()
+		return nil, err
+	}
+	return c, nil
 }
 
 // DetachReadTail transfers the single authenticated plaintext remainder after

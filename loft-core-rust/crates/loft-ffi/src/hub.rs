@@ -28,6 +28,7 @@ pub enum HubAction {
     WpVaultFolders,
     WpVaultItemFolders,
     WpVaultSync,
+    MailBody,
 }
 
 impl From<HubAction> for loft_core::HubAction {
@@ -57,6 +58,7 @@ impl From<HubAction> for loft_core::HubAction {
             HubAction::WpVaultFolders => Self::WpVaultFolders,
             HubAction::WpVaultItemFolders => Self::WpVaultItemFolders,
             HubAction::WpVaultSync => Self::WpVaultSync,
+            HubAction::MailBody => Self::MailBody,
         }
     }
 }
@@ -162,6 +164,7 @@ pub struct HubSnapshot {
     pub transaction_pending: bool,
     pub session: Option<HubSession>,
     pub wp_account: Option<WpAccount>,
+    pub message_indicators: Vec<MessageIndicator>,
 }
 
 impl From<loft_core::HubSnapshot> for HubSnapshot {
@@ -175,6 +178,11 @@ impl From<loft_core::HubSnapshot> for HubSnapshot {
             transaction_pending: value.transaction_pending,
             session: value.session.map(Into::into),
             wp_account: value.wp_account.map(Into::into),
+            message_indicators: value
+                .message_indicators
+                .into_iter()
+                .map(Into::into)
+                .collect(),
         }
     }
 }
@@ -238,6 +246,7 @@ pub struct HubReceipt {
     pub vault_folders: Option<WpVaultFolderPage>,
     pub vault_cache: Option<WpVaultCacheStatus>,
     pub vault_totp: Option<WpVaultTotp>,
+    pub mail_body: Option<MailBodyDescriptor>,
 }
 
 impl From<loft_core::HubReceipt> for HubReceipt {
@@ -255,6 +264,7 @@ impl From<loft_core::HubReceipt> for HubReceipt {
             vault_folders: value.vault_folders.map(Into::into),
             vault_cache: value.vault_cache.map(Into::into),
             vault_totp: value.vault_totp.map(Into::into),
+            mail_body: value.mail_body.map(Into::into),
         }
     }
 }
@@ -565,6 +575,38 @@ impl AppCore {
             .into())
     }
 
+    pub fn mail_body_chunk(
+        &self,
+        message_id: String,
+        revision: String,
+        offset: u32,
+        instance_id: u64,
+    ) -> Result<MailBodyChunk, HubError> {
+        let mut state = self.state.lock().map_err(|_| HubError::StateUnavailable)?;
+        Ok(state
+            .mail_body_chunk(&message_id, &revision, offset, instance_id)?
+            .into())
+    }
+
+    pub fn clear_mail_body(
+        &self,
+        message_id: String,
+        revision: String,
+        instance_id: u64,
+    ) -> Result<(), HubError> {
+        let mut state = self.state.lock().map_err(|_| HubError::StateUnavailable)?;
+        Ok(state.clear_mail_body(&message_id, &revision, instance_id)?)
+    }
+
+    pub fn acknowledge_messages(
+        &self,
+        module_id: String,
+        revision: u64,
+    ) -> Result<HubSnapshot, HubError> {
+        let mut state = self.state.lock().map_err(|_| HubError::StateUnavailable)?;
+        Ok(state.acknowledge_messages(&module_id, revision)?.into())
+    }
+
     pub fn hub_snapshot(&self) -> Result<HubSnapshot, HubError> {
         let mut state = self.state.lock().map_err(|_| HubError::StateUnavailable)?;
         Ok(state.hub_snapshot().into())
@@ -579,5 +621,83 @@ impl AppCore {
     pub fn hub_clear(&self) -> Result<HubSnapshot, HubError> {
         let mut state = self.state.lock().map_err(|_| HubError::StateUnavailable)?;
         Ok(state.hub_clear()?.into())
+    }
+}
+
+#[derive(uniffi::Record)]
+pub struct MessageIndicator {
+    pub module_id: String,
+    pub scope_id: String,
+    pub revision: u64,
+    pub pending_count: u32,
+    pub new_count: u32,
+}
+
+impl From<loft_core::MessageIndicator> for MessageIndicator {
+    fn from(value: loft_core::MessageIndicator) -> Self {
+        Self {
+            module_id: value.module_id,
+            scope_id: value.scope_id,
+            revision: value.revision,
+            pending_count: value.pending_count,
+            new_count: value.new_count,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum MailBodyKind {
+    Text,
+    Html,
+}
+
+#[derive(uniffi::Record)]
+pub struct MailBodyDescriptor {
+    pub message_id: String,
+    pub revision: String,
+    pub kind: MailBodyKind,
+    pub total_bytes: u32,
+    pub source_truncated: bool,
+    pub instance_id: u64,
+}
+
+impl From<loft_core::MailBodyDescriptor> for MailBodyDescriptor {
+    fn from(value: loft_core::MailBodyDescriptor) -> Self {
+        Self {
+            message_id: value.message_id,
+            revision: value.revision,
+            kind: match value.kind {
+                loft_core::MailBodyKind::Html => MailBodyKind::Html,
+                loft_core::MailBodyKind::Text => MailBodyKind::Text,
+            },
+            total_bytes: value.total_bytes,
+            source_truncated: value.source_truncated,
+            instance_id: value.instance_id,
+        }
+    }
+}
+
+#[derive(uniffi::Record)]
+pub struct MailBodyChunk {
+    pub message_id: String,
+    pub revision: String,
+    pub offset: u32,
+    pub total_bytes: u32,
+    pub data: Vec<u8>,
+    pub next_offset: Option<u32>,
+    pub instance_id: u64,
+}
+
+impl From<loft_core::MailBodyChunk> for MailBodyChunk {
+    fn from(value: loft_core::MailBodyChunk) -> Self {
+        Self {
+            message_id: value.message_id,
+            revision: value.revision,
+            offset: value.offset,
+            total_bytes: value.total_bytes,
+            data: value.data,
+            next_offset: value.next_offset,
+            instance_id: value.instance_id,
+        }
     }
 }

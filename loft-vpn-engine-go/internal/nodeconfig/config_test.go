@@ -56,6 +56,14 @@ func TestParseXVerifiesMaterialsAndPreservesSenderPolicy(t *testing.T) {
 	if config.Protocol != "hyrakenx" || config.TLS.InsecureSkipVerify || len(config.TLS.Certificates) != 1 || config.TLS.ServerName != "node.test" || config.Mode != "beast" || config.Scenario != "lossy" || config.RateMbps != 100 {
 		t.Fatal("X TLS or sender policy changed")
 	}
+	if _, err := Parse(raw + "&multipath=1"); err != nil {
+		t.Fatalf("X canonical multipath flag: %v", err)
+	}
+	for _, flag := range []string{"multipath=0", "multipath=1&multipath=1", "multi%70ath=1", "multipath=%31", "fec=1"} {
+		if _, err := Parse(raw + "&" + flag); err == nil {
+			t.Fatalf("invalid X option: %s", flag)
+		}
+	}
 	q.Set("pin", base64.StdEncoding.EncodeToString(make([]byte, 32)))
 	if _, err := Parse("hyrakenx://0123456789abcdef0123456789abcdef@node.test:443?" + q.Encode()); err == nil {
 		t.Fatal("mismatched X pin accepted")

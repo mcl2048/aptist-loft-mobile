@@ -32,8 +32,9 @@ import (
 const GVisorBuilt = true
 
 const (
-	maxUDPPayload      = 65507
-	fullUDPBufferBytes = 65536
+	maxUDPPayload        = 65507
+	fullUDPBufferBytes   = 65536
+	nwFramedUDPReadBytes = 16 << 10
 )
 
 type flowKey struct {
@@ -105,6 +106,8 @@ func startWithTun(parent context.Context, native tun.Tun, options tun.Options, c
 		// caller. The TUN reader still needs its full buffer to consume a local
 		// oversized packet without terminating the active association.
 		udpDownstreamSize, udpDownstreamBytes = x.MaxDatagramPayload, x.MaxDatagramPayload
+	} else if cfg != nil && cfg.Protocol == "hyraken-nw" && cfg.NW.UDPTransport != "native" {
+		udpDownstreamSize, udpDownstreamBytes = nwFramedUDPReadBytes, nwFramedUDPReadBytes
 	}
 	udpBytes := int64(fullUDPBufferBytes + udpDownstreamBytes + 512)
 	if cfg != nil && cfg.Protocol == "socks5" {
@@ -341,7 +344,9 @@ func (s *session) finish(flow *forwardFlow) {
 		if remotePacket != nil {
 			_ = remotePacket.Close()
 		}
-		flow.timer.Stop()
+		if flow.timer != nil {
+			flow.timer.Stop()
+		}
 		if flow.guard != nil {
 			flow.guard.Close()
 		}
@@ -617,8 +622,7 @@ func (s *session) NewDNSPacket(payload []byte, source, destination M.Socksaddr, 
 		return
 	}
 	ctx, cancel := context.WithTimeout(s.ctx, 8*time.Second)
-	flow := &forwardFlow{key: key, lease: lease, ctx: ctx, cancel: cancel, claimed: true, guard: guard, timer: time.NewTimer(time.Hour)}
-	flow.timer.Stop()
+	flow := &forwardFlow{key: key, lease: lease, ctx: ctx, cancel: cancel, claimed: true, guard: guard}
 	if len(s.flows) == 0 {
 		s.idle = make(chan struct{})
 	}

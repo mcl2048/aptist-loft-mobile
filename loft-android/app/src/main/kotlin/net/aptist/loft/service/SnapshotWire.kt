@@ -20,7 +20,7 @@ class SnapshotWireException : IllegalArgumentException("INVALID_SNAPSHOT")
 
 // Mechanical IPC mapping only. AppCore exists exclusively in LoftCoreService.
 object SnapshotWire {
-    private const val MAGIC = 0x4C465333
+    private const val MAGIC = 0x4C465334
     fun encode(frame: SnapshotFrame): ByteArray {
         try {
             validate(frame)
@@ -33,12 +33,10 @@ object SnapshotWire {
                 output.text(core.coreVersion, 64)
                 output.writeInt(core.nodeCount.toInt())
                 output.writeInt(core.nodes.size)
-                core.nodes.forEach { node ->
-                    output.text(node.id, 64); output.text(node.label, 64)
-                    output.text(node.protocol.name, 32); output.text(node.endpoint, 300)
-                    output.writeInt(node.udpMin.toInt()); output.writeInt(node.udpMax.toInt())
-                    output.writeBoolean(node.credentialMaterialPresent)
-                }
+                core.nodes.forEach { output.node(it) }
+                output.writeBoolean(core.selectedNode != null)
+                core.selectedNode?.let { output.node(it) }
+                output.text(core.routingMode.name, 16)
                 output.writeBoolean(core.serverAddress != null)
                 core.serverAddress?.let { output.text(it, 2048) }
                 output.writeBoolean(core.serverVerified); output.writeBoolean(core.routingEnabled)
@@ -54,7 +52,7 @@ object SnapshotWire {
                     output.writeBoolean(applied.enabled)
                     output.writeInt(applied.packageNames.size)
                     applied.packageNames.forEach { output.text(it, 255) }
-                    output.text(applied.ipv6Policy.name, 32)
+                    output.text(applied.ipv6Policy.name, 32); output.text(applied.routingMode.name, 16)
                 }
                 output.writeBoolean(core.vpnFailure != null)
                 core.vpnFailure?.let { output.text(it.name, 32) }
@@ -87,16 +85,14 @@ object SnapshotWire {
                 if (input.readInt() != MAGIC) throw SnapshotWireException()
                 val publication = input.readLong().toULong()
                 val schema = input.readInt().toUInt()
-                if (schema != 2u) throw SnapshotWireException()
+                if (schema != 3u) throw SnapshotWireException()
                 val version = input.text(64)
                 val count = input.readInt().toUInt()
                 val rows = input.readInt()
                 if (rows !in 0..50) throw SnapshotWireException()
-                val nodes = List(rows) {
-                    NodeSummary(id = input.text(64), label = input.text(64), protocol = ProtocolKind.valueOf(input.text(32)),
-                        endpoint = input.text(300), udpMin = input.readInt().toUInt(), udpMax = input.readInt().toUInt(),
-                        credentialMaterialPresent = input.strictBoolean())
-                }
+                val nodes = List(rows) { input.node() }
+                val selectedNode = if (input.strictBoolean()) input.node() else null
+                val mode = RoutingMode.valueOf(input.text(16))
                 val server = if (input.strictBoolean()) input.text(2048) else null
                 val verified = input.strictBoolean()
                 val routing = input.strictBoolean()
@@ -112,7 +108,7 @@ object SnapshotWire {
                     val appliedCount = input.readInt()
                     if (appliedCount !in 0..100) throw SnapshotWireException()
                     val names = List(appliedCount) { input.text(255) }
-                    AppliedRouting(enabled, Collections.unmodifiableList(ArrayList(names)), Ipv6Policy.valueOf(input.text(32)))
+                    AppliedRouting(enabled, Collections.unmodifiableList(ArrayList(names)), Ipv6Policy.valueOf(input.text(32)), RoutingMode.valueOf(input.text(16)))
                 } else null
                 val failure = if (input.strictBoolean()) VpnFailure.valueOf(input.text(32)) else null
                 val policy = input.policy()
@@ -133,7 +129,7 @@ object SnapshotWire {
                     selectedApps = Collections.unmodifiableList(ArrayList(packages)), connectionState = connection, generation = generation,
                     connectionAttemptId = attempt, activeNodeId = activeNode, appliedRouting = applied, vpnFailure = failure,
                     networkPrivacyPolicy = policy, networkPrivacyPolicyEpoch = policyEpoch, appliedNetworkPrivacy = appliedPrivacy,
-                    networkPrivacyEnforcement = privacyEnforcement)
+                    networkPrivacyEnforcement = privacyEnforcement, routingMode = mode, selectedNode = selectedNode)
                 return SnapshotFrame(core, engineVersion, ready, publication, held, disabled, released, networkResources).also(::validate)
             }
         } catch (failure: SnapshotWireException) { throw failure }
@@ -142,12 +138,20 @@ object SnapshotWire {
 
     private fun validate(frame: SnapshotFrame) {
         val core = frame.core
-        if (frame.publicationSequence == 0uL || core.schemaVersion != 2u || core.nodeCount > 200u || core.nodes.size > 50 ||
+        if (frame.publicationSequence == 0uL || core.schemaVersion != 3u || core.nodeCount > 200u || core.nodes.size > 50 ||
             core.nodes.size > core.nodeCount.toInt() || core.serverVerified || core.activeNodeId?.length?.let { it > 64 } == true) throw SnapshotWireException()
+        core.selectedNode?.let { selected ->
+            if (selected.id.isBlank() || core.nodeCount == 0u || core.nodes.any { it.id == selected.id && it != selected } ||
+                (core.nodes.size == core.nodeCount.toInt() && selected !in core.nodes)) throw SnapshotWireException()
+        }
+        if (core.routingEnabled != (core.routingMode != RoutingMode.FULL) ||
+            (core.routingMode == RoutingMode.ALLOWLIST && core.selectedApps.isEmpty())) throw SnapshotWireException()
         validatePackages(core.selectedApps)
         core.appliedRouting?.let {
             validatePackages(it.packageNames)
-            if (it.ipv6Policy != Ipv6Policy.BLOCKED_IN_VPN || it.enabled == it.packageNames.isEmpty()) throw SnapshotWireException()
+            if (it.ipv6Policy != Ipv6Policy.BLOCKED_IN_VPN || it.enabled != (it.routingMode != RoutingMode.FULL) ||
+                (it.routingMode == RoutingMode.FULL && it.packageNames.isNotEmpty()) ||
+                (it.routingMode == RoutingMode.ALLOWLIST && it.packageNames.isEmpty())) throw SnapshotWireException()
         }
         if (core.networkPrivacyPolicyEpoch == 0uL) throw SnapshotWireException()
         GoNetworkPolicy.validate(NetworkPrivacyAdapter.draft(core.networkPrivacyPolicy))
@@ -204,6 +208,13 @@ object SnapshotWire {
         if (packages.size > 100 || packages.any { it.length > 255 } ||
             packages.sumOf { it.toByteArray(Charsets.UTF_8).size } > 4096) throw SnapshotWireException()
     }
+    private fun DataOutputStream.node(node: NodeSummary) {
+        text(node.id, 64); text(node.label, 64); text(node.protocol.name, 32); text(node.endpoint, 300)
+        writeInt(node.udpMin.toInt()); writeInt(node.udpMax.toInt()); writeBoolean(node.credentialMaterialPresent)
+    }
+    private fun DataInputStream.node() = NodeSummary(text(64), text(64), ProtocolKind.valueOf(text(32)),
+        text(300), readInt().toUInt(), readInt().toUInt(), strictBoolean())
+
     private fun DataOutputStream.policy(policy: NetworkPrivacyPolicy) {
         text(policy.dnsMode.name, 32); text(policy.dnsLeakPolicy.name, 32); text(policy.webrtcPolicy.name, 32)
         text(policy.resolverEndpoint, 64)

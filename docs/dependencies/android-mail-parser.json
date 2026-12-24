@@ -1,0 +1,11 @@
+{
+  "component": "org.jsoup:jsoup:1.24.1",
+  "purpose": "Maintained native mail HTML parser; no resource loader or WebView",
+  "jar_sha256": "fabbb4aaf7fb5340aed0613826ecd110427999d765d8e0367cedde2950d7097c",
+  "pom_sha256": "387f01e1aae255a30fecae1b8377ec58a9e3bdc60008bfe934137101a4c95225",
+  "license": "MIT",
+  "license_path": "licenses/dependencies/android/org.jsoup@1.24.1/LICENSE.txt",
+  "license_sha256": "f5d724c5818010c61bff2e177f5b6452434bc054807522bf241940bca8b1d6b1",
+  "license_origin": "META-INF/jsoup/LICENSE in exact consumed JAR",
+  "public_license_url": "https://jsoup.org/license"
+}

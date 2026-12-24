@@ -22,6 +22,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import net.aptist.loft.foundation.*
 import net.aptist.loft.service.*
+import net.aptist.loft.core.generated.CoreSnapshot
+import net.aptist.loft.core.generated.RoutingMode
 import net.aptist.loft.core.generated.ConnectionState
 import net.aptist.loft.core.generated.HubAction
 import net.aptist.loft.core.generated.HubMailMessage
@@ -48,8 +50,6 @@ data class LoftUiState(
     val stopRequest: Long? = null,
     val vpnPermissionPending: Boolean = false,
     val vpnStartPending: Boolean = false,
-    val vpnTraffic: VpnTrafficSample? = null,
-    val vpnTrafficLoading: Boolean = false,
     val nodePage: NodePage? = null,
     val nodePageOffset: UInt = 0u,
     val nodePageLoading: Boolean = false,
@@ -76,6 +76,9 @@ data class LoftUiState(
     val hubBrowserReady: Boolean = false,
     val hubMail: HubMailPage? = null,
     val hubMessage: HubMailMessage? = null,
+    val mailReading: MailReading? = null,
+    val readingPending: Boolean = false,
+    val readingFailed: Boolean = false,
     val mailPageNumber: Int = 1,
     val mailLoadingFolder: MailFolder? = null,
 ) {
@@ -84,21 +87,9 @@ data class LoftUiState(
     override fun toString() = "LoftUiState(<redacted>)"
 }
 
-internal fun canRefreshVpnTraffic(state: LoftUiState): Boolean =
-    vpnTrafficScope(state.native) != null && !state.vpnTrafficLoading
-
-private data class VpnTrafficScope(val attemptId: ULong, val finalized: Boolean)
-
-// Rust retains the attempt ID after Stop. Admission requires its live or final phase too.
-private fun vpnTrafficScope(frame: SnapshotFrame?): VpnTrafficScope? {
-    val core = frame?.core ?: return null
-    if (core.connectionAttemptId == 0uL) return null
-    return when (core.connectionState) {
-        ConnectionState.CONNECTED -> VpnTrafficScope(core.connectionAttemptId, finalized = false)
-        ConnectionState.DISCONNECTED, ConnectionState.UNAVAILABLE -> VpnTrafficScope(core.connectionAttemptId, finalized = true)
-        else -> null
-    }
-}
+private fun CoreSnapshot.exclusionDraft() = if (routingMode == RoutingMode.EXCLUDE) {
+    RoutingDraft.from(true, selectedApps.toSet())
+} else RoutingDraft.from(false, emptySet())
 
 class AppearancePreferences(context: Context) {
     private val preferences = context.applicationContext.getSharedPreferences("appearance", Context.MODE_PRIVATE)
@@ -117,7 +108,6 @@ class LoftViewModel(application: Application) : AndroidViewModel(application) {
     private var pendingOperation: OperationKind? = null
     private val vpnPermission = VpnPermissionDraft()
     private var nextNodeQuery = 0L
-    private var vpnTrafficRequest: Any? = null
     private val hubSnapshotPages = setOf(Page.WELCOME, Page.ACCOUNT, Page.MAIL, Page.TOTP, Page.MY_VAULT, Page.ASSISTANT, Page.PING, Page.NOTES, Page.SETTINGS)
     private var nodeQuery: Long? = null
     private var nodeQueryGeneration: ULong? = null
@@ -137,7 +127,36 @@ class LoftViewModel(application: Application) : AndroidViewModel(application) {
     private var inboxRefresh: Job? = null
     private var inboxRefreshAccount: MailAccountScope? = null
     private val client = CoreServiceClient(application, ::receivedFrame, ::receivedReceipt, ::serviceLost, ::receivedNodePage, ::receiveNotesSync)
-    internal val workspace = net.aptist.loft.ui.workspace.WorkspacePresentation(client)
+    internal val workspace = net.aptist.loft.ui.workspace.WorkspacePresentation(client, ::refreshHub)
+    private val mailReader = MailReader(client, viewModelScope, ::localRequestId, { id, scope ->
+        activeMailAccount() == scope && mutable.value.hubMessage?.summary?.id == id
+    }) { reading ->
+        mutable.value = mutable.value.copy(mailReading = reading, readingPending = false, readingFailed = reading == null)
+    }
+    private fun localRequestId(): Long = Math.addExact(nextRequest, 1L).also { nextRequest = it }
+    private var awaitingEntry: Page? = null
+
+    private fun acknowledgeEntry(page: Page) {
+        awaitingEntry = null
+        if (page !in setOf(Page.MAIL, Page.PING) || mutable.value.presentation.navigation.page != page) return
+        val snapshot = mutable.value.hub
+        if (!visible || snapshot == null) { awaitingEntry = page; return }
+        val item = snapshot.messageIndicators.singleOrNull { it.moduleId == page.module.stableId && it.pendingCount > 0u } ?: return
+        val input = org.json.JSONObject().put("module", item.moduleId).put("scope", item.scopeId)
+            .put("revision", item.revision.toString()).toString()
+        client.hubCall(localRequestId(), "MESSAGE_ACK", input) { code, result ->
+            val state = mutable.value
+            val current = state.hub ?: return@hubCall
+            if (current.messageIndicators.none { it.moduleId == item.moduleId && it.scopeId == item.scopeId && it.revision == item.revision }) return@hubCall
+            if (code == "ok" && result != null && result.snapshot.generation == current.generation &&
+                result.snapshot.wpAccount?.generation == current.wpAccount?.generation) {
+                if (current.messageIndicators == snapshot.messageIndicators) {
+                    mutable.value = state.copy(hub = current.copy(messageIndicators = result.snapshot.messageIndicators))
+                }
+            }
+            refreshHub()
+        }
+    }
     internal val vault = VaultPresentation(client, viewModelScope)
     internal val myVault = MyVaultPresentation(client, viewModelScope) { snapshot ->
         val current = mutable.value
@@ -256,14 +275,13 @@ class LoftViewModel(application: Application) : AndroidViewModel(application) {
         refreshProtection()
         if (!value) {
             clearWorkspaceDiscard()
-            cancelApps(); cancelNodePage(); cancelVpnTraffic()
-            if (mutable.value.presentation.navigation.page == Page.MAIL && !hubExportInProgress()) clearMail()
+            cancelApps(); cancelNodePage()
+            if (mutable.value.presentation.navigation.page == Page.MAIL) leaveMail()
         }
         else if (mutable.value.presentation.navigation.page == Page.ROUTING) loadApps()
         else if (nodePageVisible()) loadNodePage()
         else if (mutable.value.presentation.navigation.page in hubSnapshotPages) {
             refreshHub()
-            if (mutable.value.presentation.navigation.page == Page.WELCOME) refreshVpnTraffic()
         }
         updateInboxRefresh()
     }
@@ -276,6 +294,7 @@ class LoftViewModel(application: Application) : AndroidViewModel(application) {
     fun navigate(target: Page) {
         val state = mutable.value
         if (state.presentation.navigation.pendingPage != null || state.pendingRequest != null) return
+        if (target == state.presentation.navigation.page) acknowledgeEntry(target)
         changeNavigation(state.presentation.navigation.navigate(target, dirty(state)))
     }
     fun toggleMenu() {
@@ -301,7 +320,7 @@ class LoftViewModel(application: Application) : AndroidViewModel(application) {
         val state = mutable.value
         if (state.presentation.navigation.pendingPage == null) return
         val clean = state.copy(importText = "", importConfirmation = false, serverText = state.native?.core?.serverAddress.orEmpty(),
-            presentation = state.presentation.copy(routingDraft = state.native?.core?.let { RoutingDraft.from(it.routingEnabled, it.selectedApps.toSet()) }))
+            presentation = state.presentation.copy(routingDraft = state.native?.core?.let { it.exclusionDraft() }))
         mutable.value = clean
         changeNavigation(clean.presentation.navigation.discardAndNavigate())
     }
@@ -324,19 +343,18 @@ class LoftViewModel(application: Application) : AndroidViewModel(application) {
         val old = mutable.value
         if (old.presentation.navigation.page != navigation.page && navigation.pendingPage == null) {
             if (old.presentation.navigation.page == Page.ROUTING) cancelApps()
-            if (old.presentation.navigation.page == Page.WELCOME) cancelVpnTraffic()
             if (old.presentation.navigation.page in setOf(Page.NODES, Page.NODE_DETAILS) && navigation.page !in setOf(Page.NODES, Page.NODE_DETAILS)) cancelNodePage()
-            if (old.presentation.navigation.page == Page.MAIL && !hubExportInProgress()) clearMail()
+            if (old.presentation.navigation.page == Page.MAIL) leaveMail()
             if (old.presentation.navigation.page == Page.SETTINGS) cancelWordPressLogin()
             val current = mutable.value
             mutable.value = current.copy(importConfirmation = false, deleteConfirmation = false,
                 presentation = current.presentation.copy(navigation = navigation,
-                    routingDraft = if (navigation.page == Page.ROUTING) current.native?.core?.let { RoutingDraft.from(it.routingEnabled, it.selectedApps.toSet()) } else current.presentation.routingDraft))
+                    routingDraft = if (navigation.page == Page.ROUTING) current.native?.core?.let { it.exclusionDraft() } else current.presentation.routingDraft))
+            acknowledgeEntry(navigation.page)
             if (navigation.page == Page.ROUTING && visible) loadApps()
             if (navigation.page in setOf(Page.NODES, Page.NODE_DETAILS) && visible) loadNodePage()
             refreshProtection()
             if (visible && navigation.page in hubSnapshotPages) refreshHub()
-            if (visible && navigation.page == Page.WELCOME) refreshVpnTraffic()
             updateInboxRefresh()
         } else mutable.value = old.copy(presentation = old.presentation.copy(navigation = navigation))
     }
@@ -413,8 +431,9 @@ class LoftViewModel(application: Application) : AndroidViewModel(application) {
         submitHub(action, id, mailScope = scope)
     }
     fun closeMailMessage() {
-        if (hubAction == HubAction.MAIL_MESSAGE || hubAction == HubAction.WP_MAIL_MESSAGE) cancelHubUiWork()
-        mutable.value = mutable.value.copy(hubMessage = null)
+        mailReader.close()
+        if (hubAction in setOf(HubAction.MAIL_MESSAGE, HubAction.WP_MAIL_MESSAGE, HubAction.MAIL_BODY)) cancelHubUiWork()
+        mutable.value = mutable.value.copy(hubMessage = null, mailReading = null, readingFailed = false, readingPending = false)
         updateInboxRefresh()
     }
 
@@ -512,6 +531,7 @@ class LoftViewModel(application: Application) : AndroidViewModel(application) {
         }
         if (!client.executeHub(request, action, input, mailAccess, destination) { code, result ->
                 if (hubRequest == request) receiveHub(action, code, result, mailScope, mailPage)
+                else result?.mailBody?.let(mailReader::release)
             }) {
             hubRequest = null
             hubAction = null
@@ -548,6 +568,13 @@ class LoftViewModel(application: Application) : AndroidViewModel(application) {
             action == HubAction.MAIL_ATTACHMENT || action == HubAction.MAIL_CONTENT -> "export_saved"
             else -> null
         }
+        val keepReading = retainMail && nextMailMessage == null && nextMailPage == null
+        val descriptor = result?.mailBody?.takeIf {
+            currentMailResult && it.messageId == (nextMailMessage ?: state.hubMessage)?.summary?.id
+        }
+        if (!keepReading && descriptor == null) mailReader.close()
+        val fetchBody = action == HubAction.MAIL_MESSAGE && nextMailMessage != null
+        if (descriptor == null) result?.mailBody?.let(mailReader::release)
         val wpLogin = action == HubAction.WP_SIGN_IN
         val wpLoginStatus = if (wpLogin) code.takeUnless { it == "ok" } else state.wpLoginStatus
         val wpPvsRequired = if (wpLogin) {
@@ -556,9 +583,18 @@ class LoftViewModel(application: Application) : AndroidViewModel(application) {
         mutable.value = state.copy(hub = latest, hubBusy = false, hubStatus = status, wpLoginStatus = wpLoginStatus,
             wpPvsRequired = wpPvsRequired, hubBrowserReady = browserUrl != null,
             hubMail = nextMailPage ?: state.hubMail.takeIf { retainMail },
-            hubMessage = nextMailMessage ?: state.hubMessage.takeIf { retainMail && nextMailPage == null },
+            hubMessage = nextMailMessage ?: state.hubMessage.takeIf { keepReading },
+            mailReading = state.mailReading.takeIf { keepReading },
+            readingPending = descriptor != null || fetchBody || (keepReading && state.readingPending && action != HubAction.MAIL_BODY),
+            readingFailed = descriptor == null && (action == HubAction.MAIL_BODY || nextMailMessage != null && !fetchBody || keepReading && state.readingFailed),
             mailPageNumber = if (nextMailPage != null) checkNotNull(mailPage).number else if (retainMail) state.mailPageNumber else 1,
             mailLoadingFolder = null)
+        if (descriptor != null && mailScope != null) mailReader.open(descriptor, mailScope)
+        if (fetchBody && nextMailMessage != null) {
+            submitHub(HubAction.MAIL_BODY, nextMailMessage.summary.id, mailScope = mailScope)
+            if (hubAction != HubAction.MAIL_BODY) mutable.value = mutable.value.copy(readingPending = false, readingFailed = true)
+        }
+        if (action == null && result != null && visible) awaitingEntry?.let(::acknowledgeEntry)
         if (result != null) {
             updateNotesSchedule(result.notesSyncEligible)
             val oldHub = state.hub
@@ -610,7 +646,7 @@ class LoftViewModel(application: Application) : AndroidViewModel(application) {
                     pendingExport = null
                     clearMail()
                     mutable.value = mutable.value.copy(
-                        hub = state.hub.copy(wpAccount = wordpress.copy(expiresInSeconds = 0u, vaultWriteEnabled = false)),
+                        hub = state.hub.copy(messageIndicators = emptyList(), wpAccount = wordpress.copy(expiresInSeconds = 0u, vaultWriteEnabled = false)),
                         hubStatus = "session_expired",
                     )
                     updateInboxRefresh()
@@ -630,19 +666,25 @@ class LoftViewModel(application: Application) : AndroidViewModel(application) {
                     clearMail()
                 }
                 mutable.value = mutable.value.copy(
-                    hub = state.hub.copy(session = session.copy(mailAvailable = false, expiresInSeconds = 0u)),
+                    hub = state.hub.copy(messageIndicators = state.hub.messageIndicators.filter { directMail || it.moduleId != "mail" }, session = session.copy(mailAvailable = false, expiresInSeconds = 0u)),
                     hubStatus = if (directMail) state.hubStatus else "mail_expired",
                 )
                 updateInboxRefresh()
             }
         }
     }
+    private fun leaveMail() {
+        if (!hubExportInProgress()) return clearMail()
+        mailReader.close()
+        mutable.value = mutable.value.copy(mailReading = null, readingPending = false, readingFailed = true)
+    }
     private fun clearMail() {
+        mailReader.close()
         stopInboxRefresh()
-        if (hubAction in setOf(HubAction.MAIL_INBOX, HubAction.MAIL_TRASH, HubAction.MAIL_MESSAGE,
+        if (hubAction in setOf(HubAction.MAIL_INBOX, HubAction.MAIL_TRASH, HubAction.MAIL_MESSAGE, HubAction.MAIL_BODY,
                 HubAction.WP_MAIL_INBOX, HubAction.WP_MAIL_TRASH, HubAction.WP_MAIL_MESSAGE,
                 HubAction.MAIL_CONTENT, HubAction.MAIL_ATTACHMENT)) cancelHubUiWork()
-        mutable.value = mutable.value.copy(hubMail = null, hubMessage = null, mailPageNumber = 1, mailLoadingFolder = null)
+        mutable.value = mutable.value.copy(hubMail = null, hubMessage = null, mailReading = null, readingPending = false, readingFailed = false, mailPageNumber = 1, mailLoadingFolder = null)
     }
     private fun cancelHubUiWork() {
         hubRequest?.let(client::cancelHub)
@@ -665,12 +707,13 @@ class LoftViewModel(application: Application) : AndroidViewModel(application) {
             hubBrowserReady = false)
         if (mutable.value.presentation.navigation.page == Page.NOTES) protection.select(null)
     }
+    private var detailAfterSelect: String? = null
     fun selectNode(id: String, showDetails: Boolean) {
         val state = mutable.value
         val node = state.nodePage?.nodes?.find { it.id == id } ?: state.native?.core?.nodes?.find { it.id == id } ?: return
-        val choice = NodeChoice(state.presentation.selectedNodeId, state.selectedNodeMetadata).select(node)
-        mutable.value = state.copy(selectedNodeMetadata = choice.summary, presentation = state.presentation.copy(selectedNodeId = choice.id))
-        if (showDetails) navigate(Page.NODE_DETAILS)
+        if (state.pendingRequest != null) return
+        detailAfterSelect = node.id.takeIf { showDetails }
+        submit(CoreCommand.SelectNode(node.id))
     }
     fun deleteConfirmation(value: Boolean) { mutable.value = mutable.value.copy(deleteConfirmation = value) }
     fun removeNode() { mutable.value.presentation.selectedNodeId?.let { removingNode = it; submit(CoreCommand.RemoveNode(it)) } }
@@ -705,33 +748,6 @@ class LoftViewModel(application: Application) : AndroidViewModel(application) {
             serviceLost(ReceiptCode.STATE_UNAVAILABLE)
         }
     }
-    fun refreshVpnTraffic() {
-        val state = mutable.value
-        if (!visible || state.presentation.navigation.page != Page.WELCOME || vpnTrafficRequest != null) return
-        val scope = vpnTrafficScope(state.native) ?: return
-        val request = Any()
-        vpnTrafficRequest = request
-        mutable.value = state.copy(vpnTrafficLoading = true)
-        if (!client.queryVpnTraffic(scope.attemptId) { sample ->
-                if (vpnTrafficRequest === request) {
-                    vpnTrafficRequest = null
-                    val current = mutable.value
-                    val admitted = sample?.takeIf {
-                        vpnTrafficScope(current.native) == scope && it.attemptId == scope.attemptId && it.finalized == scope.finalized
-                    }
-                    mutable.value = current.copy(vpnTraffic = admitted, vpnTrafficLoading = false)
-                }
-            }) cancelVpnTraffic()
-    }
-
-    private fun cancelVpnTraffic(clearSample: Boolean = false) {
-        vpnTrafficRequest = null
-        val state = mutable.value
-        if (state.vpnTrafficLoading || clearSample && state.vpnTraffic != null) {
-            mutable.value = state.copy(vpnTraffic = state.vpnTraffic.takeUnless { clearSample }, vpnTrafficLoading = false)
-        }
-    }
-
     private fun stopViaOs() {
         runCatching { getApplication<Application>().startService(Intent(getApplication(), LoftVpnService::class.java).setAction(LoftVpnService.ACTION_STOP)) }
     }
@@ -767,10 +783,10 @@ class LoftViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 if (ticket != appsEpoch || !visible || mutable.value.presentation.navigation.page != Page.ROUTING) return@launch
                 mutable.value = mutable.value.copy(apps = rows, appsLoaded = true, appsLoading = false)
-                if (saveAfterRead) when (val result = mutable.value.presentation.routingDraft?.submission(rows)) {
+                if (saveAfterRead) when (val result = mutable.value.presentation.routingDraft?.submission(rows, android.os.Process.myUid())) {
                     is RoutingSubmission.Ready -> submit(result.command)
                     is RoutingSubmission.Invalid -> showNotice(when (result.problem) {
-                        DraftProblem.EMPTY_SELECTION -> ReceiptCode.EMPTY_ROUTING_SELECTION
+                        DraftProblem.OWNER_UID -> ReceiptCode.OWNER_EXCLUDED
                         DraftProblem.APP_UNAVAILABLE -> ReceiptCode.APP_UNAVAILABLE
                         DraftProblem.TOO_MANY_APPS -> ReceiptCode.ROUTING_SELECTION_TOO_LARGE
                     })
@@ -872,7 +888,6 @@ class LoftViewModel(application: Application) : AndroidViewModel(application) {
                 return
             }
         }
-        cancelVpnTraffic(clearSample = true)
         mutable.value = mutable.value.copy(availability = ServiceAvailability.OPENING, native = null, nodePage = null,
             pendingRequest = null, notice = null, storageOpenFailure = null)
         client.reopen()
@@ -898,11 +913,9 @@ class LoftViewModel(application: Application) : AndroidViewModel(application) {
             if (mutable.value.native != null) updateNotesSchedule(false)
             clearHub()
         }
-        val trafficScopeChanged = vpnTrafficScope(mutable.value.native) != vpnTrafficScope(frame)
-        if (trafficScopeChanged) cancelVpnTraffic(clearSample = true)
         val state = mutable.value
         val existingDraft = state.presentation.routingDraft
-        val draft = if (existingDraft == null || !existingDraft.dirty) RoutingDraft.from(frame.core.routingEnabled, frame.core.selectedApps.toSet()) else existingDraft
+        val draft = if (existingDraft == null || !existingDraft.dirty) frame.core.exclusionDraft() else existingDraft
         val choice = NodeChoice(state.presentation.selectedNodeId, state.selectedNodeMetadata).receive(frame.core)
         val server = if (state.serverText == state.native?.core?.serverAddress.orEmpty()) frame.core.serverAddress.orEmpty() else state.serverText
         mutable.value = state.copy(native = frame, availability = ServiceAvailability.AVAILABLE, serverText = server, selectedNodeMetadata = choice.summary,
@@ -911,7 +924,6 @@ class LoftViewModel(application: Application) : AndroidViewModel(application) {
         refreshProtection()
         if (state.hub == null && state.presentation.navigation.page in hubSnapshotPages) refreshHub()
         updateInboxRefresh()
-        if (trafficScopeChanged) refreshVpnTraffic()
     }
     private fun receivedReceipt(requestId: Long, code: ReceiptCode) {
         val state = mutable.value
@@ -930,10 +942,17 @@ class LoftViewModel(application: Application) : AndroidViewModel(application) {
             updated = updated.copy(deleteConfirmation = false, selectedNodeMetadata = choice.summary,
                 presentation = updated.presentation.copy(selectedNodeId = choice.id))
         }
+        if (operation == OperationKind.SELECT) {
+            if (code == ReceiptCode.NODE_SELECTED && detailAfterSelect != null &&
+                updated.native?.core?.selectedNode?.id == detailAfterSelect && updated.presentation.navigation.page == Page.NODES) {
+                updated = updated.copy(presentation = updated.presentation.copy(navigation = NavigationState(Page.NODE_DETAILS)))
+            }
+            detailAfterSelect = null
+        }
         if (operation == OperationKind.REMOVE) removingNode = null
         if (code == ReceiptCode.SERVER_STAGED || code == ReceiptCode.SERVER_RESET) updated = updated.copy(serverText = updated.native?.core?.serverAddress.orEmpty())
         if (code == ReceiptCode.ROUTING_STAGED) updated = updated.copy(presentation = updated.presentation.copy(
-            routingDraft = updated.native?.core?.let { RoutingDraft.from(it.routingEnabled, it.selectedApps.toSet()) }))
+            routingDraft = updated.native?.core?.let { it.exclusionDraft() }))
         if (code in setOf(ReceiptCode.NATIVE_UNAVAILABLE, ReceiptCode.STATE_UNAVAILABLE, ReceiptCode.PUBLICATION_EXHAUSTED, ReceiptCode.TUN_CLOSED_CORE_UNAVAILABLE)) {
             updated = updated.copy(native = updated.native.takeIf { it?.core?.connectionState == ConnectionState.UNAVAILABLE }, availability = ServiceAvailability.UNAVAILABLE)
         }
@@ -948,10 +967,6 @@ class LoftViewModel(application: Application) : AndroidViewModel(application) {
         }
         mutable.value = updated
         refreshProtection()
-        if (vpnTrafficScope(state.native) != vpnTrafficScope(updated.native)) {
-            cancelVpnTraffic(clearSample = true)
-            refreshVpnTraffic()
-        }
         if (visible && nodePageVisible()) loadNodePage()
         if (code in setOf(ReceiptCode.SERVER_STAGED, ReceiptCode.SERVER_RESET, ReceiptCode.STORAGE_REOPENED)) refreshHub()
         updateInboxRefresh()
@@ -962,7 +977,6 @@ class LoftViewModel(application: Application) : AndroidViewModel(application) {
         pendingOperation = null
         vpnPermission.cancel()
         cancelNodePage()
-        cancelVpnTraffic(clearSample = true)
         clearHub()
         val state = mutable.value
         mutable.value = state.copy(native = null, nodePage = null, availability = ServiceAvailability.UNAVAILABLE,

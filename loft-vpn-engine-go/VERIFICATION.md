@@ -1,4 +1,18 @@
-# Go VPN adapter · 0.1.16-LYNX · 2026-12-23
+# Go VPN adapter · 0.1.17-LYNX · 2026-12-24
+
+## Exact Gateway04 multipath and allocation checkpoint
+
+Gateway source pin: `b376ab0606b74112eb6b6566743b9b8121dd4b8f`; `third_party/SOURCE-LOCK.json` SHA256 `f0ce58af92de8605f141f7ea7a4733872d421fce9ed58e3be0a1e8b77daeb8f2`. The ownership verifier checks516 owned files and25 explicit modifications/additions; all349 copied Gateway blobs and seven tree IDs match immutable Git objects at the pin. Ten patch groups record owned changes. Seven Python verifier tests pass. The full commands (including separately selected `loft.local/hyrakenpro` and `loft.local/hyrakennw` test packages) and compact receipts are retained in `.verification/1224/`.
+
+| Exact final suite | Passing test events | Packages | Receipt SHA256 |
+| --- | ---: | ---: | --- |
+| Tagged `with_gvisor` | 139 top-level +196 subtests | 8 | `8ba008e8ee9011a3133b44279158f82e55f9eca2aad2454d9e45890ce585f56a` |
+| Tagged `with_gvisor`, race | 139 top-level +196 subtests | 8 | `3cd2839ca8f70a7f40d2fbc998b5c95161c82df15ade54799d63618e99b15f72` |
+| Untagged | 101 top-level +172 subtests | 6 | `ae882b77267cc6f6843eb1ca88c44126f00cabdbf279c6cc98436ea1bda5ab2f` |
+
+Vet exits0, `go mod verify` reports all modules verified, `go mod tidy -diff`, `gofmt -l` and `git diff --check` emit no diagnostics, and read-only `go list -m all` exits0. N(W) framed UDP allocation benchmark goes from30,126 to13,730B/op and169 to168 allocations/op; temporary admitted flow reservation goes201,216→152,064 bytes. DNS synthetic reply goes3,805→3,557B/op and25→22 allocations/op. Actual gVisor Fake-IP→verified TLS and UDP tests include X, X Bond, all prior N(W) carriers, and three-path N(W) Bond. Multipath remains explicit opt-in; these host fixtures are not production nodes or physical-device acceptance.
+
+No Java/JNI method was added. `API-CONTRACT.json` SHA256 is `a9d9131439a78a251634c2ba861f404c8ed9894f76b2f20df1824fa691760061`; `go.mod` and `go.sum` SHA256 are `aa11d821b61ddf748f15a634bc6158cf2b57bef2b6c2f35ebb1cb4934158b853` and `ad6dfbc96ddf863e53984600cc3feab779763b91c33f96b5a2a7a20f103134a9`. This Go source freeze is not the signed APK; root must rebuild and verify the release artifact.
 
 ## Release compiler recheck · Go 1.27.5
 

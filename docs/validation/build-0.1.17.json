@@ -1,0 +1,93 @@
+{
+  "task": "loftmobile-1224-01",
+  "version": "0.1.17-LYNX",
+  "version_code": 18,
+  "checked_at_utc": "2026-12-24T15:23:45.876285+00:00",
+  "source_record": "docs/validation/source-0.1.17.json",
+  "source_tree_sha256": "6f89d67ff818bca91610c6e1ddb763b5a69e38f5b7305238ed8a4e180a4de763",
+  "checks": {
+    "python": {
+      "exit_code": 0,
+      "log_path": "tmp/loftmobile-1224-01/logs/root-python.log",
+      "log_sha256": "a69c64d2873f22654c9c78ca8b7c927874bb6d52613217f62f81260c77a454b8",
+      "passed_tests": 49
+    },
+    "architecture": {
+      "exit_code": 0,
+      "log_path": "tmp/loftmobile-1224-01/logs/root-architecture.log",
+      "log_sha256": "08cf6124ce674ae905277822b3264e7a62625aac17d44f96257308c1a36ac616"
+    },
+    "rust": {
+      "exit_code": 0,
+      "log_path": "tmp/loftmobile-1224-01/logs/rust-all-combined.log",
+      "log_sha256": "c691bae727303fd9d6284950ee38769e60c73818d1b4fe93d33878836bd1005a",
+      "passed_tests": 218
+    },
+    "rust-clippy": {
+      "exit_code": 0,
+      "log_path": "tmp/loftmobile-1224-01/logs/rust-clippy-combined.log",
+      "log_sha256": "b316b1607f4c2ed2f72adacd255c85c8ed50fec19f20ad0b86167283814e91df"
+    },
+    "rust-fmt": {
+      "exit_code": 0,
+      "log_path": "tmp/loftmobile-1224-01/logs/rust-fmt-combined.log",
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "hub-host": {
+      "exit_code": 0,
+      "log_path": "tmp/loftmobile-1224-01/logs/hub-host-tests.log",
+      "log_sha256": "207d316cc03cb6262c9c59c4005405292bef5654c3bf4e5091e04442234b06ef",
+      "passed_tests": 7
+    },
+    "hub-sql": {
+      "exit_code": 0,
+      "log_path": "tmp/loftmobile-1224-01/logs/hub-sql-tests.log",
+      "log_sha256": "aebaa42b1f8102f751b267106ad2d75a927a0e532853ff5a0ee3400cbe8ee39d",
+      "passed_tests": 8
+    },
+    "hub-clippy": {
+      "exit_code": 0,
+      "log_path": "tmp/loftmobile-1224-01/logs/hub-clippy.log",
+      "log_sha256": "c7bf70e436f88e76e103a2868cdd97c6c5b644643c057738355da306b882d043"
+    },
+    "hub-workerd": {
+      "exit_code": 0,
+      "log_path": "tmp/loftmobile-1224-01/logs/hub-deployed-build-runtime.log",
+      "log_sha256": "3222749e12a371271821f6e7241a6d4955a69b9dfc904091cdd3bdcdfe4de884"
+    },
+    "go-dependency": {
+      "exit_code": 0,
+      "log_path": "tmp/loftmobile-1224-01/logs/go-dependency-audit.log",
+      "log_sha256": "3016e51e4eac0d421674d2128bbbdefb2924b4646e0c14a1ab034977ad73fae5"
+    },
+    "go-normal": {
+      "exit_code": 0,
+      "top_level": 139,
+      "subtests": 196,
+      "log_path": "loft-vpn-engine-go/.verification/1224/tagged-final.jsonl",
+      "log_sha256": "8ba008e8ee9011a3133b44279158f82e55f9eca2aad2454d9e45890ce585f56a",
+      "scope": "Verified final owned source; three empty support/tool packages have no tests"
+    },
+    "go-race": {
+      "exit_code": 0,
+      "top_level": 139,
+      "subtests": 196,
+      "log_path": "loft-vpn-engine-go/.verification/1224/race-final.jsonl",
+      "log_sha256": "3cd2839ca8f70a7f40d2fbc998b5c95161c82df15ade54799d63618e99b15f72",
+      "scope": "Verified final owned source; three empty support/tool packages have no tests"
+    },
+    "go-untagged": {
+      "exit_code": 0,
+      "top_level": 101,
+      "subtests": 172,
+      "log_path": "loft-vpn-engine-go/.verification/1224/untagged-final.jsonl",
+      "log_sha256": "ae882b77267cc6f6843eb1ca88c44126f00cabdbf279c6cc98436ea1bda5ab2f",
+      "scope": "Verified final owned source; three empty support/tool packages have no tests"
+    }
+  },
+  "android_build_record": "docs/validation/android-0.1.17-release-build.json",
+  "native_record": "docs/validation/native-0.1.17-arm64.json",
+  "cloudflare_record": "docs/validation/hub-0.1.17-deployment.json",
+  "runtime_scope": "No connected handset/current Android execution; independent assembled audit blocked by provider policy",
+  "failed_attempts": "Retained separately in task report and owner checkpoints; no infrastructure failure is functional red evidence"
+}

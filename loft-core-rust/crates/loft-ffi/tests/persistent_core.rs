@@ -1,6 +1,57 @@
 use loft_ffi::{AppCore, ConnectionState, CoreError, LeakProtectionMode};
 
 #[test]
+fn explicit_choice_and_exclusions_survive_restart_independently() {
+    use loft_ffi::RoutingMode;
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("selection.db");
+    let open = |create| {
+        AppCore::open_persistent(path.to_str().unwrap().into(), vec![11; 32], create).unwrap()
+    };
+    let core = open(true);
+    for index in 0..50 {
+        core.import_node(format!("socks5://host{index}.example"))
+            .unwrap();
+    }
+    let chosen = core.import_node("socks5://choice.example".into()).unwrap();
+    let before = core.snapshot();
+    assert!(before.selected_node.is_none());
+    core.select_node(chosen.id.clone()).unwrap();
+    assert_eq!(
+        core.node_page(50, before.generation).unwrap_err(),
+        CoreError::StaleGeneration
+    );
+    let selected = core.snapshot();
+    core.select_node(chosen.id.clone()).unwrap();
+    assert_eq!(core.snapshot().generation, selected.generation);
+    core.set_app_routing(true, vec!["org.example.old".into()])
+        .unwrap();
+    drop(core);
+    let core = open(false);
+    assert_eq!(core.snapshot().routing_mode, RoutingMode::Allowlist);
+    core.set_excluded_apps(true, vec!["org.example.direct".into()])
+        .unwrap();
+    core.stage_server("https://other.example".into()).unwrap();
+    drop(core);
+    let core = open(false);
+    let saved = core.snapshot();
+    assert_eq!(saved.selected_node.as_ref(), Some(&chosen));
+    assert!(!saved.nodes.contains(&chosen));
+    assert!(saved.active_node_id.is_none());
+    assert_eq!(saved.routing_mode, RoutingMode::Exclude);
+    assert_eq!(saved.selected_apps, ["org.example.direct"]);
+    core.remove_node(chosen.id.clone()).unwrap();
+    assert_eq!(core.select_node(chosen.id), Err(CoreError::NodeNotFound));
+    drop(core);
+    let core = open(false);
+    assert!(core.snapshot().selected_node.is_none());
+    assert_eq!(core.snapshot().routing_mode, RoutingMode::Exclude);
+    core.set_excluded_apps(false, vec![]).unwrap();
+    drop(core);
+    assert_eq!(open(false).snapshot().routing_mode, RoutingMode::Full);
+}
+
+#[test]
 fn reopens_configuration_and_preserves_node_ids_without_restoring_vpn_ownership() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("vault.db");
@@ -131,6 +182,36 @@ fn all_protocol_material_and_options_survive_reopen() {
 }
 
 #[test]
+fn multipath_and_plain_tickets_remain_distinct_after_sqlcipher_restart() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("multipath.db");
+    let open = |create| {
+        AppCore::open_persistent(path.to_str().unwrap().into(), vec![22; 32], create).unwrap()
+    };
+    let core = open(true);
+    let plain_x = node_fixtures::x_uri();
+    let plain_nw = format!(
+        "hyraken-nw://{}@node.example:443?sni=node.example&obfs=tls&mode=flash&bandwidth_mbps=0&connections=4&elastic_mux=1&engine=ghostx&udp_transport=tcp&traffic_profile=auto",
+        "s".repeat(32)
+    );
+    let cases = [
+        plain_x.replace("#X", "&multipath=1#X"),
+        plain_x,
+        format!("{plain_nw}&multipath=1"),
+        plain_nw,
+    ];
+    let nodes = cases
+        .each_ref()
+        .map(|input| core.import_node(input.clone()).unwrap());
+    drop(core);
+    let restored = open(false);
+    assert_eq!(restored.snapshot().nodes, nodes);
+    for (node, expected) in nodes.iter().zip(&cases) {
+        ticket_digest(&restored, &node.id, expected);
+    }
+}
+
+#[test]
 fn hyraken_nw_exported_carriers_survive_sqlcipher_reopen_and_service_delivery() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("nw.db");
@@ -152,6 +233,10 @@ fn hyraken_nw_exported_carriers_survive_sqlcipher_reopen_and_service_delivery() 
         format!(
             "{root}:443?{base}&edge_http3=1&ech=1&ech_config=AAX%2BDQAB%2Bw%3D%3D{h2}#Edge%203"
         ),
+        format!("{root}:443?{base}&multipath=1{ws}"),
+        format!("{root}:8443?{base}&multipath=1{h2}"),
+        format!("{root}:443?{base}&multipath=1&edge_http3=1{h2}"),
+        format!("{root}:443?{base}&multipath=1&edge_http3=1&edge_http2_http3=1{h2}"),
     ];
     let mut nodes = vec![legacy];
     for input in &cases {

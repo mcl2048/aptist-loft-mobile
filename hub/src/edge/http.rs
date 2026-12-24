@@ -51,6 +51,48 @@ pub(super) fn json(status: u16, value: &impl Serialize) -> Result<Response> {
         .map_err(|_| UNAVAILABLE)
 }
 
+/// Full mail JSON has its own encoded-byte limit. Charge each serializer write
+/// before growing the output so escaping cannot allocate past that limit.
+pub(super) fn bounded_json(status: u16, value: &impl Serialize, limit: usize) -> Result<Response> {
+    struct Output {
+        bytes: Vec<u8>,
+        limit: usize,
+        exceeded: bool,
+    }
+    impl std::io::Write for Output {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            if bytes.len() > self.limit.saturating_sub(self.bytes.len()) {
+                self.exceeded = true;
+                return Err(std::io::Error::other("encoded response exceeds limit"));
+            }
+            self.bytes.extend_from_slice(bytes);
+            Ok(bytes.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let mut output = Output {
+        bytes: Vec::with_capacity(limit.min(64 * 1024)),
+        limit,
+        exceeded: false,
+    };
+    if serde_json::to_writer(&mut output, value).is_err() {
+        return Err(if output.exceeded {
+            TOO_LARGE
+        } else {
+            UNAVAILABLE
+        });
+    }
+    let headers = headers()?;
+    headers
+        .set("Content-Type", "application/json")
+        .map_err(|_| UNAVAILABLE)?;
+    Response::from_bytes(output.bytes)
+        .map(|response| response.with_status(status).with_headers(headers))
+        .map_err(|_| UNAVAILABLE)
+}
+
 pub(super) fn empty(status: u16) -> Result<Response> {
     Response::empty()
         .map(|response| {

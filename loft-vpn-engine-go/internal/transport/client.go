@@ -69,6 +69,7 @@ type Client struct {
 	paddingBytes      atomic.Int64
 	addresses         []netip.Addr
 	peer              *x.Peer
+	xPeers            [x.MultipathPaths]*x.Peer
 	proClient         *pro.Client
 	nwClient          *nw.Client
 	nwOwners, nwBytes int
@@ -83,8 +84,8 @@ type Client struct {
 	flows             map[*ownedConn]struct{}
 	packetFlows       map[*ownedPacket]struct{}
 	sockets           map[net.Conn]struct{}
-	xSocket           net.PacketConn
-	xRelease          func()
+	xReleases         []func()
+	bondBytes         int
 	closeErr          error
 	lost              chan struct{}
 	lossCode          string
@@ -139,6 +140,9 @@ func NewClientWithOptions(ctx context.Context, cfg *nodeconfig.Config, policy So
 	if ctx == nil || cfg == nil || policy == nil {
 		return nil, fail("invalid_platform_or_node", nil)
 	}
+	if cfg.Multipath && cfg.Protocol != "hyrakenx" && cfg.Protocol != "hyraken-nw" || cfg.Protocol == "hyraken-nw" && cfg.NW.Multipath != cfg.Multipath {
+		return nil, fail("invalid_node", nil)
+	}
 	if cfg.Protocol == "hyraken-nw" {
 		if len(cfg.Seed) < 32 || cfg.NW.WebSocket.AllowInsecure || cfg.NW.HTTP2.AllowInsecure || cfg.NW.ECH.Enabled && cfg.NW.ECH.Config == "" || cfg.NW.Connections < 1 || cfg.NW.Connections > 8 {
 			return nil, fail("invalid_node", nil)
@@ -182,7 +186,7 @@ func (c *Client) Ready(ctx context.Context) error {
 		return fail("closed", net.ErrClosed)
 	}
 	if c.ready {
-		live := c.nwLiveLocked()
+		live := c.transportLiveLocked()
 		c.mu.Unlock()
 		if !live {
 			return fail("closed", net.ErrClosed)
@@ -222,39 +226,9 @@ func (c *Client) Ready(ctx context.Context) error {
 			return fail("node_authentication_failed", err)
 		}
 	case "hyrakenx":
-		_, port, _ := net.SplitHostPort(c.cfg.Address)
-		peer, err := tryNodeAddresses(ctx, c.addresses, 15*time.Second, func(attempt context.Context, ip netip.Addr) (*x.Peer, error) {
-			peer, err := x.DialWithPacketListener(attempt, net.JoinHostPort(ip.String(), port), c.cfg.TLS, c.cfg.Seed, []x.Suite{x.SuiteRoccaS, x.SuiteChaCha20Poly1305}, c.listenX)
-			if err != nil {
-				c.closeXSocket()
-			}
-			return peer, err
-		})
-		if err != nil {
-			c.closeXSocket()
+		if err := c.prepareX(ctx); err != nil {
 			return fail("node_authentication_failed", err)
 		}
-		if err := c.configureX(peer); err != nil {
-			_ = peer.Close()
-			c.closeXSocket()
-			return fail("sender_policy_failed", err)
-		}
-		c.mu.Lock()
-		if c.closed {
-			c.mu.Unlock()
-			_ = peer.Close()
-			c.closeXSocket()
-			return fail("closed", net.ErrClosed)
-		}
-		c.peer = peer
-		c.monitorWG.Add(1)
-		c.mu.Unlock()
-		go func() {
-			defer c.monitorWG.Done()
-			<-peer.Done()
-			c.recordLoss(false)
-			c.closeXSocket()
-		}()
 	case "hyraken-pro":
 		var profile *trafficprofile.Profile
 		if c.cfg.TrafficProfile != "" {
@@ -296,7 +270,7 @@ func (c *Client) Ready(ctx context.Context) error {
 	if c.closed {
 		return fail("closed", net.ErrClosed)
 	}
-	if !c.nwLiveLocked() || c.ctx.Err() != nil {
+	if !c.transportLiveLocked() || c.ctx.Err() != nil {
 		return fail("closed", net.ErrClosed)
 	}
 	c.ready = true
@@ -346,6 +320,9 @@ func (c *Client) reservePhysical() (func(), error) {
 		limit = nwOwnerLimit
 	case "hyrakenx":
 		limit = 1
+		if c.cfg.Multipath {
+			limit = x.MultipathPaths
+		}
 	case "socks5":
 		limit = 128
 	}
@@ -384,6 +361,15 @@ func (c *Client) listenX(ctx context.Context, network, address string) (net.Pack
 	if err != nil {
 		return nil, err
 	}
+	if c.cfg.Multipath {
+		returnBytes, err := c.reserveBondBytes(nwCarrierBytes)
+		if err != nil {
+			release()
+			return nil, err
+		}
+		returnSlot := release
+		release = func() { returnSlot(); returnBytes() }
+	}
 	listen := net.ListenConfig{Control: c.control}
 	socket, err := listen.ListenPacket(ctx, network, address)
 	if err != nil {
@@ -397,23 +383,9 @@ func (c *Client) listenX(ctx context.Context, network, address string) (net.Pack
 		release()
 		return nil, net.ErrClosed
 	}
-	c.xSocket = socket
-	c.xRelease = release
+	c.xReleases = append(c.xReleases, release)
 	c.mu.Unlock()
 	return socket, nil
-}
-func (c *Client) closeXSocket() {
-	c.mu.Lock()
-	socket, release := c.xSocket, c.xRelease
-	c.xSocket = nil
-	c.xRelease = nil
-	c.mu.Unlock()
-	if socket != nil {
-		_ = socket.Close()
-	}
-	if release != nil {
-		release()
-	}
 }
 
 func (c *Client) dialPhysical(ctx context.Context, network, address string) (net.Conn, error) {
@@ -505,7 +477,7 @@ func (c *physicalConn) CloseWrite() error {
 func (c *Client) admitFlow() (func(), error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.closed || c.ctx.Err() != nil || !c.ready || !c.nwLiveLocked() {
+	if c.closed || c.ctx.Err() != nil || !c.ready || !c.transportLiveLocked() {
 		return nil, fail("not_ready", nil)
 	}
 	if c.pendingFlows+len(c.flows)+len(c.packetFlows) >= 64 {
@@ -543,27 +515,41 @@ func (c *Client) DialTCP(ctx context.Context, target string) (net.Conn, error) {
 	ctx, cancel := c.callContext(ctx)
 	defer cancel()
 	var conn net.Conn
+	var returnBudget func()
+	if c.cfg.Multipath {
+		returnBudget, err = c.reserveBondBytes(bondFlowBytes)
+		if err != nil {
+			return nil, err
+		}
+	}
 	switch c.cfg.Protocol {
 	case "hyraken-nw":
 		conn, err = c.nwClient.DialContext(ctx, "tcp", target)
 	case "hyrakenx":
-		conn, err = c.peer.OpenStream(ctx, "tcp", target)
+		if c.cfg.Multipath {
+			conn, err = x.OpenMultipath(ctx, c.xPeers, target)
+		} else {
+			conn, err = c.peer.OpenStream(ctx, "tcp", target)
+		}
 	case "hyraken-pro":
 		conn, err = c.proClient.DialContext(ctx, "tcp", target)
 	case "socks5":
 		conn, err = c.socksClient.DialContext(ctx, "tcp", M.ParseSocksaddr(target))
 	}
 	if err != nil {
+		if returnBudget != nil {
+			returnBudget()
+		}
 		if c.cfg.Protocol == "socks5" && physicalDialLost(err) {
 			c.recordLoss(true)
 		}
 		return nil, fail("business_open_failed", err)
 	}
-	owned := &ownedConn{Conn: conn, owner: c}
+	owned := &ownedConn{Conn: conn, owner: c, returnBudget: returnBudget}
 	c.mu.Lock()
 	if c.closed {
 		c.mu.Unlock()
-		_ = conn.Close()
+		_ = owned.Close()
 		return nil, fail("closed", net.ErrClosed)
 	}
 	c.flows[owned] = struct{}{}
@@ -584,6 +570,13 @@ func (c *Client) DialPacket(ctx context.Context, target string) (net.PacketConn,
 	ctx, cancel := c.callContext(ctx)
 	defer cancel()
 	var packet net.PacketConn
+	var returnBudget func()
+	if c.cfg.Protocol == "hyraken-nw" && c.cfg.Multipath {
+		returnBudget, err = c.reserveBondBytes(bondFlowBytes)
+		if err != nil {
+			return nil, err
+		}
+	}
 	destination := M.ParseSocksaddr(target)
 	switch c.cfg.Protocol {
 	case "hyraken-nw":
@@ -619,12 +612,15 @@ func (c *Client) DialPacket(ctx context.Context, target string) (net.PacketConn,
 		}
 	}
 	if err != nil {
+		if returnBudget != nil {
+			returnBudget()
+		}
 		if c.cfg.Protocol == "socks5" && physicalDialLost(err) {
 			c.recordLoss(true)
 		}
 		return nil, fail("business_open_failed", err)
 	}
-	owned := &ownedPacket{PacketConn: packet, owner: c, min: 0, max: 65507}
+	owned := &ownedPacket{PacketConn: packet, owner: c, min: 0, max: 65507, returnBudget: returnBudget}
 	if c.cfg.Protocol == "hyrakenx" {
 		owned.min, owned.max = 1, 1024
 	} else if c.cfg.Protocol == "hyraken-nw" && c.cfg.NW.UDPTransport != "native" {
@@ -633,7 +629,7 @@ func (c *Client) DialPacket(ctx context.Context, target string) (net.PacketConn,
 	c.mu.Lock()
 	if c.closed {
 		c.mu.Unlock()
-		_ = packet.Close()
+		_ = owned.Close()
 		return nil, fail("closed", net.ErrClosed)
 	}
 	c.packetFlows[owned] = struct{}{}
@@ -647,7 +643,7 @@ func (c *Client) Close() error {
 		c.mu.Lock()
 		c.closed = true
 		c.ready = false
-		peer, proClient, nwClient := c.peer, c.proClient, c.nwClient
+		peers, proClient, nwClient := c.xPeers, c.proClient, c.nwClient
 		var streams []*ownedConn
 		for stream := range c.flows {
 			streams = append(streams, stream)
@@ -671,22 +667,20 @@ func (c *Client) Close() error {
 		for _, socket := range sockets {
 			_ = socket.Close()
 		}
-		if peer != nil {
-			_ = peer.Close()
-		}
+		closeXPeers(peers)
 		if proClient != nil {
 			_ = proClient.Close()
 		}
 		if nwClient != nil {
 			_ = nwClient.Close()
 		}
-		c.closeXSocket()
 		// Closed/canceled fences prevent new resources, but platform resolution
 		// and authentication may still be using the private configuration. Join
 		// that owner before clearing its seed or confirming completion.
 		c.readyMu.Lock()
 		c.flowWG.Wait()
 		c.monitorWG.Wait()
+		c.releaseXSlots()
 		c.mu.Lock()
 		c.nwClient = nil
 		clear(c.cfg.Seed)
@@ -700,7 +694,7 @@ func (c *Client) Close() error {
 func (c *Client) Stats() Statistics {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return Statistics{PhysicalOpen: c.physical, PhysicalPeak: c.peak, ProtectedSockets: c.protected, Ready: c.ready && !c.closed && c.ctx.Err() == nil && c.nwLiveLocked()}
+	return Statistics{PhysicalOpen: c.physical, PhysicalPeak: c.peak, ProtectedSockets: c.protected, Ready: c.ready && !c.closed && c.ctx.Err() == nil && c.transportLiveLocked()}
 }
 
 // PrivacyReady and PrivacyDone are tied to this authenticated current client.
@@ -767,9 +761,10 @@ func (c *Client) recordLoss(requireReady bool) {
 
 type ownedConn struct {
 	net.Conn
-	owner *Client
-	once  sync.Once
-	err   error
+	owner        *Client
+	once         sync.Once
+	err          error
+	returnBudget func()
 }
 
 func (c *ownedConn) Close() error {
@@ -778,6 +773,9 @@ func (c *ownedConn) Close() error {
 			c.err = force.ForceClose()
 		} else {
 			c.err = c.Conn.Close()
+		}
+		if c.returnBudget != nil {
+			c.returnBudget()
 		}
 		c.owner.mu.Lock()
 		delete(c.owner.flows, c)
@@ -794,15 +792,19 @@ func (c *ownedConn) CloseWrite() error {
 
 type ownedPacket struct {
 	net.PacketConn
-	owner    *Client
-	once     sync.Once
-	err      error
-	min, max int
+	owner        *Client
+	once         sync.Once
+	err          error
+	min, max     int
+	returnBudget func()
 }
 
 func (c *ownedPacket) Close() error {
 	c.once.Do(func() {
 		c.err = c.PacketConn.Close()
+		if c.returnBudget != nil {
+			c.returnBudget()
+		}
 		c.owner.mu.Lock()
 		delete(c.owner.packetFlows, c)
 		c.owner.mu.Unlock()

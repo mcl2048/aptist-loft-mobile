@@ -12,6 +12,29 @@ fn page(next: Option<u32>) -> Vec<u8> {
 }
 
 #[test]
+fn rejected_wordpress_payload_cannot_publish_a_page_or_body() {
+    let mut state = State::default();
+    let operation = state.operation(HubAction::MailInbox, None).unwrap();
+    let denied = br#"{"data":[],"success":false,"error":"denied"}"#;
+    assert!(matches!(
+        state.finish(operation, denied),
+        Err(HubError::InvalidResponse)
+    ));
+    let operation = state.operation(HubAction::MailInbox, None).unwrap();
+    let (Receipt::Page(first), _) = state.finish(operation, &page(None)).unwrap() else {
+        panic!()
+    };
+    let operation = state
+        .operation(HubAction::MailMessage, Some(&first.messages[0].id))
+        .unwrap();
+    let denied = br#"{"body_text":"old","body_html":"","success":false}"#;
+    assert!(matches!(
+        state.finish(operation, denied),
+        Err(HubError::InvalidResponse)
+    ));
+}
+
+#[test]
 fn binds_pages_and_messages_to_reported_ids_and_preserves_source_flags() {
     let mut state = State::default();
     assert!(matches!(
@@ -41,7 +64,7 @@ fn binds_pages_and_messages_to_reported_ids_and_preserves_source_flags() {
             .ends_with("&id=%3Cid%2Ba%40example.invalid%3E&account_id=cloud")
     );
     let body = br#"{"body":"plain","body_html":"<p><b>Bold</b></p>","body_text":"plain","session_expires_at":1796039000}"#;
-    let (Receipt::Message(message), Some(1796039000)) = state.finish(operation, body).unwrap()
+    let (Receipt::Message(message, _), Some(1796039000)) = state.finish(operation, body).unwrap()
     else {
         panic!()
     };
@@ -69,7 +92,7 @@ fn body_preview_preserves_utf8_and_declares_representation_limit() {
         &json!({"body_text":"你".repeat(8000), "body_html":"<p>".to_owned() + &"甲".repeat(8000)}),
     )
     .unwrap();
-    let (Receipt::Message(message), None) = state.finish(operation, &body).unwrap() else {
+    let (Receipt::Message(message, _), None) = state.finish(operation, &body).unwrap() else {
         panic!()
     };
     assert!(message.truncated);

@@ -1,0 +1,97 @@
+{
+  "checked_at_utc": "2026-12-24T12:45:35.768324+00:00",
+  "scope": "Public authoritative sources before business-code changes; excerpts remain external evidence",
+  "sources": [
+    {
+      "name": "android-webview-security",
+      "url": "https://developer.android.com/privacy-and-security/risks/unsafe-uri-loading",
+      "status": 200,
+      "final_url": "https://developer.android.com/privacy-and-security/risks/unsafe-uri-loading",
+      "bytes": 280911,
+      "sha256": "1f2888adfce2073c213287d85159318e310c52fa10ea764c6eee03a5fb21c582",
+      "excerpts": [
+        "erlying reason behind this type of vulnerability is that a URI consists of multiple parts , of which, at a minimum, the scheme and the host (of the authority part) must be verified (e.g. allowlisted) before the URI gets loaded to a WebView or is used internally by the application. The most common mistakes include: Checking the host but not the scheme, allowing an attacker to use schemes like http:// , content:// or javascript:// with an authenticated host. Failing to parse the URI correctly, especiall",
+        " / Task Affinity Vulnerability Tapjacking Test and debug features Unsafe Deserialization Unsafe Download Manager Unsafe HostnameVerifier Unsafe TrustManager Unsafe use of deep links Use of native code WebView – Native bridges WebViews – Unsafe File Inclusion XML External Entities Injection Weak PRNG Webviews - Unsafe URI Loading Zip Path Traversal Understand device security state Publish device security state Protect your app with the Play Integrity API ⍈ Advanced protection mode Avoid known threat ",
+        "istakes include: Checking the host but not the scheme, allowing an attacker to use schemes like http:// , content:// or javascript:// with an authenticated host. Failing to parse the URI correctly, especially in cases where the URI is received as a string. Validating the scheme but not the host (insufficient host validation). Regarding the last case, this usually occurs when the application needs to allow arbitrary subdomains of a primary domain. So, even if the hostname has been extracted correctly, the ",
+        " Webviews – Unsafe URI Loading | Security | Android Developers Skip to main content Essentials Build AI experiences Build AI-powered Android apps with Gemini APIs and more. Get started Get started Create your first app. Use Compose for UI and adaptive app development to support multiple device form factors. Hello, world! Adaptive apps Compose for UI AI-powered IDE Monetization with Pla"
+      ]
+    },
+    {
+      "name": "android-webview",
+      "url": "https://developer.android.com/develop/ui/views/layout/webapps/webview",
+      "status": 200,
+      "final_url": "https://developer.android.com/develop/ui/views/layout/webapps/webview",
+      "bytes": 401125,
+      "sha256": "9c7b2592834b026c54287c44eff4b69a3e0b1a5fc352bdc1c39d4ff79060aa96",
+      "excerpts": [
+        "ative loading in WebView Enhanced page navigation Debug web apps Overview Access a local development server Debug using JavaScript console logs Debug using Chrome DevTools Debug using WebView DevTools app Trace WebView performance Handle WebView termination Implement best practices User privacy in WebView crash reporting Beta program Executing JavaScript and WebAssembly Add PDF support to your app Overview Implement a PDF viewer Apply themes About themes Use the device colors (Dynamic Color) Select colors",
+        "solving links that use a custom URL scheme. For example, if you implement callbacks such as shouldOverrideUrlLoading or shouldInterceptRequest , then WebView invokes them only for valid URLs. For example, WebView might not call your shouldOverrideUrlLoading method for links like this: <a href=\"showProfile\">Show Profile</a> Invalid URLs, like the one shown in the preceding example, are handled inconsistently in WebView , so we recommend using a well-formed URL instead. You can use a custom scheme or an HTTPS URL for a"
+      ]
+    },
+    {
+      "name": "android-vpn",
+      "url": "https://developer.android.com/develop/connectivity/vpn",
+      "status": 200,
+      "final_url": "https://developer.android.com/develop/connectivity/vpn",
+      "bytes": 310123,
+      "sha256": "a4c8f1d2b513c5e3912315bfecfa08bc335485bebe95eaa2dfd2f1de646147bc",
+      "excerpts": [
+        "owed list is empty, all apps use the VPN. Disallowed apps To add an app to the disallowed list, call VpnService.Builder.addDisallowedApplication() . Disallowed apps use system networking as if the VPN isn't running—all other apps use the VPN. Bypass VPN Your VPN can allow apps to bypass the VPN and select their own network. To bypass the VPN, call VpnService.Builder.allowBypass() when establishing a VPN interface. You can't change this value after you start your VPN service. If an app doesn't bind their process or a so",
+        "thout VPN switch in the VPN options panel in Settings. Caution: When non-VPN traffic is blocked, apps that aren't in an allowed list or in a disallowed list lose their network connection. Consider warning people when making allowed or disallowed lists. For more information, see the following Per-app VPN section. Opt out of always-on If your app can't support always-on VPN, you can opt out (in Android 8.1 (API level 27) or higher) by setting the SERVICE_META_DATA_SUPPORTS_ALWAYS_ON service metadata to f",
+        "he VPN options panel in Settings. Caution: When non-VPN traffic is blocked, apps that aren't in an allowed list or in a disallowed list lose their network connection. Consider warning people when making allowed or disallowed lists. For more information, see the following Per-app VPN section. Opt out of always-on If your app can't support always-on VPN, you can opt out (in Android 8.1 (API level 27) or higher) by setting the SERVICE_META_DATA_SUPPORTS_ALWAYS_ON service metadata to false . The following app"
+      ]
+    },
+    {
+      "name": "android-notifications",
+      "url": "https://developer.android.com/develop/ui/views/notifications/notification-permission",
+      "status": 200,
+      "final_url": "https://developer.android.com/develop/ui/compose/notifications/notification-permission",
+      "bytes": 368805,
+      "sha256": "a4f1c78464d8a060d79538af0c17e4a1ea3d67a8a7040cbe70ffb21bcc8ff499",
+      "excerpts": [
+        "n () ) { isGranted - > if ( isGranted ) { // Permission granted, you can now send notifications. } else { // Permission denied, handle accordingly. } } // ... in your UI ... Button ( onClick = { if ( Build . VERSION . SDK_INT > = Build . VERSION_CODES . TIRAMISU ) { permissionLauncher . launch ( Manifest . permission . POST_NOTIFICATIONS ) } }) { Text ( \"Enable Notifications\" ) } Request the permission in context When you request notification permissions within your app, do so in the correct context, ",
+        " your preferences. Android 13 (API level 33) and higher supports a runtime permission for sending non-exempt (including Foreground Services (FGS)) notifications from an app: POST_NOTIFICATIONS . This change helps users focus on the notifications that are most important to them. We highly recommend that you target Android 13 or higher as soon as possible to benefit from the additional control and flexibility of this feature. If you continue to target 12L (API level 32) or lower, you lose some flexibility w",
+        " Notification runtime permission | Jetpack Compose | Android Developers Skip to main content Essentials Build AI experiences Build AI-powered Android apps with Gemini APIs and more. Get started Get started Create your first app. Use Compose for UI and adaptive app development to support multiple device form factors. Hello, world! Adaptive apps Compose for UI AI-powered IDE Monetization with Play ↗️ Developer "
+      ]
+    },
+    {
+      "name": "android-power",
+      "url": "https://developer.android.com/topic/performance/power",
+      "status": 200,
+      "final_url": "https://developer.android.com/develop/connectivity",
+      "bytes": 275334,
+      "sha256": "e07cabf9e2966b58afee4df9af7456db361a6c5dd3b49656a0d7577ff2b7d8a5",
+      "excerpts": [
+        "chnology with your app. Guide Cronet Reduce latency and increase network request throughput. Guide Save energy Preserve battery usage. [[[\"Easy to understand\",\"easyToUnderstand\",\"thumb-up\"],[\"Solved my problem\",\"solvedMyProblem\",\"thumb-up\"],[\"Other\",\"otherUp\",\"thumb-up\"]],[[\"Missing the information I need\",\"missingTheInformationINeed\",\"thumb-down\"],[\"Too complicated / too many steps\",\"tooComplicatedTooManySteps\",\"thumb-down\"],[\"Out of date\",\"outOfDate\",\"thumb-down\"],[\"Samples / code issue\",\"samplesCode",
+        "your preferences. Connectivity Connect your app to the outside world, whether it's through Bluetooth, Wi‑Fi or cellular network, USB, or another standard protocol. Go to the guides Common protocols Android supports a variety of standard communication protocols. Guide USB Support USB accessory and host modes. Guide 5G Add 5G capabilities to your app. Guide Near field Communication (NFC) Enable devices to communicate within 4 cm or less. Guide Ranging Handle ranging between devices across multiple techno"
+      ]
+    },
+    {
+      "name": "owasp-dom-xss",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/DOM_based_XSS_Prevention_Cheat_Sheet.html",
+      "status": 200,
+      "final_url": "https://cheatsheetseries.owasp.org/cheatsheets/DOM_based_XSS_Prevention_Cheat_Sheet.html",
+      "bytes": 153348,
+      "sha256": "7bf0d8cc68b8ff1c38ae73e266123b8bc5232e188239da47017961c352e72ce0",
+      "excerpts": [
+        "ge DOM Clobbering Prevention DOM based XSS Prevention DOM based XSS Prevention Table of contents Introduction RULE #1 - HTML Escape then JavaScript Escape Before Inserting Untrusted Data into HTML Subcontext within the Execution Context Example Dangerous HTML Methods Attributes Methods Guideline RULE #2 - JavaScript Escape Before Inserting Untrusted Data into HTML Attribute Subcontext within the Execution Context SAFE but BROKEN example SAFE and FUNCTIONALLY CORRECT example RULE #3 - Be Careful when",
+        "al. 99% of the time it is an indication of bad or lazy programming practice, so simply don't do it instead of trying to sanitize the input. Finally, to fix the problem in our initial code, instead of trying to encode the output correctly which is a hassle and can easily go wrong we would simply use element.textContent to write it in a content like this: < b > Current URL: </ b > < span id = \"contentholder\" ></ span > ... < script > document . getElementById ( \"contentholder\" ). textContent = document . ",
+        " Prevention DOM based XSS Prevention DOM based XSS Prevention Table of contents Introduction RULE #1 - HTML Escape then JavaScript Escape Before Inserting Untrusted Data into HTML Subcontext within the Execution Context Example Dangerous HTML Methods Attributes Methods Guideline RULE #2 - JavaScript Escape Before Inserting Untrusted Data into HTML Attribute Subcontext within the Execution Context SAFE but BROKEN example SAFE and FUNCTIONALLY CORRECT example RULE #3 - Be Careful when Inserting Untrusted Da"
+      ]
+    },
+    {
+      "name": "mdn-csp",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy",
+      "status": 200,
+      "final_url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy",
+      "bytes": 260066,
+      "sha256": "9b12b90d552ae3d7e6743648a1b03fc5fd75cca5785141f9ce7be174e0a613dc",
+      "excerpts": [
+        "er environment to which a policy applies. base-uri Restricts the URLs which can be used in a document's <base> element. sandbox Enables a sandbox for the requested resource similar to the <iframe> sandbox attribute. Navigation directives Navigation directives govern to which locations a user can navigate or submit a form, for example. form-action Restricts the URLs which can be used as the target of a form submissions from a given context. frame-ancestors Specifies valid parents that may embed a page u",
+        "> . Fallback for frame-src and worker-src . connect-src Restricts the URLs which can be loaded using script interfaces. default-src Serves as a fallback for the other fetch directives . Fallback for all other fetch directives. fenced-frame-src Specifies valid sources for nested browsing contexts loaded into <fencedframe> elements. font-src Specifies valid sources for fonts loaded using @font-face . frame-src Specifies valid sources for nested browsing contexts loaded into elements such as <frame> and <ifra",
+        "id sources for the <object> and <embed> elements. prefetch-src Specifies valid sources to be prefetched or prerendered. script-src Specifies valid sources for JavaScript and WebAssembly resources. Fallback for script-src-elem and script-src-attr . script-src-elem Specifies valid sources for JavaScript <script> elements. script-src-attr Specifies valid sources for JavaScript inline event handlers. style-src Specifies valid sources for stylesheets. Fallback for style-src-elem and style-src-attr . style-src-",
+        "avigation directives Navigation directives govern to which locations a user can navigate or submit a form, for example. form-action Restricts the URLs which can be used as the target of a form submissions from a given context. frame-ancestors Specifies valid parents that may embed a page using <frame> , <iframe> , <object> , or <embed> . Reporting directives Reporting directives control where the browser sends CSP reports, such as violation reports and hash reports . They apply to policies delivered using "
+      ]
+    }
+  ]
+}

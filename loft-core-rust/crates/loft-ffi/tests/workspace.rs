@@ -43,6 +43,123 @@ fn fixture() -> (tempfile::TempDir, std::sync::Arc<AppCore>) {
     (directory, core)
 }
 
+#[test]
+fn ping_rejected_payload_cannot_create_a_discovery() {
+    let (_dir, core) = fixture();
+    let query = json!({"action":"ping_messages","partner_id":42});
+    let baseline = begin(&core, query.clone()).request.unwrap();
+    feed_json(
+        &core,
+        baseline.request_id,
+        200,
+        &json!({"protocol":1,"data":[]}),
+    )
+    .unwrap();
+    let request = begin(&core, query).request.unwrap();
+    let reply = json!({"protocol":1,"success":false,"error":"denied","data":[{"sender":42,"recipient_id":123,"is_mine":false,"date":1790000100,"id":44}]});
+    assert!(feed_json(&core, request.request_id, 200, &reply).is_err());
+    assert!(core.hub_snapshot().unwrap().message_indicators.is_empty());
+}
+
+#[test]
+fn ping_first_page_discovery_requires_real_owner_partner_and_incoming_rows() {
+    let (_dir, core) = fixture();
+    let page = |partner, history, rows: Value| {
+        let mut query = json!({"action":"ping_messages","partner_id":partner});
+        if history {
+            query["before_id"] = json!(123);
+        }
+        let request = begin(&core, query).request.unwrap();
+        feed_json(
+            &core,
+            request.request_id,
+            200,
+            &json!({"protocol":1,"data":rows}),
+        )
+        .unwrap();
+        core.hub_snapshot().unwrap().message_indicators
+    };
+    let row = |id, sender, recipient, mine| json!({"id":id,"sender":sender,"recipient_id":recipient,"is_mine":mine,"date":1790000000+id});
+    assert!(page(42, false, json!([row(20, 42, 123, false)])).is_empty());
+    assert!(page(42, true, json!([row(30, 42, 123, false)])).is_empty());
+    assert!(page(42, false, json!([row(31, 123, 42, true)])).is_empty());
+    assert!(page(42, false, json!([row(32, 42, 124, false)])).is_empty());
+    assert!(page(43, false, json!([row(33, 43, 123, false)])).is_empty());
+    let indication = page(42, false, json!([row(35, 42, 123, false)])).remove(0);
+    assert_eq!(indication.module_id, "ping");
+    assert_eq!(indication.pending_count, 1);
+    assert_eq!(
+        page(42, false, json!([row(35, 42, 123, false)]))[0].new_count,
+        0
+    );
+    assert!(
+        core.acknowledge_messages("ping".into(), indication.revision)
+            .unwrap()
+            .message_indicators
+            .is_empty()
+    );
+    assert_eq!(
+        page(42, false, json!([row(37, 42, 123, false)]))[0].new_count,
+        1
+    );
+    login(&core, "next-owner", 22, "45");
+    assert!(core.hub_snapshot().unwrap().message_indicators.is_empty());
+}
+
+#[test]
+fn wordpress_projects_only_admitted_original_bytes_and_source_truncation() {
+    let (_dir, core) = fixture();
+    let request = core.hub_begin(HubAction::WpMailInbox, None, false).unwrap();
+    let finish = |id, value: Value| {
+        core.hub_finish(
+            id,
+            200,
+            Some("application/json".into()),
+            value.to_string().into_bytes(),
+        )
+        .unwrap()
+    };
+    let page=finish(request.request_id,json!({"data":[{"uid":"mail1","account_id":"cloud","subject":"proposal","from":"sender","date":123,"flags":"unseen"}]})).page.unwrap();
+    let id = page.messages[0].id.clone();
+    let mut previous = 0;
+    for truncated in [false, true] {
+        let request = core
+            .hub_begin(HubAction::WpMailMessage, Some(id.clone()), false)
+            .unwrap();
+        let text = "abcdef甲".repeat(5500);
+        let receipt = finish(
+            request.request_id,
+            json!({"body_html":"","body_text":text,"truncated":truncated}),
+        );
+        assert!(receipt.message.unwrap().truncated);
+        let descriptor = receipt.mail_body.unwrap();
+        assert!(descriptor.instance_id > previous);
+        assert!(matches!(
+            core.clear_mail_body(id.clone(), descriptor.revision.clone(), previous),
+            Err(HubError::StaleRequest)
+        ));
+        assert!(matches!(
+            core.mail_body_chunk(id.clone(), descriptor.revision.clone(), 0, previous),
+            Err(HubError::StaleRequest)
+        ));
+        previous = descriptor.instance_id;
+        assert_eq!(descriptor.source_truncated, truncated);
+        assert_eq!(descriptor.total_bytes as usize, text.len());
+        let chunk = core
+            .mail_body_chunk(
+                id.clone(),
+                descriptor.revision.clone(),
+                0,
+                descriptor.instance_id,
+            )
+            .unwrap();
+        assert_eq!(chunk.instance_id, descriptor.instance_id);
+        assert_eq!(chunk.data, &text.as_bytes()[..32768]);
+        core.clear_mail_body(id.clone(), descriptor.revision, descriptor.instance_id)
+            .unwrap();
+    }
+}
+
 fn config() -> Value {
     json!({
         "protocol": 1,

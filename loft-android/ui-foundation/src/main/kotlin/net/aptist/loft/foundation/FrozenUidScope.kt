@@ -8,6 +8,14 @@ data class PlatformUidScope internal constructor(val vpnOwnerUid: Int, val packa
 
 /** Mechanical platform identity only; Rust freezes its authoritative scope ID. */
 object FrozenUidScope {
+    fun exclusions(vpnOwnerUid: Int, requested: List<String>,
+        lookup: (String) -> VisibleApp?, members: (Int) -> List<VisibleApp>): PlatformUidScope {
+        val expanded = if (requested.isEmpty()) emptyList() else SharedUidScope.effective(requested, lookup, members)
+        val frozen = capture(vpnOwnerUid, expanded.isNotEmpty(), expanded, lookup, members)
+        if (frozen.packageUids.any { it.uid == vpnOwnerUid }) throw AppScopeException(ScopeProblem.OWNER_UID)
+        return frozen
+    }
+
     fun capture(vpnOwnerUid: Int, enabled: Boolean, packages: List<String>,
         lookup: (String) -> VisibleApp?, members: (Int) -> List<VisibleApp>): PlatformUidScope {
         if (vpnOwnerUid <= 0) invalid()

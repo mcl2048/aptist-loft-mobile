@@ -215,7 +215,7 @@ func (client *Client) dialHTTP2Candidates(setup context.Context, endpoints []str
 	extraPermit := false
 	defer func() {
 		if extraPermit {
-			<-physicalSlots
+			releasePhysicalSlot()
 		}
 	}()
 	launch := func() {

@@ -1,0 +1,10 @@
+{
+  "checked_at_utc": "2026-12-24T13:26:42.051894+00:00",
+  "task": "TKN-1224-04",
+  "public_repository": "https://github.com/mcl2048/Loft-Gateway.git",
+  "commit": "b376ab0606b74112eb6b6566743b9b8121dd4b8f",
+  "remote_main": "b376ab0606b74112eb6b6566743b9b8121dd4b8f",
+  "ls_remote_exit": 0,
+  "pushed_or_remote_ancestor": true,
+  "scope": "Read-only user-selected Gateway task04 source gate; task05 is not required"
+}

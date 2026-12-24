@@ -29,6 +29,39 @@ fn canonical(input: String, expected: String) {
 }
 
 #[test]
+fn multipath_requires_elastic_framed_udp_and_at_least_three_connections() {
+    let root = link("").replace("Host.Example", "host.example");
+    let defaults = DEFAULTS.replace("elastic_mux=0", "elastic_mux=1");
+    canonical(
+        link("?multipath=1&elastic_mux=1"),
+        format!("{root}?{defaults}&multipath=1"),
+    );
+    for connections in 3..=8 {
+        let base = defaults.replace("connections=4", &format!("connections={connections}"));
+        canonical(
+            link(&format!(
+                "?multipath=1&elastic_mux=1&connections={connections}"
+            )),
+            format!("{root}?{base}&multipath=1"),
+        );
+    }
+    for suffix in [
+        "",
+        "&elastic_mux=0",
+        "&elastic_mux=1&connections=1",
+        "&elastic_mux=1&connections=2",
+        "&elastic_mux=1&connections=9",
+        "&elastic_mux=1&udp_transport=native",
+        "&elastic_mux=1&udp_transport=native&websocket_cdn_mode=1",
+    ] {
+        assert_eq!(
+            CoreState::new().import_node(link(&format!("?multipath=1{suffix}"))),
+            Err(CoreError::InvalidOption)
+        );
+    }
+}
+
+#[test]
 fn sparse_and_escaped_links_normalize_before_one_use_delivery() {
     let root = link("").replace("Host.Example", "host.example");
     for (input, suffix) in [

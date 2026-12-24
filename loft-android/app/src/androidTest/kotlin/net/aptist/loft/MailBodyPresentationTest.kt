@@ -26,6 +26,15 @@ class MailBodyPresentationTest {
         assertTrue(body.spanStyles.any { it.item.fontStyle == FontStyle.Italic && body.text.substring(it.start, it.end) == "italic" })
     }
 
+    @Test fun nativeRowsRetainCellsLostByThePreviousSpanProjection() {
+        val input = "<table><tr><td>First</td><td>Second</td></tr></table>"
+        val spans = android.text.Html.fromHtml(input, android.text.Html.FROM_HTML_MODE_COMPACT)
+        assertTrue(spans.toString().contains("First"))
+        val row = net.aptist.loft.foundation.MailDocument.html(input).single()
+        assertEquals(listOf("First", "Second"), row.cells.map { cell -> cell.joinToString("") { it.text } })
+        assertTrue(row.table)
+    }
+
     @Test fun rendersPlainAlternativeWhenTheHtmlHasNoDisplayableContent() {
         val fallback = formatMailBody("<img src='https://mail.example.invalid/pixel' />", "Plain alternative")
         assertEquals("Plain alternative", fallback.text)

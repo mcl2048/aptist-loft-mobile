@@ -75,6 +75,7 @@ struct XOptions {
     mode: XMode,
     scenario: XScenario,
     rate_mbps: u32,
+    multipath: bool,
 }
 
 #[derive(PartialEq, Eq)]
@@ -228,6 +229,9 @@ impl NodeConfig {
                     },
                 )?;
                 append_query(&mut uri, "rate", options.rate_mbps.to_string().as_bytes())?;
+                if options.multipath {
+                    append_query(&mut uri, "multipath", b"1")?;
+                }
             }
             ProtocolConfig::HyrakenPro {
                 seed,
@@ -510,6 +514,7 @@ pub(crate) fn parse_node(raw: &str, now: Option<ASN1Time>) -> Result<NodeCandida
                     "mode",
                     "scenario",
                     "rate",
+                    "multipath",
                 ],
                 &mut budget,
             )?;
@@ -784,6 +789,9 @@ fn parse_query(
         if !allowed.contains(&key.as_str()) {
             return Err(CoreError::UnknownParameter);
         }
+        if key.as_str() == "multipath" && item != "multipath=1" {
+            return Err(CoreError::InvalidOption);
+        }
         query.insert(
             key.to_string(),
             decode_bytes(value, MAX_QUERY_VALUE_BYTES, true, budget)?,
@@ -908,6 +916,7 @@ fn x_options(query: &Query) -> Result<XOptions, CoreError> {
         mode,
         scenario,
         rate_mbps,
+        multipath: query.contains_key("multipath"),
     })
 }
 

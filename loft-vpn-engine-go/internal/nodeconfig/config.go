@@ -38,6 +38,7 @@ type Config struct {
 	Mode, Scenario                                                          string          `json:"-"`
 	RateMbps, Connections                                                   int             `json:"-"`
 	ElasticMux                                                              bool            `json:"-"`
+	Multipath                                                               bool            `json:"-"`
 	NW                                                                      nw.ClientConfig `json:"-"`
 }
 
@@ -99,12 +100,18 @@ func Parse(raw string) (*Config, error) {
 		return nil, errInvalidNode
 	}
 	c.Seed = []byte(seed)
+	if q.Has("multipath") {
+		if !oneOf(scheme, "hyrakenx", "hyraken-nw") || !strings.Contains("&"+u.RawQuery+"&", "&multipath=1&") {
+			return nil, errInvalidNode
+		}
+		c.Multipath = true
+	}
 	if scheme == "hyraken-nw" {
 		return parseNW(c, u, q)
 	}
 	allowed := map[string]bool{"sni": true, "pin": true}
 	if scheme == "hyrakenx" {
-		for _, key := range []string{"server_cert", "ca", "cert", "key", "mode", "scenario", "rate"} {
+		for _, key := range []string{"server_cert", "ca", "cert", "key", "mode", "scenario", "rate", "multipath"} {
 			allowed[key] = true
 		}
 	} else {

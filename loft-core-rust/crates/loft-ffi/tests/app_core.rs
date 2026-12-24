@@ -18,7 +18,7 @@ fn exported_commands_produce_owned_redacted_snapshots() {
         Ok("https://cloud.example".into())
     );
     let snapshot = core.snapshot();
-    assert_eq!(snapshot.schema_version, 2);
+    assert_eq!(snapshot.schema_version, 3);
     assert_eq!(snapshot.generation, 3);
     assert_eq!(snapshot.node_count, 1);
     assert!(!snapshot.server_verified);

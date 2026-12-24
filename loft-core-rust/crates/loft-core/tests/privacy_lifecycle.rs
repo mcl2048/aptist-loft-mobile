@@ -36,6 +36,7 @@ fn ready(ticket: &VpnStartTicket, packages: Vec<String>) -> VpnReadyReceipt {
     let policy = ticket.network_privacy_policy();
     VpnReadyReceipt {
         attempt_id: ticket.attempt_id(),
+        routing_mode: ticket.routing_mode(),
         transport_ready: true,
         authenticated: true,
         tun_ready: true,
@@ -68,7 +69,7 @@ fn ready(ticket: &VpnStartTicket, packages: Vec<String>) -> VpnReadyReceipt {
 fn anonymous_snapshot_has_a_local_draft_and_no_effective_protection() {
     let core = CoreState::new();
     let snapshot = core.snapshot();
-    assert_eq!(snapshot.schema_version, 2);
+    assert_eq!(snapshot.schema_version, 3);
     assert_eq!(
         snapshot.core_version,
         concat!(env!("CARGO_PKG_VERSION"), "-LYNX")
@@ -364,6 +365,7 @@ fn blocked_protection_requires_the_original_tun_and_exact_frozen_scope() {
         .unwrap();
     let receipt = VpnBlockedReceipt {
         attempt_id: ticket.attempt_id(),
+        routing_mode: ticket.routing_mode(),
         tun_held: true,
         forwarding_disabled: true,
         effective_package_names: vec![],

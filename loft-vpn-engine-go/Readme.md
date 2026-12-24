@@ -1,6 +1,6 @@
 # LOFT Go VPN and control SDK
 
-VPN adapter `0.1.16-LYNX` includes HyrakenX, Hyraken Pro, Hyraken N(W) and SOCKS5 plus the `with_gvisor` Android IPv4 packet stack. Rust owns client business state. The private Android `:vpn` service owns the Go runtime, platform permission, original TUN descriptor and captured underlying Network. Constructing or inspecting either Go runtime performs no network or TUN startup.
+VPN adapter `0.1.17-LYNX` includes HyrakenX, Hyraken Pro, Hyraken N(W) and SOCKS5 plus the `with_gvisor` Android IPv4 packet stack. An explicit raw `multipath=1` enables a three-path authenticated Bond for X TCP and N(W) TCP/framed UDP; ordinary imports retain their existing single-path behavior, X UDP remains ordinary, and Pro adds no capability. Rust owns client business state. The private Android `:vpn` service owns the Go runtime, platform permission, original TUN descriptor and captured underlying Network. Constructing or inspecting either Go runtime performs no network or TUN startup.
 
 The real Java binding package is `net.aptist.loft.engine`:
 
@@ -52,7 +52,7 @@ These are specific owned reservations and queues, not a total Go/Android RSS lim
 
 The preserved `Runtime` API remains a legacy control boundary at `0.1.6-LYNX`. `Engine.newRuntime()`, `Engine.runtimeInfo()` and `Engine.sourceLock()` describe that controller: its `transport_ready=false`, unlinked review flags and typed `loft.engine.data_plane_unavailable` remain accurate for that API. They do not describe `VPNRuntime` capabilities. The legacy [engine/source-lock.json](engine/source-lock.json) identifies 27 reviewed inputs. The real adapter's [third_party/SOURCE-LOCK.json](third_party/SOURCE-LOCK.json) records 510 owned source/module/license/test files, original and owned SHA256 values, and 21 changes/additions in eight explicit patch groups.
 
-The real build uses owned local module replacements. `tools/verify_owned_sources.py` verifies complete owned-byte and patch coverage without reading provenance paths or upstream checkouts. `tools/snapshot_sources.py` refuses to overwrite an existing reviewed snapshot. The Gateway 8.0.99-LYNX source pin is `c3d18da8127eee2b3cc5ddb9da23e02f4e913fe8`. Combined Android/Go distribution follows the root GPL-3.0-or-later license and original notices. The independent Rust crates retain their Apache-2.0 metadata.
+The real build uses owned local module replacements. `tools/verify_owned_sources.py` verifies complete owned-byte and patch coverage without reading provenance paths or upstream checkouts. `tools/snapshot_sources.py` refuses to overwrite an existing reviewed snapshot. The Gateway 8.0.103-LYNX source pin is `b376ab0606b74112eb6b6566743b9b8121dd4b8f`. Combined Android/Go distribution follows the root GPL-3.0-or-later license and original notices. The independent Rust crates retain their Apache-2.0 metadata.
 
 ## Hyraken N(W) and Gateway refresh
 
@@ -74,17 +74,17 @@ export GOMAXPROCS=1 GOFLAGS=-p=1
 test "$(go env GOVERSION)" = go1.27.5
 python3 tools/verify_owned_sources.py
 python3 -m unittest discover -s tools -p 'test_*.py' -v
-go test -json -p=1 -tags with_gvisor -mod=readonly -count=1 ./... loft.local/hyrakenpro -timeout 150s
-go test -json -p=1 -race -tags with_gvisor -mod=readonly -count=1 ./... loft.local/hyrakenpro -timeout 180s
+go test -json -p=1 -tags=with_gvisor -mod=readonly -count=1 ./... loft.local/hyrakenpro loft.local/hyrakennw -timeout 150s
+go test -json -p=1 -race -tags=with_gvisor -mod=readonly -count=1 ./... loft.local/hyrakenpro loft.local/hyrakennw -timeout 180s
 go test -json -p=1 -mod=readonly -count=1 ./... -timeout 120s
-go vet -p=1 -tags with_gvisor ./... loft.local/hyrakenpro
+go vet -p=1 -tags=with_gvisor ./... loft.local/hyrakenpro loft.local/hyrakennw
 go mod verify
 go mod tidy -diff
 go list -mod=readonly -m all
-gofmt -l engine internal cmd
+gofmt -l engine internal cmd third_party/Loft-Gateway/modules/hyrakenx third_party/Loft-Gateway/pkg/hyrakennw
 ```
 
-The Go 1.27.5 rerun passed the same 134 tests and 179 subtests in both tagged modes, and 99 tests and 163 subtests without the tag. The local `govulncheck` v1.10.0 recheck reported no findings. The [verification record](VERIFICATION.md) distinguishes these host results from the earlier Go 1.27.4 run, whose five standard-library findings block release with that compiler. The module graph, owned source lock, eight-owner cap and 8 MiB reservation ledger are unchanged.
+The 0.1.17 Go 1.27.5 verification passes139 top-level and196 subtests in both tagged modes (including the explicit Pro and N(W) modules), and101 top-level and172 subtests without the tag. Vet, module verification/listing, tidy diff, source ownership, and formatting checks pass. The [verification record](VERIFICATION.md) distinguishes these results from the earlier Go 1.27.4 run, whose five standard-library findings block release with that compiler. The separate root release process still must rebuild and verify the final APK.
 
 Use the module-locked generator for a matching AAR; the root pipeline serializes large native/Gradle builds and owns final APK/16 KiB alignment verification:
 

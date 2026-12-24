@@ -23,7 +23,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -41,6 +40,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import net.aptist.loft.R
 import net.aptist.loft.MainActivity
 import net.aptist.loft.core.generated.NodeSummary
+import net.aptist.loft.core.generated.RoutingMode
 import net.aptist.loft.core.generated.ProtocolKind
 import net.aptist.loft.core.generated.ConnectionState
 import net.aptist.loft.core.generated.VpnFailure
@@ -49,9 +49,6 @@ import net.aptist.loft.service.ReceiptCode
 import net.aptist.loft.service.ProtectedArea
 import net.aptist.loft.ui.notes.PrivateEditorInput
 import net.aptist.loft.ui.notes.SecureNotesScreen
-import java.text.DateFormat
-import java.util.Date
-import java.util.Locale
 import kotlin.math.roundToInt
 
 @Composable
@@ -125,7 +122,7 @@ fun LoftApp(model: LoftViewModel, onExit: () -> Unit, onTheme: (ThemeChoice) -> 
                         Pane(layout.primary) {
                             Column(Modifier.fillMaxSize()) {
                                 val page = state.presentation.navigation.page
-                                val hasShield = page == Page.WELCOME || page == Page.NODES ||
+                                val hasShield = page == Page.NODES ||
                                     (page == Page.NODE_DETAILS && layout.secondary != null)
                                 if (!hasShield) AppHeader(state, model)
                                 StorageFailure(state, model)
@@ -195,11 +192,12 @@ private fun ModuleRail(state: LoftUiState, model: LoftViewModel, rail: List<Modu
 @Composable private fun RailModules(modules: List<ModuleId>, state: LoftUiState, model: LoftViewModel, modifier: Modifier) {
     Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
         modules.forEach { module ->
-            key(module.stableId) { RailButton(module, state.presentation.navigation.module, model) }
+            key(module.stableId) { RailButton(module, state.presentation.navigation.module, model, state.indicator(module)) }
         }
     }
 }
-@Composable private fun RailButton(module: ModuleId, selected: ModuleId, model: LoftViewModel) {
+@Composable private fun RailButton(module: ModuleId, selected: ModuleId, model: LoftViewModel,
+    indicator: net.aptist.loft.core.generated.MessageIndicator? = null) {
     val active = selected == module
     val fullTitle = stringResource(moduleTitle(module))
     val reveal = remember { BringIntoViewRequester() }
@@ -217,6 +215,7 @@ private fun ModuleRail(state: LoftUiState, model: LoftViewModel, rail: List<Modu
             contentAlignment = Alignment.Center) {
             Icon(painterResource(moduleIcon(module)), null, Modifier.size(24.dp),
                 tint = if (active) MaterialTheme.colorScheme.onPrimaryContainer else LocalLoftColors.current.secondaryText)
+            MessageBadge(indicator, Modifier.align(Alignment.TopEnd).padding(4.dp))
         }
     }
 }
@@ -241,7 +240,7 @@ private fun PrimaryContent(state: LoftUiState, model: LoftViewModel, dual: Boole
         Page.NODE_DETAILS -> if (dual) VpnDirectory(state, model, true, onConnect, modifier, turnBody)
             else ScrollPage(modifier) { NodeDetails(state, model) }
         Page.ROUTING -> RoutingPage(state, model, dual, modifier)
-        Page.WELCOME -> OverviewPage(state, model, onConnect, dual, turnBody, modifier)
+        Page.WELCOME -> OverviewPage(state, model, dual, modifier)
         Page.VPN_HOME -> ScrollPage(modifier) {
             PageTitle(R.string.vpn_connection_details)
             NativeNotice(state)
@@ -360,19 +359,6 @@ private fun PrimaryContent(state: LoftUiState, model: LoftViewModel, dual: Boole
                 if (protection.area == ProtectedArea.SETTINGS) ProtectionSettings(protection, model.protection)
             }
         }
-        Page.AUDIT -> LazyColumn(modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            item { PageTitle(R.string.audit_title); Text(stringResource(R.string.audit_body)) }
-            if (state.receipts.isEmpty()) item { Text(stringResource(R.string.no_receipts)) }
-            items(state.receipts, key = { it.requestId }) { receipt ->
-                Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-                    Text(stringResource(R.string.receipt_number, receipt.requestId), style = MaterialTheme.typography.titleMedium)
-                    Text(stringResource(receipt.code.text))
-                    Text(DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT, Locale.forLanguageTag(state.locale)).format(Date(receipt.receivedAt)),
-                        color = LocalLoftColors.current.secondaryText, style = MaterialTheme.typography.bodySmall)
-                    HorizontalDivider(color = LocalLoftColors.current.divider)
-                }
-            }
-        }
         Page.SETTINGS -> ScrollPage(modifier) {
             PageTitle(R.string.settings_title)
             AppearanceChoices(state, onTheme, onLocale)
@@ -395,8 +381,6 @@ private fun PrimaryContent(state: LoftUiState, model: LoftViewModel, dual: Boole
     if (state.presentation.navigation.page == Page.WELCOME) {
         PassportLeaf(Modifier.fillMaxSize()) {
             OverviewShortcuts(state, model::navigate)
-            Explanation(R.string.framework_title, R.string.framework_body)
-            LocalStorage()
         }
         return
     }
@@ -414,7 +398,7 @@ private fun PrimaryContent(state: LoftUiState, model: LoftViewModel, dual: Boole
             Page.ASSISTANT, Page.PING, Page.NOTES, Page.APP_PROTECTION -> Unit
             Page.SHIELD -> { Explanation(R.string.device_trust, R.string.device_unknown); Text(stringResource(R.string.shield_scope)) }
             Page.SETTINGS -> PrivacyAndBackground()
-            Page.AUDIT, Page.DIAGNOSTICS -> { Explanation(R.string.framework_title, R.string.framework_body); LocalStorage() }
+            Page.DIAGNOSTICS -> { Explanation(R.string.framework_title, R.string.framework_body); LocalStorage() }
             Page.WELCOME -> Unit
         }
     }
@@ -467,11 +451,14 @@ private fun VpnDirectory(
             item {
                 PageTitle(R.string.routing_title)
                 NativeNotice(state)
+                if (state.native?.core?.routingMode == RoutingMode.ALLOWLIST) Text(stringResource(R.string.routing_legacy))
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.routing_mode), modifier = Modifier.weight(1f))
                     Switch(draft.enabled, model::setRoutingEnabled, enabled = state.pendingRequest == null)
                 }
-                Text(stringResource(if (draft.enabled) R.string.routing_selected_help else R.string.routing_full_help))
+                if (state.native?.core?.routingMode != RoutingMode.ALLOWLIST || draft.dirty) {
+                    Text(stringResource(if (draft.enabled) R.string.routing_selected_help else R.string.routing_full_help))
+                }
                 Text(stringResource(R.string.draft_selected_count, draft.selectedPackages.size), style = MaterialTheme.typography.titleMedium)
                 Text(stringResource(R.string.visible_scope), style = MaterialTheme.typography.bodySmall)
                 OutlinedTextField(state.appQuery, model::setAppQuery, label = { Text(stringResource(R.string.search_apps)) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
@@ -485,7 +472,7 @@ private fun VpnDirectory(
             if (state.appsLoaded && rows.isEmpty()) item { Text(stringResource(R.string.no_visible_apps)) }
             items(rows, key = { it.packageName }) { app ->
                 Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).toggleable(app.packageName in draft.selectedPackages,
-                    enabled = state.pendingRequest == null, role = Role.Checkbox, onValueChange = { model.toggleApp(app.packageName) })
+                    enabled = draft.enabled && state.pendingRequest == null, role = Role.Checkbox, onValueChange = { model.toggleApp(app.packageName) })
                     .semantics(mergeDescendants = true) { }, verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(app.packageName in draft.selectedPackages, onCheckedChange = null)
                     Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
@@ -524,11 +511,21 @@ private fun VpnDirectory(
 @Composable private fun RoutingSummary(state: LoftUiState, model: LoftViewModel) {
     SectionTitle(R.string.routing_title)
     if (state.native == null) { ServiceState(state, model); return }
-    Text(stringResource(R.string.confirmed_selected_count, state.native.core.selectedApps.size))
-    Text(stringResource(if (state.native.core.routingEnabled) R.string.routing_selected_help else R.string.routing_full_help))
+    if (state.native.core.routingMode != RoutingMode.FULL) {
+        Text(stringResource(R.string.confirmed_selected_count, state.native.core.selectedApps.size))
+    }
+    Text(stringResource(when (state.native.core.routingMode) {
+        RoutingMode.ALLOWLIST -> R.string.routing_legacy
+        RoutingMode.FULL -> R.string.routing_full_help
+        RoutingMode.EXCLUDE -> R.string.routing_selected_help
+    }))
     state.native.core.appliedRouting?.let { applied ->
         SectionTitle(R.string.routing_applied_title)
-        Text(stringResource(if (applied.enabled) R.string.routing_applied_count else R.string.routing_applied_full, applied.packageNames.size))
+        Text(stringResource(when (applied.routingMode) {
+            RoutingMode.ALLOWLIST -> R.string.routing_applied_legacy
+            RoutingMode.FULL -> R.string.routing_applied_full
+            RoutingMode.EXCLUDE -> R.string.routing_applied_count
+        }, applied.packageNames.size))
     }
     if (state.presentation.navigation.page == Page.ROUTING) {
         Text(stringResource(R.string.draft_selected_count, state.presentation.routingDraft?.selectedPackages?.size ?: 0))
@@ -641,7 +638,7 @@ private fun VpnDirectory(
     Explanation(R.string.vpn_policy_title, R.string.vpn_policy_body)
     NetworkPrivacyStatus(state)
     NotificationStatus(state, model)
-    PrimaryButton(R.string.stop_vpn, model::stopControl, state.stopRequest == null)
+    LinkButton(onClick = { model.navigate(Page.NODES) }) { Text(stringResource(R.string.node_list)) }
 }
 
 @Composable private fun NetworkPrivacyStatus(state: LoftUiState) {
@@ -673,9 +670,14 @@ private fun VpnDirectory(
     SectionTitle(R.string.notifications_title)
     InfoRow(R.string.vpn_notifications, stringResource(notificationLabel(state.notifications.vpn)))
     InfoRow(R.string.mail_notifications, stringResource(notificationLabel(state.notifications.mail)))
+    InfoRow(R.string.ping_notifications, stringResource(notificationLabel(state.notifications.ping)))
     if (state.notifications.vpn in setOf(NotificationAccessStatus.PERMISSION_DENIED, NotificationAccessStatus.APP_DISABLED,
         NotificationAccessStatus.CHANNEL_DISABLED)) Text(stringResource(R.string.notification_fgs_denied_body), style = MaterialTheme.typography.bodySmall)
     Text(stringResource(R.string.mail_event_unavailable), style = MaterialTheme.typography.bodySmall)
+    val activity = LocalActivity.current as? MainActivity
+    if (activity != null && state.notifications.mail == NotificationAccessStatus.PERMISSION_DENIED) {
+        LinkButton(onClick = activity::enableMessageNotifications) { Text(stringResource(R.string.message_permission)) }
+    }
     LinkButton(onClick = model::openNotificationSettings) { Text(stringResource(R.string.notification_settings)) }
 }
 
@@ -771,8 +773,8 @@ private fun notificationLabel(value: NotificationAccessStatus): Int = when (valu
             LinkButton(onClick = model::reopenService, enabled = state.pendingRequest == null && state.stopRequest == null) {
                 Text(stringResource(R.string.reopen_service))
             }
-        } else {
-            LinkButton(onClick = model::stopControl, enabled = state.stopRequest == null) { Text(stringResource(R.string.stop_vpn)) }
+        } else if (state.presentation.navigation.page != Page.NODES) {
+            LinkButton(onClick = { model.navigate(Page.NODES) }) { Text(stringResource(R.string.node_list)) }
         }
     }
 }
@@ -785,11 +787,11 @@ internal fun protocolName(node: NodeSummary): String = when (node.protocol) {
 }
 internal fun moduleIcon(module: ModuleId): Int = when (module) {
     ModuleId.WELCOME -> R.drawable.ic_home; ModuleId.VPN -> R.drawable.ic_network; ModuleId.SHIELD -> R.drawable.ic_shield
-    ModuleId.ASSISTANT -> R.drawable.ic_assistant; ModuleId.PING -> R.drawable.ic_ping; ModuleId.MAIL -> R.drawable.ic_mail; ModuleId.TOTP, ModuleId.MY_VAULT -> R.drawable.ic_vault; ModuleId.NOTES -> R.drawable.ic_secure_notes; ModuleId.AUDIT -> R.drawable.ic_log; ModuleId.SETTING -> R.drawable.ic_settings; ModuleId.ACCOUNT -> R.drawable.ic_account
+    ModuleId.ASSISTANT -> R.drawable.ic_assistant; ModuleId.PING -> R.drawable.ic_ping; ModuleId.MAIL -> R.drawable.ic_mail; ModuleId.TOTP -> R.drawable.ic_totp; ModuleId.MY_VAULT -> R.drawable.ic_vault; ModuleId.NOTES -> R.drawable.ic_secure_notes; ModuleId.SETTING -> R.drawable.ic_settings; ModuleId.ACCOUNT -> R.drawable.ic_account
 }
 internal fun moduleTitle(module: ModuleId): Int = when (module) {
     ModuleId.WELCOME -> R.string.module_welcome; ModuleId.VPN -> R.string.module_vpn; ModuleId.SHIELD -> R.string.module_shield
-    ModuleId.ASSISTANT -> R.string.workspace_assistant; ModuleId.PING -> R.string.workspace_ping; ModuleId.MAIL -> R.string.module_mail; ModuleId.TOTP -> R.string.vault_title; ModuleId.MY_VAULT -> R.string.my_vault_title; ModuleId.NOTES -> R.string.notes_title; ModuleId.AUDIT -> R.string.module_audit; ModuleId.SETTING -> R.string.module_setting; ModuleId.ACCOUNT -> R.string.module_account
+    ModuleId.ASSISTANT -> R.string.workspace_assistant; ModuleId.PING -> R.string.workspace_ping; ModuleId.MAIL -> R.string.module_mail; ModuleId.TOTP -> R.string.vault_title; ModuleId.MY_VAULT -> R.string.my_vault_title; ModuleId.NOTES -> R.string.notes_title; ModuleId.SETTING -> R.string.module_setting; ModuleId.ACCOUNT -> R.string.module_account
 }
 private fun pageTitle(page: Page): Int = when (page) {
     Page.NODES -> R.string.node_list; Page.NODE_DETAILS -> R.string.node_details; Page.IMPORT_NODE -> R.string.import_link

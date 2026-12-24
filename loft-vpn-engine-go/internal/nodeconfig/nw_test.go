@@ -17,6 +17,7 @@ func TestNWExporterOptions(t *testing.T) {
 		base + "&http2_cdn_mode=1&edge_http3=1",
 		base + "&http2_cdn_mode=1&edge_http3=1&edge_http2_http3=1",
 		"udp_transport=native",
+		"multipath=1&elastic_mux=1",
 		"websocket_cdn_mode=1&ech=1&ech_config=AAX%2BDQABAA%3D%3D",
 	} {
 		parsed, err := Parse(prefix + options)
@@ -35,6 +36,12 @@ func TestNWExporterOptions(t *testing.T) {
 		"connections=0",
 		"bandwidth_mbps=100001",
 		"elastic_mux=true",
+		"multipath=1",
+		"multipath=0&elastic_mux=1",
+		"multipath=%31&elastic_mux=1",
+		"multipath=1&elastic_mux=1&connections=2",
+		"multipath=1&elastic_mux=1&udp_transport=native",
+		"multipath=1&elastic_mux=1&fec=1",
 		"udp_transport=udp",
 		"traffic_profile=unknown",
 		"http2_cdn_mode=1&websocket_cdn_mode=1",

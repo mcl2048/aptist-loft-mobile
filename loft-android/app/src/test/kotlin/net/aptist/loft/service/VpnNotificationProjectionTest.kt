@@ -8,9 +8,9 @@ import org.junit.Test
 class VpnNotificationProjectionTest {
     private fun frame(state: ConnectionState, held: Boolean = true, ready: Boolean = false,
         disabled: Boolean = true, released: Boolean = false, privacy: NetworkPrivacyEnforcement = NetworkPrivacyEnforcement.INACTIVE) =
-        SnapshotFrame(CoreSnapshot(2u, "0.1.2-LYNX", emptyList(), 0u, null, false, false, emptyList(), state, 1uL,
+        SnapshotFrame(CoreSnapshot(3u, "0.1.2-LYNX", emptyList(), 0u, null, false, false, emptyList(), state, 1uL,
             1uL, null, null, null, NetworkPrivacyFixtures.policy(), 1uL,
-            if (privacy == NetworkPrivacyEnforcement.INACTIVE) null else NetworkPrivacyFixtures.applied(), privacy),
+            if (privacy == NetworkPrivacyEnforcement.INACTIVE) null else NetworkPrivacyFixtures.applied(), privacy, RoutingMode.FULL, null),
             "engine", ready, 1uL, held, disabled, released)
 
     // The general held/drop condition must never mask Rust's real stop state.

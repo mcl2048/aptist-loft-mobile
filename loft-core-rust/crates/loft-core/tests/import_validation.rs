@@ -529,6 +529,49 @@ fn retained_material_bytes_are_admitted_and_returned_on_removal() {
 }
 
 #[test]
+fn multipath_is_literal_opt_in_only_for_x_and_nw() {
+    let mut core = CoreState::new();
+    let plain_x = x_uri().split_once('#').unwrap().0.to_owned();
+    let plain_nw = format!(
+        "hyraken-nw://{}@node.example:443?elastic_mux=1",
+        "s".repeat(32)
+    );
+    for plain in [plain_x, plain_nw] {
+        let before = core.snapshot();
+        for invalid in [
+            "multipath",
+            "multipath=",
+            "multipath=0",
+            "multipath=true",
+            "multipath=01",
+            "multipath=1&multipath=1",
+            "multipath[]=1",
+            "Multipath=1",
+            "%6Dultipath=1",
+            "multipath=%31",
+            "multipath=1&fec=1",
+        ] {
+            assert!(
+                core.import_node(format!("{plain}&{invalid}")).is_err(),
+                "{invalid}"
+            );
+        }
+        assert_eq!(core.snapshot(), before);
+        let ordinary = core.import_node(plain.clone()).unwrap();
+        let bonded = core.import_node(format!("{plain}&multipath=1")).unwrap();
+        assert_ne!(ordinary.id, bonded.id);
+        assert_eq!(
+            core.import_node(format!("{plain}&multipath=1#Different")),
+            Err(CoreError::DuplicateNode)
+        );
+    }
+    assert_eq!(
+        core.import_node(pro_uri().replace("#Pro", "&multipath=1")),
+        Err(CoreError::UnknownParameter)
+    );
+}
+
+#[test]
 fn private_vpn_uri_preserves_hyraken_credentials_and_all_options() {
     for raw in [x_uri(), pro_uri()] {
         let mut core = CoreState::new();
@@ -563,6 +606,7 @@ fn hydra_requires_an_actual_profile_receipt_for_the_selected_protocol_scope() {
         privacy.hydra_enabled = true;
         let mut receipt = VpnReadyReceipt {
             attempt_id: ticket.attempt_id(),
+            routing_mode: ticket.routing_mode(),
             transport_ready: true,
             authenticated: true,
             tun_ready: true,

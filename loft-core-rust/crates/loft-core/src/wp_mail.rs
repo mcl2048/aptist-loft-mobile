@@ -4,6 +4,7 @@ use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
 use std::fmt::Write;
+use zeroize::Zeroizing;
 
 const PAGE_SIZE: usize = 20;
 const PREVIEW_BYTES: usize = 16 * 1024;
@@ -36,6 +37,16 @@ enum Query {
 }
 
 impl Operation {
+    pub(crate) fn first_inbox(&self) -> bool {
+        matches!(
+            self.0,
+            Query::Page {
+                folder: "inbox",
+                page: 1
+            }
+        )
+    }
+
     pub(crate) fn url_suffix(&self) -> String {
         match &self.0 {
             Query::Page { folder, page } => format!("{LIST}&box={folder}&page={page}"),
@@ -50,18 +61,21 @@ impl Operation {
     pub(crate) fn response_limit(&self) -> u32 {
         match &self.0 {
             Query::Page { .. } => 320 * 1024,
-            Query::Message { .. } => 1024 * 1024,
+            Query::Message { .. } => crate::messages::JSON_LIMIT,
         }
     }
 }
 
 pub(crate) enum Receipt {
     Page(HubMailPage),
-    Message(HubMailMessage),
+    Message(Box<HubMailMessage>, crate::messages::Body),
 }
 
 #[derive(Deserialize)]
 struct Page {
+    success: Option<bool>,
+    #[serde(rename = "error")]
+    _error: Option<()>,
     data: Vec<Row>,
     next_page: Option<u32>,
     session_expires_at: Option<u64>,
@@ -113,8 +127,13 @@ impl Row {
 
 #[derive(Deserialize)]
 struct Message {
-    body_text: String,
-    body_html: String,
+    success: Option<bool>,
+    #[serde(rename = "error")]
+    _error: Option<()>,
+    #[serde(deserialize_with = "crate::hub::secret")]
+    body_text: Zeroizing<String>,
+    #[serde(deserialize_with = "crate::hub::secret")]
+    body_html: Zeroizing<String>,
     #[serde(default)]
     truncated: bool,
     session_expires_at: Option<u64>,
@@ -164,11 +183,14 @@ impl State {
         match operation.0 {
             Query::Page { folder, page } => {
                 let Page {
+                    success,
                     mut data,
                     next_page,
                     session_expires_at,
+                    ..
                 } = serde_json::from_slice(body).map_err(|_| HubError::InvalidResponse)?;
-                if data.len() > PAGE_SIZE
+                if success == Some(false)
+                    || data.len() > PAGE_SIZE
                     || next_page.is_some_and(|next| Some(next) != page.checked_add(1))
                 {
                     return Err(HubError::InvalidResponse);
@@ -207,24 +229,34 @@ impl State {
                     })
                     .ok_or(HubError::StaleRequest)?;
                 let Message {
+                    success,
                     body_text,
                     body_html,
-                    truncated,
+                    truncated: source_truncated,
                     session_expires_at,
+                    ..
                 } = serde_json::from_slice(body).map_err(|_| HubError::InvalidResponse)?;
+                if success == Some(false) {
+                    return Err(HubError::InvalidResponse);
+                }
                 let text = clean_text(&body_text, PREVIEW_BYTES, true);
-                let truncated =
-                    truncated || body_text.len() > PREVIEW_BYTES || body_html.len() > PREVIEW_BYTES;
+                let truncated = source_truncated
+                    || body_text.len() > PREVIEW_BYTES
+                    || body_html.len() > PREVIEW_BYTES;
                 let html = (!body_html.is_empty() && body_html.len() <= PREVIEW_BYTES)
-                    .then_some(body_html);
+                    .then(|| body_html.to_string());
+                let body = crate::messages::Body::new(key, body_text, body_html, source_truncated)?;
                 Ok((
-                    Receipt::Message(HubMailMessage {
-                        summary,
-                        text,
-                        html,
-                        truncated,
-                        attachments: Vec::new(),
-                    }),
+                    Receipt::Message(
+                        Box::new(HubMailMessage {
+                            summary,
+                            text,
+                            html,
+                            truncated,
+                            attachments: Vec::new(),
+                        }),
+                        body,
+                    ),
                     session_expires_at,
                 ))
             }

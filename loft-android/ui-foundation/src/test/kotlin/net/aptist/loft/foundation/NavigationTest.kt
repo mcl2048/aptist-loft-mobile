@@ -4,6 +4,17 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class NavigationTest {
+    @Test fun restoredRailKeepsPingBelowMailAndOmitsRetiredPage() {
+        for (saved in listOf(emptyList(), listOf("ping", "vpn", "mail", "notes", "audit"))) {
+            val rail = ModuleCatalog.rail(true, saved)
+            assertEquals(rail.indexOf(ModuleId.MAIL) + 1, rail.indexOf(ModuleId.PING))
+        }
+        assertNull(ModuleCatalog.resolve("audit", "home"))
+        assertEquals(Page.DIAGNOSTICS, ModuleCatalog.resolve("vpn", "diagnostics"))
+        assertNotEquals(ModuleCatalog.registrations.first { it.id == ModuleId.TOTP }.iconKey,
+            ModuleCatalog.registrations.first { it.id == ModuleId.MY_VAULT }.iconKey)
+    }
+
     @Test fun vpnEntryOpensDirectoryAndPreservesExistingStableRoutes() {
         assertEquals(Page.NODES, ModuleCatalog.entry(ModuleId.VPN))
         assertEquals(Page.VPN_HOME, ModuleCatalog.resolve("vpn", "home"))
@@ -61,7 +72,7 @@ class NavigationTest {
     // Catches index-based preferences reordering the wrong compiled module.
     @Test fun moduleOrderUsesStableIdsAndIgnoresUnknownDuplicates() {
         assertEquals(
-            listOf("shield", "vpn", "welcome", "totp", "my_vault", "assistant", "ping", "notes", "audit", "setting"),
+            listOf("shield", "vpn", "welcome", "ping", "totp", "my_vault", "assistant", "notes", "setting"),
             ModuleCatalog.rail(mailAvailable = false, savedOrder = listOf("shield", "vpn", "shield", "remote")).map { it.stableId },
         )
     }

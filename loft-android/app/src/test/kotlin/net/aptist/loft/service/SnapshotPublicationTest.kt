@@ -8,19 +8,19 @@ import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
 
 class SnapshotPublicationTest {
-    private fun core() = CoreSnapshot(schemaVersion = 2u, coreVersion = "0.1.2-LYNX",
+    private fun core() = CoreSnapshot(schemaVersion = 3u, coreVersion = "0.1.2-LYNX",
         nodes = emptyList(), nodeCount = 0u, serverAddress = null, serverVerified = false,
         routingEnabled = false, selectedApps = emptyList(), connectionState = ConnectionState.DISCONNECTED, generation = 7uL,
         connectionAttemptId = 0uL, activeNodeId = null, appliedRouting = null, vpnFailure = null,
         networkPrivacyPolicy = net.aptist.loft.testing.NetworkPrivacyFixtures.policy(), networkPrivacyPolicyEpoch = 1uL,
-        appliedNetworkPrivacy = null, networkPrivacyEnforcement = NetworkPrivacyEnforcement.INACTIVE)
+        appliedNetworkPrivacy = null, networkPrivacyEnforcement = NetworkPrivacyEnforcement.INACTIVE, routingMode = RoutingMode.FULL, selectedNode = null)
 
     // Rust Stop and poison projections can reuse the stable business generation.
     // The exact consumer used by Binder must keep a newer priority frame when a
     // previously captured Connected payload arrives late with that generation.
     @Test fun sameGenerationLateConnectedCannotOverwritePriorityStopOrUnavailable() {
         val connected = core().copy(connectionState = ConnectionState.CONNECTED, connectionAttemptId = 3uL,
-            activeNodeId = "n-4", appliedRouting = AppliedRouting(false, emptyList(), Ipv6Policy.BLOCKED_IN_VPN),
+            activeNodeId = "n-4", appliedRouting = AppliedRouting(false, emptyList(), Ipv6Policy.BLOCKED_IN_VPN, RoutingMode.FULL),
             appliedNetworkPrivacy = net.aptist.loft.testing.NetworkPrivacyFixtures.applied(), networkPrivacyEnforcement = NetworkPrivacyEnforcement.ACTIVE)
         for (priorityState in listOf(ConnectionState.STOPPING, ConnectionState.UNAVAILABLE)) {
             val publisher = SnapshotPublisher()

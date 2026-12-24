@@ -1,0 +1,9 @@
+{
+  "checked_at_utc": "2026-12-24T15:14:43.556138+00:00",
+  "command": "source scripts/env.sh; node hub/tests/worker.mjs",
+  "exit_code": 0,
+  "scope": "Actual workerd validation against the same final Hub files used by deployment; synthetic identity/mail only",
+  "wasm_sha256": "39169ad81a250b9ebc31fcb145a6e270213a48fb41549836d61cad3214a3d18a",
+  "worker_js_sha256": "831f197a97a85e49318dc77bca4c321e2770956cb6e069da2645916ee2ac75e8",
+  "log_sha256": "3222749e12a371271821f6e7241a6d4955a69b9dfc904091cdd3bdcdfe4de884"
+}

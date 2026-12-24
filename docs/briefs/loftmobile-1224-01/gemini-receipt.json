@@ -1,0 +1,11 @@
+{
+  "kind": "gemini",
+  "requested_model": "gemini-helium-medium",
+  "effort": "medium",
+  "elapsed_seconds": 76.053,
+  "exit_code": 0,
+  "timed_out": false,
+  "stdout_bytes": 13608,
+  "stdout_sha256": "d2a9ec478dfff7281d120665c4cde50427654a2cccce6c54eba6daf3750b1d74",
+  "synopsis_sha256": "e08218749d4bd156960fb33de92de0f893db3e0a024bed3812fe67516874f30a"
+}

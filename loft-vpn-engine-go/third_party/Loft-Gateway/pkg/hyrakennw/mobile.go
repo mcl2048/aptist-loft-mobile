@@ -26,18 +26,37 @@ func (c *Client) Prepare(ctx context.Context) error {
 	setup, cancel := context.WithCancel(ctx)
 	stop := context.AfterFunc(c.ctx, cancel)
 	defer func() { stop(); cancel() }()
-	carrier, err := c.connect(setup)
-	if err != nil {
-		return err
+	count := 1
+	if c.cfg.Multipath {
+		count = bondPaths
+	}
+	var carriers [bondPaths]*physical
+	for index := range count {
+		carrier, err := c.connect(setup)
+		if err != nil {
+			return err
+		}
+		carriers[index] = carrier
+		if index == 0 {
+			c.mu.Lock()
+			c.prepared = carrier
+			c.mu.Unlock()
+		}
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.closed || setup.Err() != nil || carrier.retiring.Load() || carrier.mux.IsClosed() {
-		return net.ErrClosed
+	for _, carrier := range carriers[:count] {
+		if c.closed || setup.Err() != nil || carrier.retiring.Load() || carrier.mux.IsClosed() || c.cfg.Multipath && !carrier.multipath {
+			return net.ErrClosed
+		}
 	}
-	c.prepared = carrier
-	if carrier.reusable {
-		carrier.active.Add(-1)
+	for _, carrier := range carriers[:count] {
+		if carrier.reusable {
+			carrier.active.Add(-1)
+		}
+		if carrier != c.prepared {
+			c.armBondIdleLocked(carrier, physicalIdleTimeout)
+		}
 	}
 	return nil
 }

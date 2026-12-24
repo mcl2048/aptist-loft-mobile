@@ -9,7 +9,8 @@ data class NodeChoice(val id: String? = null, val summary: NodeSummary? = null) 
     fun select(node: NodeSummary): NodeChoice = NodeChoice(node.id, node)
     fun receive(snapshot: CoreSnapshot): NodeChoice {
         if (snapshot.nodeCount == 0u) return NodeChoice()
-        val selected = id ?: snapshot.activeNodeId ?: snapshot.nodes.firstOrNull()?.id
+        snapshot.selectedNode?.let { return select(it) }
+        val selected = snapshot.activeNodeId ?: snapshot.nodes.firstOrNull()?.id
         val metadata = snapshot.nodes.find { it.id == selected } ?: summary.takeIf { it?.id == selected }
         return NodeChoice(selected, metadata)
     }

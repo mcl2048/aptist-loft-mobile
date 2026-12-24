@@ -15,6 +15,7 @@ fn start(core: &AppCore) -> std::sync::Arc<loft_ffi::VpnStartTicket> {
 fn ready(ticket: &loft_ffi::VpnStartTicket) -> VpnReadyReceipt {
     VpnReadyReceipt {
         attempt_id: ticket.attempt_id(),
+        routing_mode: ticket.routing_mode(),
         transport_ready: true,
         authenticated: true,
         tun_ready: true,
@@ -32,7 +33,7 @@ fn ready(ticket: &loft_ffi::VpnStartTicket) -> VpnReadyReceipt {
 fn exported_policy_commands_normalize_without_mutating_caller_records() {
     let core = AppCore::new();
     let before = core.snapshot();
-    assert_eq!(before.schema_version, 2);
+    assert_eq!(before.schema_version, 3);
     assert_eq!(before.network_privacy_policy_epoch, 1);
     let mut policy = before.network_privacy_policy;
     policy.dns_mode = DnsMode::WireTcp;

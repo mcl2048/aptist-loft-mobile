@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if (ROOT / 'third_party/SOURCE-LOCK.json').exists():
     raise SystemExit('existing owned source snapshot: update source pins and mobile patches through a reviewed refresh, not an overwrite')
 GATEWAY = Path('/home/coder/Loft-Gateway')
-PIN = 'c3d18da8127eee2b3cc5ddb9da23e02f4e913fe8'
+PIN = 'b376ab0606b74112eb6b6566743b9b8121dd4b8f'
 PRODUCTION_SUFFIXES = {'.go', '.s', '.S', '.h', '.c', '.proto'}
 MODULE_FILES = {'go.mod', 'go.sum', 'LICENSE', 'LICENSE.md', 'LICENSE.opensnell.md', 'PROVENANCE.md', 'COPYING', 'NOTICE', 'THIRD_PARTY_NOTICES.md', 'UPSTREAM-SHA256SUMS', 'README.loft.md'}
 COMPONENTS = (
@@ -31,14 +31,12 @@ for component in COMPONENTS:
         if not production_file(relative):
             continue
         data = subprocess.run(['git', '-C', str(GATEWAY), 'show', PIN + ':' + relative], check=True, stdout=subprocess.PIPE).stdout
-        if (GATEWAY / relative).read_bytes() != data:
-            raise SystemExit('Source differs from reviewed pin: ' + relative)
         destination = ROOT / 'third_party/Loft-Gateway' / relative
         destination.parent.mkdir(parents=True, exist_ok=True)
         destination.write_bytes(data)
         receipts.append({'source': relative, 'destination': str(destination.relative_to(ROOT)), 'source_sha256': hashlib.sha256(data).hexdigest()})
 
-gateway_notice = (GATEWAY / 'GhostX-core-main/LICENSE').read_bytes()
+gateway_notice = subprocess.check_output(['git', '-C', str(GATEWAY), 'show', PIN + ':GhostX-core-main/LICENSE'])
 destination = ROOT / 'third_party/Loft-Gateway/GhostX-core-main/LICENSE'
 destination.parent.mkdir(parents=True, exist_ok=True)
 destination.write_bytes(gateway_notice)

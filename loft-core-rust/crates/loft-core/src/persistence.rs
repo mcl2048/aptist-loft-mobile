@@ -13,6 +13,8 @@ pub struct LocalSettings {
     pub server_candidate: Option<String>,
     pub routing_enabled: bool,
     pub selected_apps: Vec<String>,
+    #[serde(skip)]
+    pub excluded_apps: Option<Vec<String>>,
     pub network_privacy_policy: NetworkPrivacyPolicy,
     pub network_privacy_policy_epoch: u64,
 }
@@ -23,6 +25,7 @@ impl Default for LocalSettings {
             server_candidate: None,
             routing_enabled: false,
             selected_apps: Vec::new(),
+            excluded_apps: None,
             network_privacy_policy: NetworkPrivacyPolicy::default(),
             network_privacy_policy_epoch: 1,
         }
@@ -35,6 +38,9 @@ pub enum LocalConfigEdit<'a> {
         uri: &'a str,
     },
     RemoveNode {
+        id: u64,
+    },
+    SelectNode {
         id: u64,
     },
     Settings {
@@ -54,6 +60,7 @@ pub enum PrivateRecord {
 }
 
 pub struct LoadedLocalConfig {
+    pub selected_node: Option<u64>,
     pub generation: u64,
     pub next_node_id: u64,
     pub settings: LocalSettings,
@@ -125,6 +132,9 @@ impl CoreState {
             Ok(())
         })?;
         state.generation = config.generation;
+        state.selected_node = config
+            .selected_node
+            .filter(|id| state.nodes.iter().any(|node| node.id == *id));
         state.next_node_id = config.next_node_id;
         state.local = config.settings;
         if let Some(data) = store.load_private(PrivateRecord::Vault)? {
@@ -210,13 +220,33 @@ impl CoreState {
 }
 
 impl LocalSettings {
+    pub(crate) fn routing_mode(&self) -> crate::RoutingMode {
+        if self.routing_enabled {
+            crate::RoutingMode::Allowlist
+        } else if self.excluded_apps.is_some() {
+            crate::RoutingMode::Exclude
+        } else {
+            crate::RoutingMode::Full
+        }
+    }
+
+    pub(crate) fn routing_packages(&self) -> &[String] {
+        self.excluded_apps.as_deref().unwrap_or(&self.selected_apps)
+    }
+
     fn validate_loaded(&self, generation: u64) -> Result<(), CoreError> {
         let valid_origin = self.server_candidate.as_ref().is_none_or(|origin| {
             normalize_server_origin(origin).is_ok_and(|normalized| *origin == normalized)
         });
         let valid_apps = normalize_packages(self.selected_apps.clone())
             .is_ok_and(|normalized| self.selected_apps == normalized)
-            && (!self.routing_enabled || !self.selected_apps.is_empty());
+            && (!self.routing_enabled || !self.selected_apps.is_empty())
+            && self.excluded_apps.as_ref().is_none_or(|packages| {
+                !self.routing_enabled
+                    && self.selected_apps.is_empty()
+                    && normalize_packages(packages.clone())
+                        .is_ok_and(|normalized| *packages == normalized)
+            });
         let valid_privacy = self.network_privacy_policy_epoch != 0
             && self.network_privacy_policy_epoch - 1 <= generation
             && self

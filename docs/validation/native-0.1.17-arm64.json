@@ -1,0 +1,23 @@
+{
+  "checked_at_utc": "2026-12-24T14:16:53.346107+00:00",
+  "command": "source scripts/env.sh; bash scripts/build-native.sh",
+  "exit_code": 0,
+  "scope": "Actual fresh ARM64 Rust/UniFFI plus source-pinned with_gvisor gomobile; no device execution",
+  "native_files": {
+    "loft-android/app/build/generated/gomobile/loft-engine.aar": {
+      "bytes": 12302231,
+      "sha256": "2b20489e0c83388d0eccd4f1718fa851bb843c0060b8980c94d0a7c7f3f651ce"
+    },
+    "loft-android/app/build/generated/jniLibs/arm64-v8a/libloft_ffi.so": {
+      "bytes": 10491128,
+      "sha256": "e22238e362b83ad744983b7b952846e55763e5a8c53bebd29eb029d17d0c46fb"
+    },
+    "loft-android/app/build/generated/uniffi/net/aptist/loft/core/generated/loft_ffi.kt": {
+      "bytes": 305456,
+      "sha256": "aa9502da7e2ba8e8be2368bb70f6dc64f12a90e198332bac0e1fdbba4a26cf60"
+    }
+  },
+  "log_sha256": "9e05ae85e92d9325a6ab954336318603c512840126697ac89f533e0391a5d42b",
+  "rust_lock_sha256": "48b21fbd12adf1a7eaa800e49aaa44008806969ceb32cc594f03862212160cb8",
+  "go_source_lock_sha256": "f0ce58af92de8605f141f7ea7a4733872d421fce9ed58e3be0a1e8b77daeb8f2"
+}

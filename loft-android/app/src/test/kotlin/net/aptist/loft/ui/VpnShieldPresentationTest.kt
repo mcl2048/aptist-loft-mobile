@@ -4,6 +4,7 @@ import net.aptist.loft.core.generated.AppliedRouting
 import net.aptist.loft.core.generated.ConnectionState
 import net.aptist.loft.core.generated.CoreSnapshot
 import net.aptist.loft.core.generated.Ipv6Policy
+import net.aptist.loft.core.generated.RoutingMode
 import net.aptist.loft.core.generated.NetworkPrivacyEnforcement
 import net.aptist.loft.core.generated.NodeSummary
 import net.aptist.loft.core.generated.ProtocolKind
@@ -97,7 +98,7 @@ class VpnShieldPresentationTest {
 
     private fun disconnected(): LoftUiState {
         val core = CoreSnapshot(
-            schemaVersion = 2u,
+            schemaVersion = 3u,
             coreVersion = "0.1.5-LYNX",
             nodes = listOf(node),
             nodeCount = 1u,
@@ -115,6 +116,7 @@ class VpnShieldPresentationTest {
             networkPrivacyPolicyEpoch = 1uL,
             appliedNetworkPrivacy = null,
             networkPrivacyEnforcement = NetworkPrivacyEnforcement.INACTIVE,
+            routingMode = RoutingMode.FULL, selectedNode = null,
         )
         return LoftUiState(
             presentation = PresentationState(selectedNodeId = node.id),
@@ -132,7 +134,7 @@ class VpnShieldPresentationTest {
                 connectionState = ConnectionState.CONNECTED,
                 connectionAttemptId = 3uL,
                 activeNodeId = node.id,
-                appliedRouting = AppliedRouting(false, emptyList(), Ipv6Policy.BLOCKED_IN_VPN),
+                appliedRouting = AppliedRouting(false, emptyList(), Ipv6Policy.BLOCKED_IN_VPN, RoutingMode.FULL),
                 appliedNetworkPrivacy = NetworkPrivacyFixtures.applied(),
                 networkPrivacyEnforcement = NetworkPrivacyEnforcement.ACTIVE,
             ),

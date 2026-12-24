@@ -1,6 +1,6 @@
 package net.aptist.loft.foundation
 
-enum class ScopeProblem { UNAVAILABLE_APP, INCOMPLETE_UID_GROUP, SELECTION_TOO_LARGE, CATALOG_TOO_LARGE, EMPTY_SELECTION }
+enum class ScopeProblem { UNAVAILABLE_APP, INCOMPLETE_UID_GROUP, SELECTION_TOO_LARGE, CATALOG_TOO_LARGE, OWNER_UID, EMPTY_SELECTION }
 class AppScopeException(val problem: ScopeProblem) : IllegalArgumentException(problem.name)
 object SharedUidScope {
     fun catalog(visible: List<VisibleApp>, members: (Int) -> List<VisibleApp>): List<VisibleApp> {

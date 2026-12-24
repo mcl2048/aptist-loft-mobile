@@ -94,6 +94,33 @@ pub enum Ipv6Policy {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum RoutingMode {
+    Full,
+    Allowlist,
+    Exclude,
+}
+
+impl From<loft_core::RoutingMode> for RoutingMode {
+    fn from(mode: loft_core::RoutingMode) -> Self {
+        match mode {
+            loft_core::RoutingMode::Full => Self::Full,
+            loft_core::RoutingMode::Allowlist => Self::Allowlist,
+            loft_core::RoutingMode::Exclude => Self::Exclude,
+        }
+    }
+}
+
+impl From<RoutingMode> for loft_core::RoutingMode {
+    fn from(mode: RoutingMode) -> Self {
+        match mode {
+            RoutingMode::Full => Self::Full,
+            RoutingMode::Allowlist => Self::Allowlist,
+            RoutingMode::Exclude => Self::Exclude,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
 pub enum VpnFailure {
     EngineStartFailed,
     EngineUnavailable,
@@ -193,6 +220,7 @@ pub struct AppliedRouting {
     pub enabled: bool,
     pub package_names: Vec<String>,
     pub ipv6_policy: Ipv6Policy,
+    pub routing_mode: RoutingMode,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
@@ -208,6 +236,7 @@ pub struct VpnReadyReceipt {
     pub ipv4_capture_confirmed: bool,
     pub no_bypass_confirmed: bool,
     pub ipv6_blocked_confirmed: bool,
+    pub routing_mode: RoutingMode,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
@@ -222,6 +251,7 @@ pub struct VpnBlockedReceipt {
     pub ipv4_capture_confirmed: bool,
     pub no_bypass_confirmed: bool,
     pub ipv6_blocked_confirmed: bool,
+    pub routing_mode: RoutingMode,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
@@ -265,6 +295,9 @@ impl VpnStartTicket {
     }
     pub fn routing_enabled(&self) -> bool {
         self.inner.routing_enabled()
+    }
+    pub fn routing_mode(&self) -> RoutingMode {
+        self.inner.routing_mode().into()
     }
     pub fn package_names(&self) -> Vec<String> {
         self.inner.package_names()
@@ -320,6 +353,8 @@ pub struct CoreSnapshot {
     pub network_privacy_policy_epoch: u64,
     pub applied_network_privacy: Option<AppliedNetworkPrivacy>,
     pub network_privacy_enforcement: NetworkPrivacyEnforcement,
+    pub routing_mode: RoutingMode,
+    pub selected_node: Option<NodeSummary>,
 }
 
 #[derive(uniffi::Object)]
@@ -391,6 +426,12 @@ impl AppCore {
         let mut raw = Zeroizing::new(raw);
         self.with_state(|state| state.import_node(std::mem::take(&mut *raw)))
             .map(NodeSummary::from)
+    }
+    pub fn select_node(&self, node_id: String) -> Result<(), CoreError> {
+        self.with_state(|state| state.select_node(node_id))
+    }
+    pub fn set_excluded_apps(&self, enabled: bool, packages: Vec<String>) -> Result<(), CoreError> {
+        self.with_state(|state| state.set_excluded_apps(enabled, packages))
     }
     pub fn remove_node(&self, id: String) -> Result<(), CoreError> {
         self.with_state(|state| state.remove_node(id))
@@ -636,6 +677,8 @@ impl From<loft_core::CoreSnapshot> for CoreSnapshot {
             server_address: snapshot.server_address,
             server_verified: snapshot.server_verified,
             routing_enabled: snapshot.routing_enabled,
+            routing_mode: snapshot.routing_mode.into(),
+            selected_node: snapshot.selected_node.map(Into::into),
             selected_apps: snapshot.selected_apps,
             connection_state: snapshot.connection_state.into(),
             generation: snapshot.generation,
@@ -694,6 +737,7 @@ impl From<loft_core::AppliedRouting> for AppliedRouting {
         Self {
             enabled: value.enabled,
             package_names: value.package_names,
+            routing_mode: value.routing_mode.into(),
             ipv6_policy: value.ipv6_policy.into(),
         }
     }
@@ -712,6 +756,7 @@ impl From<VpnReadyReceipt> for loft_core::VpnReadyReceipt {
             ipv4_capture_confirmed: value.ipv4_capture_confirmed,
             no_bypass_confirmed: value.no_bypass_confirmed,
             ipv6_blocked_confirmed: value.ipv6_blocked_confirmed,
+            routing_mode: value.routing_mode.into(),
         }
     }
 }
@@ -728,6 +773,7 @@ impl From<VpnBlockedReceipt> for loft_core::VpnBlockedReceipt {
             ipv4_capture_confirmed: value.ipv4_capture_confirmed,
             no_bypass_confirmed: value.no_bypass_confirmed,
             ipv6_blocked_confirmed: value.ipv6_blocked_confirmed,
+            routing_mode: value.routing_mode.into(),
         }
     }
 }
@@ -894,6 +940,7 @@ mod owner_tests {
         ticket.take_raw_node().unwrap();
         core.mark_vpn_ready(VpnReadyReceipt {
             attempt_id: ticket.attempt_id(),
+            routing_mode: ticket.routing_mode(),
             transport_ready: true,
             authenticated: true,
             tun_ready: true,
@@ -960,6 +1007,7 @@ mod owner_tests {
         ticket.take_raw_node().unwrap();
         core.mark_vpn_ready(VpnReadyReceipt {
             attempt_id: ticket.attempt_id(),
+            routing_mode: ticket.routing_mode(),
             transport_ready: true,
             authenticated: true,
             tun_ready: true,

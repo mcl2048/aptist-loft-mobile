@@ -1,0 +1,63 @@
+{
+  "checked_at_utc": "2026-12-24T15:26:15.684330+00:00",
+  "scope": "User-requested aggressive completed project compilation/test cache cleanup only",
+  "allocated_bytes_removed": 22250102784,
+  "allocated_GiB_removed": 20.722,
+  "available_bytes_initial_phase": 3190501376,
+  "available_bytes_final_phase": 25333104640,
+  "net_available_delta_bytes": 22142603264,
+  "phases": [
+    {
+      "checked_at_utc": "2026-12-24T14:54:53.489152+00:00",
+      "scope": "Completed project Rust host/ARM64/x86 build caches after actual Release compilation and candidate verification",
+      "deleted_path": "loft-core-rust/target",
+      "allocated_bytes_before": 18153242624,
+      "available_bytes_before": 3190501376,
+      "available_bytes_after": 21343735808,
+      "available_delta_bytes": 18153234432,
+      "elapsed_seconds": 5.281,
+      "retained": "Signed candidate, previous canonical APK, current Android native/stripped inputs, test/lint/mapping/command receipts, source and shared tools; no other project caches"
+    },
+    {
+      "checked_at_utc": "2026-12-24T15:14:45.743703+00:00",
+      "scope": "Completed Hub compiler cache and stopped task-local test-emulator disks; source, SDK, production data and APKs preserved",
+      "deleted": [
+        {
+          "path": "hub/target",
+          "allocated_bytes_deleted": 1858527232
+        },
+        {
+          "path": "tmp/emulator/avd",
+          "allocated_bytes_deleted": 1207779328
+        }
+      ],
+      "available_bytes_before": 21280497664,
+      "available_bytes_after": 24346804224,
+      "elapsed_seconds": 1.655
+    },
+    {
+      "checked_at_utc": "2026-12-24T15:25:06.625807+00:00",
+      "scope": "Completed Android intermediates, project Gradle cache and foundation outputs after exact canonical verification",
+      "deleted": [
+        {
+          "path": "loft-android/app/build",
+          "allocated_bytes_deleted": 989474816
+        },
+        {
+          "path": "loft-android/ui-foundation/build",
+          "allocated_bytes_deleted": 11120640
+        },
+        {
+          "path": "loft-android/.gradle",
+          "allocated_bytes_deleted": 29958144
+        }
+      ],
+      "available_bytes_before": 24302563328,
+      "available_bytes_after": 25333104640,
+      "elapsed_seconds": 3.256,
+      "retained": "Current exact JNI/AAR/UniFFI inputs byte-verified; final and rollback APKs; captured test XML, lint, mapping and all command/validation receipts"
+    }
+  ],
+  "retained": "Actual signed bin/loft.apk, prior signed rollback, exact current JNI/AAR/UniFFI inputs, Hub deployed Wasm/JS, XML/lint/mapping/log/receipt evidence, source pins, keys and shared toolchains",
+  "other_project_or_shared_global_caches_modified": false
+}

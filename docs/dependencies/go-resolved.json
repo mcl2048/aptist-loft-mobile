@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "scope": "resolved_go_module_graph_including_tools_tests_and_host_dependencies_with_production_engine_membership",
-  "workspace_version": "0.1.16-LYNX",
+  "workspace_version": "0.1.17-LYNX",
   "compiler": "go1.27.5",
-  "graph_rechecked_at_utc": "2026-12-23T12:24:12.382474+00:00",
+  "graph_rechecked_at_utc": "2026-12-24T14:25:34.913752+00:00",
   "command_for_recorded_graph": "go list -m -mod=readonly -json all",
   "production_command": "go list -mod=readonly -tags=with_gvisor -deps -json ./engine",
   "inputs": [
@@ -19,12 +19,12 @@
     },
     {
       "path": "loft-vpn-engine-go/third_party/SOURCE-LOCK.json",
-      "sha256": "5ded0179e8f97a4f99747b540906f445a29cc7d94b52c16fbd8ce006571b283c",
-      "bytes": 200412
+      "sha256": "f0ce58af92de8605f141f7ea7a4733872d421fce9ed58e3be0a1e8b77daeb8f2",
+      "bytes": 203784
     }
   ],
   "graph_stdout_sha256": "1d90b446b4333d8134f958ebfabcb30ff7f2b18f52c9735e0f39918de19da986",
-  "production_stdout_sha256": "fb0dc0bca96684d80686e9466059d103d95e9aa285857b27861b9bf5ac91fd63",
+  "production_stdout_sha256": "96dfc6832a3df26e5e3d1f48f725f090766c4a86a29b94505003fbc6799ad27d",
   "counts": {
     "resolved_modules": 61,
     "production_modules": 31,

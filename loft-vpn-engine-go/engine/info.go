@@ -10,9 +10,9 @@ import (
 const (
 	schemaVersion       = 1
 	engineVersion       = "0.1.6-LYNX"
-	vpnEngineVersion    = "0.1.16-LYNX"
+	vpnEngineVersion    = "0.1.17-LYNX"
 	gatewaySourcePin    = "231f14813f2b45cb6f0bde984181c57cba1d02fd"
-	vpnGatewaySourcePin = "c3d18da8127eee2b3cc5ddb9da23e02f4e913fe8"
+	vpnGatewaySourcePin = "b376ab0606b74112eb6b6566743b9b8121dd4b8f"
 	maxOperations       = 64
 	maxReservedBytes    = int64(8 * 1024 * 1024)
 	maxOperationMillis  = int64(30000)

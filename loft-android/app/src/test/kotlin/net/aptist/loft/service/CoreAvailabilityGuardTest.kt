@@ -11,9 +11,9 @@ import java.io.IOException
 class CoreAvailabilityGuardTest {
     @get:Rule val temporary = TemporaryFolder()
     private fun descriptor() = FileInputStream(temporary.newFile().also { it.writeBytes(byteArrayOf(11)) })
-    private fun core() = CoreSnapshot(2u, "0.1.2-LYNX", emptyList(), 0u, null, false, false, emptyList(),
-        ConnectionState.UNAVAILABLE, 7uL, 3uL, "n-4", AppliedRouting(false, emptyList(), Ipv6Policy.BLOCKED_IN_VPN), VpnFailure.ENGINE_UNAVAILABLE,
-        net.aptist.loft.testing.NetworkPrivacyFixtures.policy(), 1uL, null, NetworkPrivacyEnforcement.INACTIVE)
+    private fun core() = CoreSnapshot(3u, "0.1.2-LYNX", emptyList(), 0u, null, false, false, emptyList(),
+        ConnectionState.UNAVAILABLE, 7uL, 3uL, "n-4", AppliedRouting(false, emptyList(), Ipv6Policy.BLOCKED_IN_VPN, RoutingMode.FULL), VpnFailure.ENGINE_UNAVAILABLE,
+        net.aptist.loft.testing.NetworkPrivacyFixtures.policy(), 1uL, null, NetworkPrivacyEnforcement.INACTIVE, routingMode = RoutingMode.FULL, selectedNode = null)
 
     // Hiding Connected is insufficient: poison must close actual forwarding
     // resources while the original Android descriptor is retained until Stop.

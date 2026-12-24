@@ -1,13 +1,13 @@
 {
   "schema_version": 1,
-  "engine_version": "0.1.16-LYNX",
+  "engine_version": "0.1.17-LYNX",
   "vpn_runtime_info_with_gvisor": {
     "linked_protocols": ["hyrakenx", "hyraken-pro", "hyraken-nw", "socks5"],
     "hyraken_nw_carriers": ["direct", "wss", "http2", "http3", "http2_http3"],
     "transport_ready": false
   },
   "generated_method": "VPNRuntime.setNetworkPolicy(String canonicalJSON)",
-  "gateway_source_pin": "c3d18da8127eee2b3cc5ddb9da23e02f4e913fe8",
+  "gateway_source_pin": "b376ab0606b74112eb6b6566743b9b8121dd4b8f",
   "traffic_usage_method": "VPNRuntime.trafficUsage()",
   "traffic_usage_format": "1:generation:uploadPayloadBytes:downloadPayloadBytes:finalized (0/1), empty for unavailable. Counts exclude dedicated DNS handling and transport overhead; each direction saturates at signed int64 maximum.",
   "policy_max_bytes": 4096,

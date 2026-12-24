@@ -206,7 +206,7 @@ func (client *Client) acquireDualHTTP2(ctx context.Context) (*physical, error) {
 			select {
 			case physicalSlots <- struct{}{}:
 				if preference.recover && route == splitH3 && !client.edgeQuality.claimH3Warm(preference.target, now) {
-					<-physicalSlots
+					releasePhysicalSlot()
 					preference.recover = false
 					client.mu.Unlock()
 					continue
@@ -232,12 +232,12 @@ func (client *Client) acquireDualHTTP2(ctx context.Context) (*physical, error) {
 			client.mu.Lock()
 			if changed != client.changed || ctx.Err() != nil {
 				client.mu.Unlock()
-				<-physicalSlots
+				releasePhysicalSlot()
 				continue
 			}
 			if client.closed || ctx.Err() != nil {
 				client.mu.Unlock()
-				<-physicalSlots
+				releasePhysicalSlot()
 				if err := ctx.Err(); err != nil {
 					return nil, err
 				}
@@ -245,7 +245,7 @@ func (client *Client) acquireDualHTTP2(ctx context.Context) (*physical, error) {
 			}
 			if preference.recover && route == splitH3 {
 				if !client.edgeQuality.claimH3SetupTrial(preference.target, time.Now()) {
-					<-physicalSlots
+					releasePhysicalSlot()
 					preference.recover = false
 					client.mu.Unlock()
 					continue
@@ -373,7 +373,7 @@ func (client *Client) raceColdDedicated(ctx context.Context, h3Ready <-chan dual
 		client.mu.Lock()
 		if client.closed || ctx.Err() != nil {
 			client.mu.Unlock()
-			<-physicalSlots
+			releasePhysicalSlot()
 			return
 		}
 		occupied := len(client.peers)
@@ -398,7 +398,7 @@ func (client *Client) raceColdDedicated(ctx context.Context, h3Ready <-chan dual
 			// there is no polling once our one H2 setup actually starts.
 			timer.Reset(h2CandidateDelay)
 			client.mu.Unlock()
-			<-physicalSlots
+			releasePhysicalSlot()
 			return
 		}
 		started := time.Now()

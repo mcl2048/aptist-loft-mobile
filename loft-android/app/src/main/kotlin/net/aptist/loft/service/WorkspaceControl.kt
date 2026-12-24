@@ -18,7 +18,8 @@ import java.util.concurrent.atomic.AtomicReference
 import javax.net.ssl.HttpsURLConnection
 
 /** Transport and FD ownership only; provider credentials never cross the UI Binder boundary. */
-internal class WorkspaceControl(private val route: () -> NotesSyncRoute?, private val hub: HubControl, private val refreshed: (Boolean) -> Unit) {
+internal class WorkspaceControl(private val route: () -> NotesSyncRoute?, private val hub: HubControl,
+    private val onMessages: (AppCore) -> Unit, private val refreshed: (Boolean) -> Unit) {
     class Work(val id: Long, val input: String, val source: ParcelFileDescriptor?, val destination: ParcelFileDescriptor?,
         val observer: ILoftHubEvents, val current: () -> Boolean) {
         val cancelled = AtomicBoolean(false)
@@ -66,6 +67,9 @@ internal class WorkspaceControl(private val route: () -> NotesSyncRoute?, privat
                             }
                             if (output == null) {
                                 if (command.optString("action") == "refresh") refreshed(true)
+                                if (command.optString("action") == "ping_messages" && !command.has("before_id") && work.valid()) {
+                                    runCatching { onMessages(core) }
+                                }
                                 result = step.data; break
                             }
                             val value = try { JSONObject(step.data.toString(Charsets.UTF_8)) } finally { step.data.fill(0) }

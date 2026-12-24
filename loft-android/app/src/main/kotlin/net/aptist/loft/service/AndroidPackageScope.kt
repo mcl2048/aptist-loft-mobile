@@ -27,6 +27,10 @@ class AndroidPackageScope(context: Context) {
         members(it, 100, ScopeProblem.SELECTION_TOO_LARGE)
     }
 
+    fun exclusions(packages: List<String>): PlatformUidScope = FrozenUidScope.exclusions(Process.myUid(), packages, ::lookup) {
+        members(it, 100, ScopeProblem.SELECTION_TOO_LARGE)
+    }
+
     fun freezeIdentity(enabled: Boolean, packages: List<String>): PlatformUidScope =
         FrozenUidScope.capture(Process.myUid(), enabled, packages, ::lookup) { members(it, 100, ScopeProblem.SELECTION_TOO_LARGE) }
 

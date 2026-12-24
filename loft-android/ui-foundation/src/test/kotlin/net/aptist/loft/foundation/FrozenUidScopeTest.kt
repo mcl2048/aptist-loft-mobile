@@ -22,6 +22,15 @@ class FrozenUidScopeTest {
         catch (_: UnsupportedOperationException) { }
     }
 
+    @Test fun exclusionExpandsExactSharedUidRejectsOwnerAndAllowsEmpty() {
+        val empty = FrozenUidScope.exclusions(owner, emptyList(), ::lookup, ::members)
+        assertTrue(empty.packageUids.isEmpty())
+        val scope = FrozenUidScope.exclusions(owner, listOf(helper.packageName), ::lookup, ::members)
+        assertEquals(names, scope.packageUids.map { it.packageName })
+        expect(ScopeProblem.OWNER_UID) { FrozenUidScope.exclusions(alpha.uid, listOf(helper.packageName), ::lookup, ::members) }
+        assertFalse(FrozenUidScope.matches(scope, owner, true, names, ::lookup) { listOf(alpha) })
+    }
+
     @Test fun sameNamesWithDifferentUidCannotMatchFrozenIdentity() {
         val scope = FrozenUidScope.capture(owner, true, names, ::lookup, ::members)
         val reassigned = listOf(alpha.copy(uid = 11007), helper.copy(uid = 11007))

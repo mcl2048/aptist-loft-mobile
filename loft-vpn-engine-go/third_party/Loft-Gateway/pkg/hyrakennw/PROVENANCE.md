@@ -68,3 +68,34 @@ and keep byte-counted v2 windows readable by existing peers. See
 [`mux/PROVENANCE.md`](mux/PROVENANCE.md) for the exact resource and lifecycle
 bounds. The original external smux dependency used by other GhostX protocols
 is unchanged.
+
+## 8.0.100-LYNX · independent multipath and FEC
+
+`bond.go` and `bond_transport.go` implement an opt-in logical connection above
+the existing encrypted physical streams. A transcript-bound capability is
+required at both endpoints. Three distinct physicals join using a fresh server
+secret, and one commit publishes one destination. Closed generations retain
+bounded tombstones. Selective endpoint receipts suppress repair; consumption
+returns bounded credit. Normal peer closure preserves received DATA/FIN until
+the public owner closes the connection and returns admission.
+
+A 32 MiB managed process charges ordinary 1 MiB and opt-in 512 KiB mux
+receive windows, plus the existing 512 KiB per-carrier allowance, against the
+same 7.5 MiB admission envelope. This lets two independent listeners keep
+three carriers each. Larger profiles with room for six ordinary carriers use
+their existing receive windows and physical limits. Unused carriers from a
+failed bundle are retired. An established client carrier releases its permit
+after 90 seconds without active streams; reuse starts a fresh idle interval.
+
+Two systematic symbols and delayed XOR repair use Go's standard constant-time
+`crypto/subtle.XORBytes`. Repair has a separate bounded queue, is computed only
+when still needed, and never owns TCP/QUIC congestion control. H3 is the actual
+QUIC client-to-edge carrier; the origin still uses H2. Direct TCP, WSS, H2 and
+H2+H3 retain their original parent-managed endpoint, cipher and shaping owners.
+Native UDP is a separate existing transport and is unchanged when disabled.
+
+Tsubasa was consulted as a design reference at commit
+`808c8d6b231d4e1fc29f75843717d72ce63227ff` (2026-12-23), with its
+PolyForm Noncommercial 1.0.0 restriction recorded. No Tsubasa source, assembly,
+binary or dependency is copied or linked. The temporary reference checkout
+was removed. Existing OpenSnell/smux notices and compatibility remain applicable.
